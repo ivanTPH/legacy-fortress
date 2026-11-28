@@ -547,7 +547,7 @@ const EMPTY_FORM: EditForm = {
   property_ownership_type: "",
   property_ownership_type_other: "",
   property_address: "",
-  property_country: "",
+  property_country: "UK",
   property_country_other: "",
   occupancy_status: "",
   occupancy_status_other: "",
@@ -2438,7 +2438,7 @@ export default function UniversalRecordWorkspace({
         // If the loan itself then fails to save, a second try links this property rather than adding another.
         setForm((prev) => ({ ...prev, debt_property_id: ref }));
       } catch (error) {
-        stopSaveForValidation(`The property couldn't be added: ${error instanceof Error ? error.message : "please try again"}.`);
+        stopSaveForValidation(`The property couldn't be added: ${error instanceof Error ? error.message.replace(/\.$/, "") : "please try again"}.`);
         return;
       }
     }
@@ -4523,6 +4523,12 @@ export default function UniversalRecordWorkspace({
             <ProviderBadge provider={findProviderByKey(selectedRecord.provider_key, catalog) ?? detectProvider(selectedRecord.provider_name ?? selectedRecord.title ?? "", catalog)} fallbackLabel={selectedRecord.provider_name ?? selectedRecord.title ?? "Record"} categoryKey={categoryKey} />
             <div><h1>{selectedRecord.title || "Untitled record"}</h1><p>{selectedRecord.provider_name || title} · Updated {formatDate(selectedRecord.updated_at)}</p>{selectedBankNickname ? <p className="lf-v52-record-nickname">Account nickname: <strong>{selectedBankNickname}</strong></p> : null}</div>
           </div>
+          {isBankCategory && viewer.mode !== "linked" && isBankCashIsa(selectedRecord) ? (
+            <p className="lf-isa-moved-note" role="note">
+              <Icon name="trending_up" size={18} /> Cash ISAs now live under Investments, with your other ISAs.{" "}
+              <Link href="/finances/investments?add=1">Add it there</Link>, then archive this one.
+            </p>
+          ) : null}
           {renderRow(selectedRecord, true)}
           {isCanonicalProperty ? <PropertyLoansList propertyRef={linkRef("asset", selectedRecord.id)} loans={propertyLoans} /> : null}
           {isBankCategory ? <AccountCardsList accountRef={linkRef("asset", selectedRecord.id)} cards={accountCards} /> : null}
@@ -8203,6 +8209,12 @@ function PropertyLoansList({ propertyRef, loans }: { propertyRef: string; loans:
       <Link href="/finances/debts?add=1" className="lf-v52-account-payments-add"><Icon name="add" size={18} /> Add a mortgage or loan</Link>
     </section>
   );
+}
+
+/** A bank record saved as a Cash ISA before ISAs moved to Investments (28 Nov 2026). */
+function isBankCashIsa(row: UniversalRecordRow) {
+  const type = String(row.metadata?.account_type ?? "").trim().toLowerCase().replace(/[^a-z]+/g, "_");
+  return type === "isa_cash" || type === "cash_isa" || type === "isa";
 }
 
 const NEW_PROPERTY = "__new_property";

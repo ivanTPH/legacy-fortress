@@ -13,6 +13,8 @@ export type AssetFieldType =
 export type AssetFieldOption = {
   label: string;
   value: string;
+  /** No longer offered for new entries; still shown when a saved record already uses it. */
+  retired?: boolean;
 };
 
 export type AssetFieldValidationRule = {
@@ -326,7 +328,7 @@ const CATEGORY_FORM_CONFIGS: AssetCategoryFormConfig[] = [
     title: "Bank account",
     fields: [
       field({ key: "provider_name", label: "Bank / provider name", iconName: "account_balance", inputType: "text", required: true, placeholder: "e.g. HSBC" }),
-      field({ key: "account_type", label: "Account type", iconName: "category", inputType: "select", required: true, options: ACCOUNT_TYPE_OPTIONS, supportsOther: true, otherKey: "account_type_other" }),
+      field({ key: "account_type", label: "Account type", iconName: "category", inputType: "select", required: true, options: ACCOUNT_TYPE_OPTIONS, supportsOther: true, otherKey: "account_type_other", helpText: "Saving into an ISA? Add it under Investments." }),
       field({ key: "account_nickname", label: "Account nickname", iconName: "label", inputType: "text", required: false, placeholder: "e.g. Household bills" }),
       field({ key: "account_holder", label: "Account holder", iconName: "person", inputType: "text", required: true, placeholder: "e.g. Jane Doe" }),
       field({ key: "account_number", label: "Account number", iconName: "pin", inputType: "text", required: false, placeholder: "Add it later if you have it", sensitive: true }),

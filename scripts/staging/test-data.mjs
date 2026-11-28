@@ -47,7 +47,7 @@ for (const user of users) {
   if (isKept(email)) { kept.push(email); continue; }
   const group = groupOf(email);
   if (!group) { real += 1; const domain = email.split("@")[1] || "(no email)"; realDomains.set(domain, (realDomains.get(domain) ?? 0) + 1); continue; }
-  groups.set(group, [...(groups.get(group) ?? []), { id: user.id, email, created: String(user.created_at ?? "").slice(0, 10) }]);
+  groups.set(group, [...(groups.get(group) ?? []), { id: user.id, email, created: String(user.created_at ?? "").slice(0, 10), createdAt: String(user.created_at ?? "") }]);
 }
 
 if (request.mode === "inventory") {
@@ -65,15 +65,18 @@ if (request.mode === "inventory") {
   const approvedGroups = new Set(request.groups ?? []);
   let deleted = 0;
   let refused = 0;
+  let skippedRecent = 0;
   for (const [group, rows] of groups) {
     for (const row of rows) {
       if (!approved.has(row.email) && !approvedGroups.has(group)) continue;
+      // Leave accounts from the last two hours: a release check may be using them right now.
+      if (Date.parse(row.createdAt) > Date.now() - 2 * 60 * 60 * 1000) { skippedRecent += 1; continue; }
       if (isKept(row.email)) { refused += 1; continue; }
       const result = await admin.auth.admin.deleteUser(row.id);
       if (result.error) { refused += 1; console.log(`TestData: could not delete ${row.email}: ${result.error.message}`); } else deleted += 1;
     }
   }
-  console.log(`TestData: deleted=${deleted} refused=${refused}`);
+  console.log(`TestData: deleted=${deleted} refused=${refused} left_recent=${skippedRecent}`);
 } else {
   throw new Error("mode must be inventory or delete");
 }
