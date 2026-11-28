@@ -1085,7 +1085,7 @@ for (const kind of ["desk", "phone"] as const) {
 
 // Owner report (28 Nov 2026): on a phone, adding a property didn't save and parts of the form were off the right
 // edge. Fill it as the owner did, measure anything wider than the screen, save, and report what happened.
-test("property add diag (phone)", async ({ browser }) => {
+test("property add diag: form (phone)", async ({ browser }) => {
   test.setTimeout(240_000);
   const startedAt = new Date().toISOString();
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
@@ -1140,10 +1140,7 @@ test("property add diag (phone)", async ({ browser }) => {
     };
     await save.click();
     for (let i = 0; i < 4; i += 1) { await page.waitForTimeout(5000); await report(`after save +${(i + 1) * 5}s`); }
-    // Second try with Mortgage status chosen, as most people would leave it blank.
-    await fill(/Mortgage status/i, "No mortgage");
-    await save.click().catch(() => undefined);
-    for (let i = 0; i < 3; i += 1) { await page.waitForTimeout(5000); await report(`after save with mortgage status +${(i + 1) * 5}s`); }
+
     const statusText = (await page.locator("[role='alert'], [role='status'], .lf-field-error, [aria-invalid='true']").evaluateAll((els) => els.map((el) => `${el.tagName.toLowerCase()}${(el as HTMLElement).id ? "#" + (el as HTMLElement).id : ""}: ${(el as HTMLElement).innerText?.replace(/\s+/g, " ").trim() || (el as HTMLInputElement).name || ""}`))).filter(Boolean);
     console.log(`Property diag after save: url=${new URL(page.url()).pathname}${new URL(page.url()).search} status=${JSON.stringify(statusText).slice(0, 1200)}`);
     await shoot(page, "property-diag-3-after-save");
