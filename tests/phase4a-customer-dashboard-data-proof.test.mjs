@@ -37,8 +37,8 @@ test("selected customer dashboards use canonical owner-scoped reads", () => {
 });
 
 test("selected overview pages use the shared canonical overview grid", () => {
+  // Property opens its list directly (owner, 28 Nov 2026): it has one kind of record, so no overview grid.
   for (const [name, source] of Object.entries({
-    property: files.property,
     business: files.business,
     digital: files.digital,
     possessions: files.possessions,

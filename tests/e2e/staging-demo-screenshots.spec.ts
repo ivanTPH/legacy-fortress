@@ -1292,3 +1292,21 @@ async function setAsideForStarterLimit(keepSection: string) {
   console.log(`Diag: ${rows.length} live records; set ${ids.length} aside for this test`);
   return ids;
 }
+
+// Owner request (28 Nov 2026): Property opens the list, each row says where it is and how it's used.
+test("property add diag: property list (phone)", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    await signIn(page);
+    await page.goto(`${BASE_URL}/property`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(2500);
+    const rows = await page.locator("article[data-occupancy], article.lf-v52-record-entry").evaluateAll((els) => els.map((el) => `${el.getAttribute("data-occupancy") ?? "-"}: ${(el as HTMLElement).innerText.replace(/\s+/g, " ").slice(0, 120)}`));
+    console.log(`Property list diag: ${JSON.stringify(rows)}`);
+    await shoot(page, "property-list-diag");
+  } finally {
+    await context.close();
+  }
+});

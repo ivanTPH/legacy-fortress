@@ -40,6 +40,8 @@ export type AssetFieldConfig = {
   extractionSupported?: boolean;
   sensitive?: boolean;
   contributesToCompleteness?: boolean;
+  /** Shown with the main details rather than under Optional details, even when not required. */
+  primary?: boolean;
   showWhen?: {
     fieldKey: string;
     equals?: string;
@@ -530,8 +532,8 @@ const CATEGORY_FORM_CONFIGS: AssetCategoryFormConfig[] = [
       field({ key: "platform_provider", label: "Platform / provider", iconName: "storefront", inputType: "text", required: true, placeholder: "e.g. Coinbase" }),
       // Social media profiles (owner, 28 Nov 2026): the profile link and username are what someone needs to find the
       // account and ask the platform to memorialise or close it. A profile has no money value or jurisdiction.
-      field({ key: "social_profile_url", label: "Profile link", iconName: "link", inputType: "text", required: false, placeholder: "e.g. https://www.linkedin.com/in/your-name", helpText: "Copy it from your profile page. It lets the people you trust find the right account.", showWhen: { fieldKey: "digital_asset_type", equals: "social_media" } }),
-      field({ key: "social_username", label: "Username or handle", iconName: "badge", inputType: "text", required: false, placeholder: "e.g. @yourname", showWhen: { fieldKey: "digital_asset_type", equals: "social_media" } }),
+      field({ key: "social_profile_url", label: "Profile link", iconName: "link", inputType: "text", required: false, placeholder: "e.g. https://www.linkedin.com/in/your-name", helpText: "Copy it from your profile page. It lets the people you trust find the right account.", primary: true, showWhen: { fieldKey: "digital_asset_type", equals: "social_media" } }),
+      field({ key: "social_username", label: "Username or handle", iconName: "badge", inputType: "text", required: false, placeholder: "e.g. @yourname", primary: true, showWhen: { fieldKey: "digital_asset_type", equals: "social_media" } }),
       field({ key: "wallet_reference", label: "Wallet or account reference", iconName: "badge", inputType: "text", required: false, sensitive: true, placeholder: "e.g. wallet name or account email", showWhen: { fieldKey: "digital_asset_type", notEquals: "social_media" } }),
       field({ key: "jurisdiction", label: "Jurisdiction", iconName: "public", inputType: "select", required: true, options: COUNTRY_OPTIONS, supportsOther: true, otherKey: "jurisdiction_other", showWhen: { fieldKey: "digital_asset_type", notEquals: "social_media" } }),
       field({ key: "estimated_value", label: "Estimated value", iconName: "payments", inputType: "number", required: false, showWhen: { fieldKey: "digital_asset_type", notEquals: "social_media" } }),

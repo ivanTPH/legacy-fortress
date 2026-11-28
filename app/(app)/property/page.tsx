@@ -1,49 +1,34 @@
 "use client";
 
-import { useMemo } from "react";
-import CanonicalAssetOverviewGrid, { type CanonicalAssetOverviewTile } from "../components/dashboard/CanonicalAssetOverviewGrid";
-import { PageHeader } from "../../../components/ui/V3Primitives";
-import { AddAssetLink } from "../../../components/ui/LFDesignSystem";
-import { useViewerAccess } from "../../../components/access/ViewerAccessContext";
+import { Suspense } from "react";
+import UniversalRecordWorkspace from "../../../components/records/UniversalRecordWorkspace";
 import { useVaultPreferences } from "../../../components/vault/VaultPreferencesContext";
-import { isVaultSubsectionEnabled, type VaultSubsectionKey } from "../../../lib/vaultPreferences";
+import { isVaultSubsectionEnabled } from "../../../lib/vaultPreferences";
+import { PROPERTY_WORKSPACE_CONFIG } from "../../../lib/assets/workspaceCategoryConfig";
 
-const items = [
-  { href: "/vault/property", label: "Property records", desc: "Manage owned properties, deeds, valuations, mortgages, and ownership notes.", icon: "home", preferenceKey: "property_records" as VaultSubsectionKey },
-  { href: "/property/documents", label: "Property documents", desc: "Store property-specific files, references, photos, and supporting paperwork.", icon: "folder", preferenceKey: "property_documents" as VaultSubsectionKey },
-];
-
+/**
+ * Property (owner, 28 Nov 2026): Property has one kind of record, so the menu opens your properties straight away
+ * (with Add property) instead of a page with a single "Property records" tile. Documents live in each property.
+ */
 export default function PropertyOverviewPage() {
-  const { viewer } = useViewerAccess();
   const { preferences } = useVaultPreferences();
-  const visibleItems = items.filter((item) => isVaultSubsectionEnabled(preferences, item.preferenceKey));
-  const propertyRecordTiles: CanonicalAssetOverviewTile[] = useMemo(() => (
-    isVaultSubsectionEnabled(preferences, "property_records")
-      ? [{
-        key: "property-records",
-        title: "Property records",
-        description: "Manage owned properties, deeds, valuations, mortgages, and ownership notes.",
-        icon: "home",
-        href: "/vault/property",
-        addHref: "/vault/property?add=1",
-        sectionKey: "property",
-        categoryKey: "property",
-      }]
-      : []
-  ), [preferences]);
-
-  return (
-    <section className="lf-v3-area-page">
-      <PageHeader title="Property" description="Record properties, deeds, valuations and supporting documents for your estate."
-        action={viewer.mode === "linked" || !propertyRecordTiles.length ? undefined : <AddAssetLink href="/add?area=property" label="Add to Property" />} />
-      {/* Documents live inside each property record, as in Finances (UX review Stage 5). */}
-      {visibleItems.length ? (
-      <CanonicalAssetOverviewGrid tiles={propertyRecordTiles} />
-      ) : (
+  if (!isVaultSubsectionEnabled(preferences, "property_records")) {
+    return (
+      <section className="lf-v3-area-page">
         <div style={{ color: "var(--lf-text-secondary)", fontSize: 13 }}>
           Property subsections are currently hidden by My Vault preferences. Re-enable them in Account / My Vault at any time.
         </div>
-      )}
-    </section>
+      </section>
+    );
+  }
+  return (
+    <Suspense fallback={null}>
+      <UniversalRecordWorkspace
+        sectionKey={PROPERTY_WORKSPACE_CONFIG.sectionKey}
+        categoryKey={PROPERTY_WORKSPACE_CONFIG.categoryKey}
+        title={PROPERTY_WORKSPACE_CONFIG.title}
+        subtitle={PROPERTY_WORKSPACE_CONFIG.subtitle}
+      />
+    </Suspense>
   );
 }
