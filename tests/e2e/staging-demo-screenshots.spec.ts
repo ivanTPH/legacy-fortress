@@ -1131,8 +1131,19 @@ test("property add diag (phone)", async ({ browser }) => {
     const save = page.getByRole("button", { name: /^Save record/ }).filter({ visible: true }).last();
     await save.scrollIntoViewIfNeeded().catch(() => undefined);
     await shoot(page, "property-diag-2-bottom");
+    const report = async (label: string) => {
+      const info = await page.evaluate(() => ({
+        errors: [...document.querySelectorAll(".lf-v4-form-error, [aria-live], .lf-field-error, [aria-invalid='true']")].map((el) => `${el.className || el.tagName}: ${(el as HTMLElement).innerText?.replace(/\s+/g, " ").trim() || (el as HTMLInputElement).name || (el as HTMLElement).id}`).filter((t) => !/^\S+: $/.test(t)),
+        buttons: [...document.querySelectorAll("button")].filter((b) => /Sav/.test(b.innerText)).map((b) => `${b.innerText.trim()}${b.disabled ? " (disabled)" : ""}`),
+      }));
+      console.log(`Property diag ${label}: ${JSON.stringify(info).slice(0, 1500)}`);
+    };
     await save.click();
-    await page.waitForTimeout(6000);
+    for (let i = 0; i < 4; i += 1) { await page.waitForTimeout(5000); await report(`after save +${(i + 1) * 5}s`); }
+    // Second try with Mortgage status chosen, as most people would leave it blank.
+    await fill(/Mortgage status/i, "No mortgage");
+    await save.click().catch(() => undefined);
+    for (let i = 0; i < 3; i += 1) { await page.waitForTimeout(5000); await report(`after save with mortgage status +${(i + 1) * 5}s`); }
     const statusText = (await page.locator("[role='alert'], [role='status'], .lf-field-error, [aria-invalid='true']").evaluateAll((els) => els.map((el) => `${el.tagName.toLowerCase()}${(el as HTMLElement).id ? "#" + (el as HTMLElement).id : ""}: ${(el as HTMLElement).innerText?.replace(/\s+/g, " ").trim() || (el as HTMLInputElement).name || ""}`))).filter(Boolean);
     console.log(`Property diag after save: url=${new URL(page.url()).pathname}${new URL(page.url()).search} status=${JSON.stringify(statusText).slice(0, 1200)}`);
     await shoot(page, "property-diag-3-after-save");
