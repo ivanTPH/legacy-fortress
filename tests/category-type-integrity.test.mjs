@@ -242,3 +242,16 @@ test("ISAs live under Investments; Banks no longer offers Cash ISA for new accou
   const form = readFileSync(new URL("../components/forms/asset/ConfigDrivenAssetFields.tsx", import.meta.url), "utf8");
   assert.match(form, /!option\.retired \|\| option\.value === value/);
 });
+
+test("mortgages can add the property they're on, and phone fields don't zoom (28 Nov 2026)", () => {
+  const workspace = readFileSync(new URL("../components/records/UniversalRecordWorkspace.tsx", import.meta.url), "utf8");
+  assert.match(workspace, /value: NEW_PROPERTY, label: "Add a new property"/);
+  assert.match(workspace, /categorySlug: "property",[\s\S]{0,400}property_address: address/);
+  assert.match(workspace, /\(financeDraft\.metadata as Record<string, unknown>\)\.debt_property_id = ref/);
+  // Every save check that stops is shown to the person, not only announced off-screen.
+  assert.doesNotMatch(workspace.slice(workspace.indexOf("async function saveRecord"), workspace.indexOf("if (isCards) {", workspace.indexOf("async function saveRecord"))), /setStatus\("[^"]+ is required\."\);\n\s*setSaving\(false\)/);
+  const fields = readFileSync(new URL("../lib/assets/fieldDictionary.ts", import.meta.url), "utf8");
+  assert.match(fields, /key: "mortgage_status", label: "Mortgage status", iconName: "account_balance_wallet", inputType: "select", required: false/);
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /select, textarea \{ font-size: 16px !important; \}/);
+});

@@ -29,7 +29,11 @@ import { waitForActiveUser } from "../../lib/auth/session";
 import { formatCurrency, formatOwed } from "../../lib/currency";
 import {
   CURRENCY_OPTIONS,
+  COUNTRY_OPTIONS,
   COUNTRY_TO_CURRENCY_DEFAULT,
+  PROPERTY_OCCUPANCY_OPTIONS,
+  PROPERTY_OWNERSHIP_OPTIONS,
+  PROPERTY_TYPE_OPTIONS,
   getAssetCategoryFormConfig,
   resolveConfiguredFieldValue,
   validateAssetFormValues,
@@ -473,6 +477,13 @@ type EditForm = {
   card_renewal: string;
   card_after_death: string;
   debt_property_id: string;
+  /** A mortgage can add the property it is on, if it isn't in the vault yet (28 Nov 2026). */
+  debt_new_property_address: string;
+  debt_new_property_type: string;
+  debt_new_property_ownership: string;
+  debt_new_property_occupancy: string;
+  debt_new_property_country: string;
+  debt_new_property_value: string;
 };
 
 type LegalContactFormRow = {
@@ -535,7 +546,7 @@ const EMPTY_FORM: EditForm = {
   property_ownership_type: "",
   property_ownership_type_other: "",
   property_address: "",
-  property_country: "",
+  property_country: "UK",
   property_country_other: "",
   occupancy_status: "",
   occupancy_status_other: "",
@@ -691,6 +702,12 @@ const EMPTY_FORM: EditForm = {
   card_renewal: "",
   card_after_death: "",
   debt_property_id: "",
+  debt_new_property_address: "",
+  debt_new_property_type: "",
+  debt_new_property_ownership: "",
+  debt_new_property_occupancy: "",
+  debt_new_property_country: "UK",
+  debt_new_property_value: "",
 };
 
 const DEFAULT_PROVIDER_CATALOG: ProviderCatalogRow[] = [
@@ -1818,6 +1835,12 @@ export default function UniversalRecordWorkspace({
       card_renewal: String(row.metadata?.card_renewal ?? ""),
       card_after_death: String(row.metadata?.card_after_death ?? ""),
       debt_property_id: String(row.metadata?.debt_property_id ?? ""),
+      debt_new_property_address: "",
+      debt_new_property_type: "",
+      debt_new_property_ownership: "",
+      debt_new_property_occupancy: "",
+      debt_new_property_country: "UK",
+      debt_new_property_value: "",
     });
     setPendingPhotoFile(null);
     setPendingDocumentFiles([]);
@@ -2201,160 +2224,139 @@ export default function UniversalRecordWorkspace({
         return;
       }
     }
+    if (isCanonicalProperty && PROPERTY_FORM_CONFIG) {
+      // Every required property field, named, before saving (owner report 28 Nov 2026: Save did nothing on a phone
+      // and gave no reason).
+      const missing = Object.keys(validateAssetFormValues(PROPERTY_FORM_CONFIG, propertyFormToConfigValues(form)))
+        .map((key) => PROPERTY_FORM_CONFIG?.fields.find((field) => field.key === key)?.label ?? key);
+      if (missing.length) {
+        stopSaveForValidation(`Please fill in: ${missing.join(", ")}.`);
+        return;
+      }
+    }
     if (isCanonicalProperty) {
       const propertyMetadata = (canonicalAssetDraft?.metadata ?? {}) as Record<string, unknown>;
       if (!canonicalAssetDraft?.title) {
-        setSubmitError("Property name is required.");
-        setStatus("Property name is required.");
-        pushBankSubmitTrace("validation failed: property name");
-        setSaving(false);
+        stopSaveForValidation("Property name is required.");
         return;
       }
       if (!String(propertyMetadata.property_type ?? "").trim()) {
-        setSubmitError("Property Type is required.");
-        setStatus("Property Type is required.");
-        pushBankSubmitTrace("validation failed: property_type");
-        setSaving(false);
+        stopSaveForValidation("Property Type is required.");
         return;
       }
       if (!String(propertyMetadata.ownership_type ?? "").trim()) {
-        setStatus("Ownership Type is required.");
-        setSaving(false);
+        stopSaveForValidation("Ownership Type is required.");
         return;
       }
       if (!String(propertyMetadata.property_address ?? "").trim()) {
-        setStatus("Address is required.");
-        setSaving(false);
+        stopSaveForValidation("Address is required.");
         return;
       }
       if (!String(propertyMetadata.property_country ?? "").trim()) {
-        setStatus("Country is required.");
-        setSaving(false);
+        stopSaveForValidation("Country is required.");
         return;
       }
     }
     if (isCanonicalBusiness) {
       const businessMetadata = (canonicalAssetDraft?.metadata ?? {}) as Record<string, unknown>;
       if (!canonicalAssetDraft?.title) {
-        setStatus("Business name is required.");
-        setSaving(false);
+        stopSaveForValidation("Business name is required.");
         return;
       }
       if (!String(businessMetadata.business_type ?? "").trim()) {
-        setStatus("Business Type is required.");
-        setSaving(false);
+        stopSaveForValidation("Business Type is required.");
         return;
       }
       if (!String(businessMetadata.jurisdiction ?? "").trim()) {
-        setStatus("Jurisdiction is required.");
-        setSaving(false);
+        stopSaveForValidation("Jurisdiction is required.");
         return;
       }
       if (!String(businessMetadata.business_status ?? "").trim()) {
-        setStatus("Status is required.");
-        setSaving(false);
+        stopSaveForValidation("Status is required.");
         return;
       }
     }
     if (isCanonicalDigital) {
       const digitalMetadata = (canonicalAssetDraft?.metadata ?? {}) as Record<string, unknown>;
       if (!canonicalAssetDraft?.title) {
-        setStatus("Asset name is required.");
-        setSaving(false);
+        stopSaveForValidation("Asset name is required.");
         return;
       }
       if (!String(digitalMetadata.digital_asset_type ?? "").trim()) {
-        setStatus("Asset Type is required.");
-        setSaving(false);
+        stopSaveForValidation("Asset Type is required.");
         return;
       }
       if (!String(digitalMetadata.platform_provider ?? "").trim()) {
-        setStatus("Platform / Provider is required.");
-        setSaving(false);
+        stopSaveForValidation("Platform / Provider is required.");
         return;
       }
       if (!String(digitalMetadata.jurisdiction ?? "").trim()) {
-        setStatus("Jurisdiction is required.");
-        setSaving(false);
+        stopSaveForValidation("Jurisdiction is required.");
         return;
       }
       if (!String(digitalMetadata.digital_status ?? "").trim()) {
-        setStatus("Status is required.");
-        setSaving(false);
+        stopSaveForValidation("Status is required.");
         return;
       }
     }
     if (isCanonicalBeneficiary) {
       const beneficiaryMetadata = (canonicalAssetDraft?.metadata ?? {}) as Record<string, unknown>;
       if (!canonicalAssetDraft?.title) {
-        setStatus("Full name is required.");
-        setSaving(false);
+        stopSaveForValidation("Full name is required.");
         return;
       }
       if (!String(beneficiaryMetadata.relationship_to_user ?? "").trim()) {
-        setStatus("Relationship is required.");
-        setSaving(false);
+        stopSaveForValidation("Relationship is required.");
         return;
       }
       if (!String(beneficiaryMetadata.beneficiary_type ?? "").trim()) {
-        setStatus("Beneficiary Type is required.");
-        setSaving(false);
+        stopSaveForValidation("Beneficiary Type is required.");
         return;
       }
       if (!String(beneficiaryMetadata.beneficiary_status ?? "").trim()) {
-        setStatus("Status is required.");
-        setSaving(false);
+        stopSaveForValidation("Status is required.");
         return;
       }
     }
     if (isCanonicalExecutor) {
       const executorMetadata = (canonicalAssetDraft?.metadata ?? {}) as Record<string, unknown>;
       if (!canonicalAssetDraft?.title) {
-        setStatus("Full name is required.");
-        setSaving(false);
+        stopSaveForValidation("Full name is required.");
         return;
       }
       if (!String(executorMetadata.executor_type ?? "").trim()) {
-        setStatus("Role / Type is required.");
-        setSaving(false);
+        stopSaveForValidation("Role / Type is required.");
         return;
       }
       if (!String(executorMetadata.relationship_to_user ?? "").trim()) {
-        setStatus("Relationship is required.");
-        setSaving(false);
+        stopSaveForValidation("Relationship is required.");
         return;
       }
       if (!String(executorMetadata.authority_level ?? "").trim()) {
-        setStatus("Authority Level is required.");
-        setSaving(false);
+        stopSaveForValidation("Authority Level is required.");
         return;
       }
       if (!String(executorMetadata.jurisdiction ?? "").trim()) {
-        setStatus("Jurisdiction is required.");
-        setSaving(false);
+        stopSaveForValidation("Jurisdiction is required.");
         return;
       }
       if (!String(executorMetadata.executor_status ?? "").trim()) {
-        setStatus("Status is required.");
-        setSaving(false);
+        stopSaveForValidation("Status is required.");
         return;
       }
     }
     if (isCanonicalTask) {
       const taskMetadata = (canonicalAssetDraft?.metadata ?? {}) as Record<string, unknown>;
       if (!canonicalAssetDraft?.title) {
-        setStatus("Task title is required.");
-        setSaving(false);
+        stopSaveForValidation("Task title is required.");
         return;
       }
       if (!String(taskMetadata.priority ?? "").trim()) {
-        setStatus("Priority is required.");
-        setSaving(false);
+        stopSaveForValidation("Priority is required.");
         return;
       }
       if (!String(taskMetadata.task_status ?? "").trim()) {
-        setStatus("Status is required.");
-        setSaving(false);
+        stopSaveForValidation("Status is required.");
         return;
       }
     }
@@ -2394,6 +2396,48 @@ export default function UniversalRecordWorkspace({
         setSubmitError(validationMessage);
         setStatus(validationMessage);
         setSaving(false);
+        return;
+      }
+    }
+    // A mortgage or secured loan on a property that isn't in the vault yet: add the property first, then link it.
+    if (isFinanceSection && categoryKey === "debts" && !editingId && isSecuredDebt(form.debt_type) && wantsNewProperty(form, paymentLinkOptions)) {
+      const missing = [
+        [form.debt_new_property_address, "Property address"],
+        [form.debt_new_property_type, "Property type"],
+        [form.debt_new_property_ownership, "Ownership type"],
+        [form.debt_new_property_occupancy, "Occupancy"],
+        [form.debt_new_property_country, "Country"],
+      ].filter(([value]) => !String(value).trim()).map(([, label]) => label);
+      if (missing.length) {
+        stopSaveForValidation(`Please fill in: ${missing.join(", ")}.`);
+        return;
+      }
+      try {
+        const address = form.debt_new_property_address.trim();
+        const value = Number(form.debt_new_property_value);
+        const created = await createAsset(supabase, {
+          userId: user.id,
+          categorySlug: "property",
+          title: address.split(/[,\n]/)[0].trim() || address,
+          metadata: {
+            property_name: address.split(/[,\n]/)[0].trim() || address,
+            property_type: form.debt_new_property_type,
+            ownership_type: form.debt_new_property_ownership,
+            property_address: address,
+            property_country: form.debt_new_property_country,
+            occupancy_status: form.debt_new_property_occupancy,
+            currency_code: form.currency_code || "GBP",
+            estimated_value: Number.isFinite(value) && value > 0 ? value : null,
+            mortgage_status: canonicalizeCategoryTypeValue("finances", "debts", form.debt_type) === "mortgage" ? "repayment" : null,
+          },
+          visibility: "private",
+        });
+        const ref = linkRef("asset", created.id);
+        (financeDraft.metadata as Record<string, unknown>).debt_property_id = ref;
+        // If the loan itself then fails to save, a second try links this property rather than adding another.
+        setForm((prev) => ({ ...prev, debt_property_id: ref }));
+      } catch (error) {
+        stopSaveForValidation(`The property couldn't be added: ${error instanceof Error ? error.message.replace(/\.$/, "") : "please try again"}.`);
         return;
       }
     }
@@ -5579,11 +5623,30 @@ function FinanceFields({
         <FieldInput label={debtLenderLabel(form.debt_type)} required value={form.creditor_name} onChange={(value) => setForm((prev) => ({ ...prev, creditor_name: value }))} />
       </div>
       <CurrencyAmountField label="Amount left to pay" value={form.outstanding_balance} currency={form.currency_code} onValueChange={(value) => setForm((prev) => ({ ...prev, outstanding_balance: value }))} onCurrencyChange={(value) => setForm((prev) => ({ ...prev, currency_code: value }))} />
-      {isSecuredDebt(form.debt_type) ? (paymentLinkOptions.properties?.length ? (
-        <FieldLogoPicker label="Secured on" value={form.debt_property_id} options={toPickerOptions(paymentLinkOptions.properties).map((option) => ({ ...option, detail: "Property" }))} placeholder="Which property is this mortgage on?" onChange={(value) => setForm((prev) => ({ ...prev, debt_property_id: value }))} />
-      ) : (
-        <p className="lf-v52-payment-hint">Add the property in Property to link this mortgage to it. <Link href="/vault/property?add=1" target="_blank">Add a property</Link></p>
-      )) : null}
+      {isSecuredDebt(form.debt_type) ? (
+        <FieldLogoPicker
+          label="Secured on"
+          value={wantsNewProperty(form, paymentLinkOptions) ? NEW_PROPERTY : form.debt_property_id}
+          options={[
+            ...toPickerOptions(paymentLinkOptions.properties ?? []).map((option) => ({ ...option, detail: "Property" })),
+            { value: NEW_PROPERTY, label: "Add a new property", detail: "It will be saved in Property too", icon: "add" },
+          ]}
+          placeholder="Which property is this on?"
+          onChange={(value) => setForm((prev) => ({ ...prev, debt_property_id: value }))}
+        />
+      ) : null}
+      {isSecuredDebt(form.debt_type) && wantsNewProperty(form, paymentLinkOptions) ? (
+        <fieldset className="lf-v52-new-property lf-v4-form-span">
+          <legend>The property it&apos;s on</legend>
+          <p>We&apos;ll add this to Property as well, linked to this {debtLenderLabel(form.debt_type) === "Mortgage lender" ? "mortgage" : "loan"}.</p>
+          <FieldInput label="Property address" required value={form.debt_new_property_address} onChange={(value) => setForm((prev) => ({ ...prev, debt_new_property_address: value }))} />
+          <FieldSelect label="Property type" required value={form.debt_new_property_type} options={PROPERTY_TYPE_OPTIONS.filter((option) => option.value !== "__other")} onChange={(value) => setForm((prev) => ({ ...prev, debt_new_property_type: value }))} />
+          <FieldSelect label="Ownership type" required value={form.debt_new_property_ownership} options={PROPERTY_OWNERSHIP_OPTIONS.filter((option) => option.value !== "__other")} onChange={(value) => setForm((prev) => ({ ...prev, debt_new_property_ownership: value }))} />
+          <FieldSelect label="Occupancy" required value={form.debt_new_property_occupancy} options={PROPERTY_OCCUPANCY_OPTIONS.filter((option) => option.value !== "__other")} onChange={(value) => setForm((prev) => ({ ...prev, debt_new_property_occupancy: value }))} />
+          <FieldSelect label="Country" required value={form.debt_new_property_country} options={COUNTRY_OPTIONS.filter((option) => option.value !== "__other")} onChange={(value) => setForm((prev) => ({ ...prev, debt_new_property_country: value }))} />
+          <FieldInput label="Estimated value (optional)" type="number" value={form.debt_new_property_value} onChange={(value) => setForm((prev) => ({ ...prev, debt_new_property_value: value }))} />
+        </fieldset>
+      ) : null}
       {debtTypeHint(form.debt_type) ? <p className="lf-v52-payment-hint lf-v4-form-span">{debtTypeHint(form.debt_type)}</p> : null}
     </>} optional={[
       { title: "Loan details", description: "Reference, borrower and repayment", icon: "credit_card", fields: <>
@@ -8134,4 +8197,12 @@ function PropertyLoansList({ propertyRef, loans }: { propertyRef: string; loans:
 function isBankCashIsa(row: UniversalRecordRow) {
   const type = String(row.metadata?.account_type ?? "").trim().toLowerCase().replace(/[^a-z]+/g, "_");
   return type === "isa_cash" || type === "cash_isa" || type === "isa";
+}
+
+const NEW_PROPERTY = "__new_property";
+
+/** The mortgage form adds a new property when that's chosen, or when the vault has no property to pick (28 Nov 2026). */
+function wantsNewProperty(form: EditForm, options: { properties?: PaymentLinkOption[] }) {
+  if (form.debt_property_id === NEW_PROPERTY) return true;
+  return !form.debt_property_id && !(options.properties?.length);
 }

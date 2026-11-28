@@ -1077,3 +1077,8 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 /* Cash ISA saved under Banks: points to Investments (28 Nov 2026). */
 .lf-isa-moved-note { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; background: var(--lf-surface-2, #F6F1EA); color: var(--lf-ink, #2B211C); font-size: 15px; }
 .lf-isa-moved-note a { font-weight: 600; text-decoration: underline; }
+
+/* Mortgage form: the property it's on, when it isn't in the vault yet (28 Nov 2026). */
+.lf-v52-new-property { grid-column: 1 / -1; display: grid; gap: 12px; margin: 4px 0 0; padding: 16px; border: 1px solid var(--lf-border, #E4DCD2); border-radius: 14px; min-width: 0; }
+.lf-v52-new-property legend { padding: 0 6px; font-weight: 700; }
+.lf-v52-new-property > p { margin: 0; color: var(--lf-text-secondary, #6B5E55); }

@@ -21,7 +21,7 @@ test("loans & mortgages: renamed everywhere, credit cards not offered, mortgages
   assert.match(read("lib/vaultPreferences.ts"), /label: "Loans & mortgages"/);
   const workspace = read("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /option\.value !== "credit_card"/);
-  assert.match(workspace, /<FieldLogoPicker label="Secured on"/);
+  assert.match(workspace, /<FieldLogoPicker\s+label="Secured on"/);
   assert.match(workspace, /debt_property_id: parseLinkRef\(form\.debt_property_id\)/);
   assert.match(workspace, /<PropertyLoansList propertyRef=\{linkRef\("asset", selectedRecord\.id\)\}/);
   assert.match(workspace, /UK student loans are normally cancelled when the borrower dies/);
@@ -29,7 +29,8 @@ test("loans & mortgages: renamed everywhere, credit cards not offered, mortgages
 
 test("property links point at the property records page", () => {
   const workspace = read("components/records/UniversalRecordWorkspace.tsx");
-  assert.match(workspace, /href="\/vault\/property\?add=1"/);
+  // The mortgage form adds the property itself now (28 Nov 2026), instead of linking out to Property.
+  assert.match(workspace, /label: "Add a new property"/);
   assert.match(workspace, /case "property": return "\/vault\/property";/);
 });
 
