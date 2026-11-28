@@ -1216,3 +1216,64 @@ test("property add diag: mortgage adds its property (phone)", async ({ browser }
     await context.close();
   }
 });
+
+// Owner report (28 Nov 2026): a will couldn't be removed. Add one on a phone, then delete it the way a person would.
+test("property add diag: will delete (phone)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const startedAt = new Date().toISOString();
+  const marker = `Diag Will ${Date.now()}`;
+  const aside = await admin.from("assets").select("id").eq("owner_user_id", userId).is("deleted_at", null).neq("section_key", "legal").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const asideId = aside.data?.id ? String(aside.data.id) : "";
+  if (asideId) await admin.from("assets").update({ deleted_at: new Date().toISOString() }).eq("id", asideId);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    page.on("response", (response) => { if (response.status() >= 400 && !/avatar|environments|admin\/session/.test(response.url())) console.log(`Will diag http ${response.status()} ${response.request().method()} ${new URL(response.url()).pathname}`); });
+    page.on("pageerror", (error) => console.log(`Will diag pageerror: ${String(error).slice(0, 300)}`));
+    await signIn(page);
+    await page.goto(`${BASE_URL}/legal/wills?add=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(1500);
+    await page.getByLabel(/Will title/).filter({ visible: true }).first().fill(marker).catch((error) => console.log(`Will diag: no title field ${String(error).slice(0, 120)}`));
+    await page.getByRole("button", { name: /^Save record/ }).filter({ visible: true }).last().click();
+    await page.waitForTimeout(6000);
+    const errors = await page.locator(".lf-v4-form-error").allInnerTexts();
+    console.log(`Will diag after add: url=${new URL(page.url()).pathname}${new URL(page.url()).search} errors=${JSON.stringify(errors)}`);
+    const assets = await admin.from("assets").select("id,section_key,category_key,title").eq("owner_user_id", userId).gte("created_at", startedAt);
+    const records = await admin.from("records").select("id,section_key,category_key,title").eq("owner_user_id", userId).gte("created_at", startedAt);
+    console.log(`Will diag stored: assets=${JSON.stringify(assets.data)} records=${JSON.stringify(records.data)}`);
+    const id = String((assets.data ?? [])[0]?.id ?? (records.data ?? [])[0]?.id ?? "");
+    if (!id) { console.log("Will diag: nothing saved"); return; }
+    await page.goto(`${BASE_URL}/legal/wills?record=${id}`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(2500);
+    const actions = page.locator("summary", { hasText: "More record actions" });
+    console.log(`Will diag: More record actions found=${await actions.count()}`);
+    await actions.first().scrollIntoViewIfNeeded().catch(() => undefined);
+    await shoot(page, "will-diag-1-detail-bottom");
+    await actions.first().click().catch(() => undefined);
+    const del = page.getByRole("button", { name: "Delete record" });
+    console.log(`Will diag: Delete record buttons=${await del.count()} visible=${await del.first().isVisible().catch(() => false)}`);
+    await del.first().click().catch((error) => console.log(`Will diag: couldn't click delete ${String(error).slice(0, 160)}`));
+    await page.waitForTimeout(800);
+    await shoot(page, "will-diag-2-confirm");
+    const confirm = page.getByRole("button", { name: /^Delete$/ });
+    await confirm.last().click().catch((error) => console.log(`Will diag: no confirm ${String(error).slice(0, 160)}`));
+    await page.waitForTimeout(5000);
+    const statusTexts = (await page.locator("[role='status'], [role='alert'], .lf-v52-status, p").allInnerTexts()).map((t) => t.trim()).filter((t) => /delete|Delete/.test(t)).slice(0, 5);
+    console.log(`Will diag after delete: url=${new URL(page.url()).pathname}${new URL(page.url()).search} messages=${JSON.stringify(statusTexts)}`);
+    await shoot(page, "will-diag-3-after-delete");
+    const after = await admin.from("assets").select("id,deleted_at").eq("id", id).maybeSingle();
+    const afterRecord = await admin.from("records").select("id,archived_at,status").eq("id", id).maybeSingle();
+    console.log(`Will diag stored after delete: asset=${JSON.stringify(after.data)} record=${JSON.stringify(afterRecord.data)}`);
+  } finally {
+    const assets = await admin.from("assets").select("id").eq("owner_user_id", userId).gte("created_at", startedAt);
+    const ids = (assets.data ?? []).map((row) => (row as { id: string }).id);
+    if (ids.length) await admin.from("assets").update({ deleted_at: new Date().toISOString() }).eq("owner_user_id", userId).in("id", ids).is("deleted_at", null);
+    const records = await admin.from("records").select("id").eq("owner_user_id", userId).gte("created_at", startedAt);
+    const recordIds = (records.data ?? []).map((row) => (row as { id: string }).id);
+    if (recordIds.length) await admin.from("records").delete().eq("owner_user_id", userId).in("id", recordIds);
+    if (asideId) await admin.from("assets").update({ deleted_at: null }).eq("id", asideId);
+    await context.close();
+  }
+});
