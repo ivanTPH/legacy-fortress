@@ -17,7 +17,8 @@ if (URL.replace(/\/$/, "") !== "https://supabase-test.mylegacyfortress.com") thr
 const admin = createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY ?? "", { auth: { persistSession: false } });
 const request = JSON.parse(readFileSync("ops/test-data-request.json", "utf8"));
 
-const KEEP = new Set(["staging-demo-shots@example.test", "ivanyardley@me.com"]);
+// The public "Bill Smith" demo (lib/demo/config.ts) signs in with the two legacyfortress.test accounts.
+const KEEP = new Set(["staging-demo-shots@example.test", "ivanyardley@me.com", "bill.smith.demo.owner@legacyfortress.test", "bill.smith.demo.reviewer@legacyfortress.test"]);
 const isKept = (email) => KEEP.has(email) || /^uat\.[a-z]+@local\.test$/.test(email);
 function groupOf(email) {
   const [local, domain = ""] = email.split("@");
@@ -40,17 +41,20 @@ for (let page = 1; page <= 100; page += 1) {
 const groups = new Map();
 const kept = [];
 let real = 0;
+const realDomains = new Map();
 for (const user of users) {
   const email = String(user.email ?? "").toLowerCase();
   if (isKept(email)) { kept.push(email); continue; }
   const group = groupOf(email);
-  if (!group) { real += 1; continue; }
+  if (!group) { real += 1; const domain = email.split("@")[1] || "(no email)"; realDomains.set(domain, (realDomains.get(domain) ?? 0) + 1); continue; }
   groups.set(group, [...(groups.get(group) ?? []), { id: user.id, email, created: String(user.created_at ?? "").slice(0, 10) }]);
 }
 
 if (request.mode === "inventory") {
   console.log(`TestData: total_accounts=${users.length} real_or_unmatched=${real} kept=${kept.length}`);
   console.log(`TestData: kept ${kept.sort().join(", ")}`);
+  // Accounts that don't look like tests: email domains and counts only, never addresses.
+  console.log(`TestData: not-test domains ${[...realDomains].sort((a, b) => b[1] - a[1]).map(([domain, n]) => `${domain}=${n}`).join(", ")}`);
   for (const [group, rows] of [...groups].sort()) {
     console.log(`TestData: group "${group}" count=${rows.length}`);
     // Throwaway release runs are listed by count only; named groups are listed in full for the owner to check.
