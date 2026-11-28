@@ -1082,3 +1082,11 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 .lf-v52-new-property { grid-column: 1 / -1; display: grid; gap: 12px; margin: 4px 0 0; padding: 16px; border: 1px solid var(--lf-border, #E4DCD2); border-radius: 14px; min-width: 0; }
 .lf-v52-new-property legend { padding: 0 6px; font-weight: 700; }
 .lf-v52-new-property > p { margin: 0; color: var(--lf-text-secondary, #6B5E55); }
+
+/* Social media profile detail (28 Nov 2026). */
+.lf-social-profile-detail { display: grid; gap: 4px; color: var(--lf-text-secondary); font-size: 14px; }
+.lf-social-profile-detail a { color: var(--lf-link, #7A3E22); text-decoration: underline; overflow-wrap: anywhere; }
+
+/* iPhone gives date fields a fixed minimum width, so in a two-column row the date ran off the edge. */
+.lf-v4-form-grid > * { min-width: 0; }
+.lf-v4-form-grid input[type="date"] { min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; }
