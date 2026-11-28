@@ -1160,9 +1160,7 @@ test("property add diag: mortgage adds its property (phone)", async ({ browser }
   const startedAt = new Date().toISOString();
   // The synthetic account is on the Starter plan at its record limit: set one of its own records aside for this test
   // (restored at the end) so a property can be added.
-  const aside = await admin.from("assets").select("id").eq("owner_user_id", userId).is("deleted_at", null).neq("section_key", "property").order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const asideId = aside.data?.id ? String(aside.data.id) : "";
-  if (asideId) await admin.from("assets").update({ deleted_at: new Date().toISOString() }).eq("id", asideId);
+  const asideIds = await setAsideForStarterLimit("property");
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   try {
     const page = await context.newPage();
@@ -1209,7 +1207,7 @@ test("property add diag: mortgage adds its property (phone)", async ({ browser }
     const assets = await admin.from("assets").select("id").eq("owner_user_id", userId).gte("created_at", startedAt);
     const ids = (assets.data ?? []).map((row) => (row as { id: string }).id);
     if (ids.length) await admin.from("assets").update({ deleted_at: new Date().toISOString() }).eq("owner_user_id", userId).in("id", ids).is("deleted_at", null);
-    if (asideId) await admin.from("assets").update({ deleted_at: null }).eq("id", asideId);
+    if (asideIds.length) await admin.from("assets").update({ deleted_at: null }).in("id", asideIds);
     await context.close();
   }
 });
@@ -1219,9 +1217,7 @@ test("property add diag: will delete (phone)", async ({ browser }) => {
   test.setTimeout(240_000);
   const startedAt = new Date().toISOString();
   const marker = `Diag Will ${Date.now()}`;
-  const aside = await admin.from("assets").select("id").eq("owner_user_id", userId).is("deleted_at", null).neq("section_key", "legal").order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const asideId = aside.data?.id ? String(aside.data.id) : "";
-  if (asideId) await admin.from("assets").update({ deleted_at: new Date().toISOString() }).eq("id", asideId);
+  const asideIds = await setAsideForStarterLimit("legal");
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   try {
     const page = await context.newPage();
@@ -1270,7 +1266,18 @@ test("property add diag: will delete (phone)", async ({ browser }) => {
     const records = await admin.from("records").select("id").eq("owner_user_id", userId).gte("created_at", startedAt);
     const recordIds = (records.data ?? []).map((row) => (row as { id: string }).id);
     if (recordIds.length) await admin.from("records").delete().eq("owner_user_id", userId).in("id", recordIds);
-    if (asideId) await admin.from("assets").update({ deleted_at: null }).eq("id", asideId);
+    if (asideIds.length) await admin.from("assets").update({ deleted_at: null }).in("id", asideIds);
     await context.close();
   }
 });
+
+/** The synthetic account is on the Starter plan (6 records): set enough of its own records aside to add two, restored after. */
+async function setAsideForStarterLimit(keepSection: string) {
+  const live = await admin.from("assets").select("id,section_key").eq("owner_user_id", userId).is("deleted_at", null).order("created_at", { ascending: false });
+  const rows = (live.data ?? []) as Array<{ id: string; section_key: string }>;
+  const extra = Math.max(0, rows.length - 4);
+  const ids = rows.filter((row) => row.section_key !== keepSection).slice(0, extra).map((row) => row.id);
+  if (ids.length) await admin.from("assets").update({ deleted_at: new Date().toISOString() }).in("id", ids);
+  console.log(`Diag: ${rows.length} live records; set ${ids.length} aside for this test`);
+  return ids;
+}
