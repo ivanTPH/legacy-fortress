@@ -3202,7 +3202,9 @@ export default function UniversalRecordWorkspace({
           .is("deleted_at", null)
       : await binRecord(supabase, user.id, recordId).then((binned) => ({ error: binned.ok ? null : { message: binned.message } }));
     if (result.error) {
-      setStatus(`Delete failed: ${result.error.message}`);
+      // Shown next to the buttons too, so a failed delete from the edit form isn't hidden behind it (owner report
+      // 28 Nov 2026: Delete appeared to do nothing).
+      stopSaveForValidation(`It wasn't deleted: ${result.error.message}. Please try again, or tell us if it keeps happening.`);
       return;
     }
     try {

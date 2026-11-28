@@ -77,6 +77,35 @@ if (request.mode === "inventory") {
     }
   }
   console.log(`TestData: deleted=${deleted} refused=${refused} left_recent=${skippedRecent}`);
+} else if (request.mode === "bin-owner-records") {
+  // Owner request (28 Nov 2026): move named synthetic records in the owner's own account to Recently deleted
+  // (restorable for 30 days), exactly as the app's Delete does, and report any database error so the cause of a
+  // failed in-app delete is known. Only the owner's own account, only the section, category and exact title given.
+  const owner = users.find((user) => String(user.email ?? "").toLowerCase() === "ivanyardley@me.com");
+  if (!owner) throw new Error("owner account not found");
+  const { section, category, title } = request;
+  if (!section || !category || !title) throw new Error("section, category and title are required");
+  const found = await admin.from("records").select("*").eq("owner_user_id", owner.id).eq("section_key", section).eq("category_key", category).eq("title", title);
+  if (found.error) throw new Error(found.error.message);
+  const assets = await admin.from("assets").select("id", { count: "exact", head: true }).eq("owner_user_id", owner.id).eq("section_key", section).eq("title", title).is("deleted_at", null);
+  console.log(`TestData: matching records=${found.data.length} matching assets=${assets.count ?? "?"}`);
+  for (const row of found.data) {
+    const attachments = await admin.from("attachments").select("*").eq("record_id", row.id).eq("owner_user_id", owner.id);
+    const contacts = await admin.from("record_contacts").select("*").eq("record_id", row.id).eq("owner_user_id", owner.id);
+    console.log(`TestData: record ${row.id.slice(0, 8)} attachments=${attachments.data?.length ?? attachments.error?.message} contacts=${contacts.data?.length ?? contacts.error?.message}`);
+    const bin = await admin.from("deleted_items").insert({
+      owner_user_id: owner.id, item_id: row.id, title: String(row.title || row.provider_name || "").slice(0, 200), section_key: row.section_key, category_key: row.category_key,
+      record_row: row, attachment_rows: attachments.data ?? [], contact_rows: contacts.data ?? [],
+    }).select("id").single();
+    if (bin.error) { console.log(`TestData: could not add to Recently deleted: ${bin.error.message} (${bin.error.code ?? ""})`); continue; }
+    const removed = await admin.from("records").delete().eq("id", row.id).eq("owner_user_id", owner.id);
+    if (removed.error) {
+      console.log(`TestData: delete refused: ${removed.error.message} (${removed.error.code ?? ""}) ${removed.error.details ?? ""}`);
+      await admin.from("deleted_items").delete().eq("id", bin.data.id);
+      continue;
+    }
+    console.log(`TestData: moved to Recently deleted (${bin.data.id.slice(0, 8)})`);
+  }
 } else {
   throw new Error("mode must be inventory or delete");
 }

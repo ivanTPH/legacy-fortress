@@ -17,3 +17,8 @@ test("Property opens the list; rows show address and use with a light tint; soci
   assert.match(read("components/forms/asset/ConfigDrivenAssetFields.tsx"), /field\.required \|\| field\.primary/);
   assert.match(read("lib/assets/fieldDictionary.ts"), /primary: true, showWhen: \{ fieldKey: "digital_asset_type", equals: "social_media" \}/);
 });
+
+test("a failed delete is shown, not hidden behind the edit form (28 Nov 2026)", () => {
+  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  assert.match(workspace, /stopSaveForValidation\(`It wasn't deleted: \$\{result\.error\.message\}/);
+});
