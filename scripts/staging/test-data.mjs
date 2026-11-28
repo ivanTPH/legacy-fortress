@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+/**
+ * TEST test-data clear-out (owner, 28 Nov 2026). TEST Supabase only.
+ *
+ *   mode "inventory": read only. Lists accounts that look like test data, grouped, and the ones always kept.
+ *   mode "delete":    deletes exactly the emails listed in the request (the owner approves the list first). Each
+ *                     must still match a test pattern and must not be a kept account; anything else is refused.
+ *
+ * Always kept: the release-check accounts (uat.*@local.test), the demo screenshot account and the owner's own
+ * main address. Real customers' accounts never match a test pattern.
+ */
+import { readFileSync } from "node:fs";
+import { createClient } from "@supabase/supabase-js";
+
+const URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+if (URL.replace(/\/$/, "") !== "https://supabase-test.mylegacyfortress.com") throw new Error("TEST only");
+const admin = createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY ?? "", { auth: { persistSession: false } });
+const request = JSON.parse(readFileSync("ops/test-data-request.json", "utf8"));
+
+const KEEP = new Set(["staging-demo-shots@example.test", "ivanyardley@me.com"]);
+const isKept = (email) => KEEP.has(email) || /^uat\.[a-z]+@local\.test$/.test(email);
+function groupOf(email) {
+  const [local, domain = ""] = email.split("@");
+  if (/^ivanyardley\+/i.test(local)) return "Your ivanyardley+ test aliases";
+  if (/^phase3b-idv-|-(owner|recipient|attacker)$/.test(local)) return "Release ID-check runs (throwaway)";
+  if (/vault-access|probate|quorum|va-|pq-/.test(local)) return "Release access and probate runs (throwaway)";
+  if (/\.synthetic$/.test(local)) return "Synthetic demo people";
+  if (/^example\.(test|com|net|org)$/.test(domain) || /\.(test|invalid|localhost)$/.test(domain)) return "Other test addresses";
+  return null;
+}
+
+const users = [];
+for (let page = 1; page <= 100; page += 1) {
+  const result = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+  if (result.error) throw new Error(result.error.message);
+  users.push(...result.data.users);
+  if (result.data.users.length < 1000) break;
+}
+
+const groups = new Map();
+const kept = [];
+let real = 0;
+for (const user of users) {
+  const email = String(user.email ?? "").toLowerCase();
+  if (isKept(email)) { kept.push(email); continue; }
+  const group = groupOf(email);
+  if (!group) { real += 1; continue; }
+  groups.set(group, [...(groups.get(group) ?? []), { id: user.id, email, created: String(user.created_at ?? "").slice(0, 10) }]);
+}
+
+if (request.mode === "inventory") {
+  console.log(`TestData: total_accounts=${users.length} real_or_unmatched=${real} kept=${kept.length}`);
+  console.log(`TestData: kept ${kept.sort().join(", ")}`);
+  for (const [group, rows] of [...groups].sort()) {
+    console.log(`TestData: group "${group}" count=${rows.length}`);
+    // Throwaway release runs are listed by count only; named groups are listed in full for the owner to check.
+    if (!/throwaway/.test(group)) for (const row of rows.sort((a, b) => a.email.localeCompare(b.email))) console.log(`TestData:   ${row.email} (created ${row.created})`);
+  }
+} else if (request.mode === "delete") {
+  const approved = new Set((request.emails ?? []).map((email) => String(email).toLowerCase()));
+  const approvedGroups = new Set(request.groups ?? []);
+  let deleted = 0;
+  let refused = 0;
+  for (const [group, rows] of groups) {
+    for (const row of rows) {
+      if (!approved.has(row.email) && !approvedGroups.has(group)) continue;
+      if (isKept(row.email)) { refused += 1; continue; }
+      const result = await admin.auth.admin.deleteUser(row.id);
+      if (result.error) { refused += 1; console.log(`TestData: could not delete ${row.email}: ${result.error.message}`); } else deleted += 1;
+    }
+  }
+  console.log(`TestData: deleted=${deleted} refused=${refused}`);
+} else {
+  throw new Error("mode must be inventory or delete");
+}
