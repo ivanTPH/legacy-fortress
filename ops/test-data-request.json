@@ -1,6 +1,8 @@
 {
-  "requestedBy": "Ivan (owner), 28 Nov 2026 17:45: Do them all (approves 'delete the 4 test groups' as listed at 15:0x: ivanyardley+ aliases, release ID-check runs, release access and probate runs, other test addresses; keeps ivanyardley@me.com, demo and screenshot accounts, real registrations and no-email accounts)",
-  "mode": "delete",
-  "groups": ["Your ivanyardley+ test aliases", "Release ID-check runs (throwaway)", "Release access and probate runs (throwaway)", "Other test addresses"],
-  "run": 3
+  "requestedBy": "Ivan (owner), 28 Nov 2026 23:13: 'Synthetic will still will not delete / clear' - move it to Recently deleted and report why the app's Delete failed",
+  "mode": "bin-owner-records",
+  "section": "legal",
+  "category": "wills",
+  "title": "Synthetic Will (extraction test)",
+  "run": 4
 }
