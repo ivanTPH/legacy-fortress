@@ -1234,6 +1234,13 @@ test("property add diag: will delete (phone)", async ({ browser }) => {
     if (await note.count()) await note.fill("Synthetic will for a deletion check.");
     await page.getByRole("button", { name: /^Save record/ }).filter({ visible: true }).last().click();
     await page.waitForTimeout(6000);
+    // The form asks for a note (or a document) and then shows the note box: add one and save again.
+    const noteBox = page.locator("textarea").filter({ visible: true }).first();
+    if (await noteBox.count()) {
+      await noteBox.fill("Synthetic will for a deletion check.");
+      await page.getByRole("button", { name: /^Save record/ }).filter({ visible: true }).last().click();
+      await page.waitForTimeout(6000);
+    }
     const errors = await page.locator(".lf-v4-form-error").allInnerTexts();
     console.log(`Will diag after add: url=${new URL(page.url()).pathname}${new URL(page.url()).search} errors=${JSON.stringify(errors)}`);
     const assets = await admin.from("assets").select("id,section_key,category_key,title").eq("owner_user_id", userId).gte("created_at", startedAt);
