@@ -485,7 +485,8 @@ const CATEGORY_FORM_CONFIGS: AssetCategoryFormConfig[] = [
       field({ key: "estimated_value", label: "Estimated value", iconName: "payments", inputType: "number", required: true }),
       SHARED_CURRENCY,
       field({ key: "valuation_date", label: "Valuation date", iconName: "event", inputType: "date", required: false }),
-      field({ key: "mortgage_status", label: "Mortgage status", iconName: "account_balance_wallet", inputType: "select", required: true, options: MORTGAGE_STATUS_OPTIONS, supportsOther: true, otherKey: "mortgage_status_other" }),
+      // Optional from 28 Nov 2026: mortgages are recorded in Loans & mortgages and linked to the property.
+      field({ key: "mortgage_status", label: "Mortgage status", iconName: "account_balance_wallet", inputType: "select", required: false, options: MORTGAGE_STATUS_OPTIONS, supportsOther: true, otherKey: "mortgage_status_other" }),
       field({ key: "mortgage_lender", label: "Mortgage lender", iconName: "account_balance", inputType: "text", required: false }),
       field({ key: "mortgage_balance", label: "Mortgage balance", iconName: "request_quote", inputType: "number", required: false }),
       field({

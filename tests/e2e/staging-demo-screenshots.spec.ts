@@ -1082,3 +1082,120 @@ for (const kind of ["desk", "phone"] as const) {
     await context.close();
   });
 }
+
+// Owner report (28 Nov 2026): on a phone, adding a property didn't save and parts of the form were off the right
+// edge. Fill it as the owner did, measure anything wider than the screen, save, and report what happened.
+test("property add diag (phone)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const startedAt = new Date().toISOString();
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    page.on("console", (message) => { if (message.type() === "error") console.log(`Property diag console: ${message.text().slice(0, 300)}`); });
+    page.on("response", (response) => { if (response.status() >= 400) console.log(`Property diag http ${response.status()} ${response.request().method()} ${new URL(response.url()).pathname}`); });
+    page.on("pageerror", (error) => console.log(`Property diag pageerror: ${String(error).slice(0, 300)}`));
+    await signIn(page);
+    await page.goto(`${BASE_URL}/vault/property?add=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(1500);
+    const labels = (await page.locator("main label, [role='dialog'] label").allInnerTexts()).map((text) => text.replace(/\s+/g, " ").trim()).filter(Boolean);
+    console.log(`Property diag labels: ${labels.join(" | ").slice(0, 1200)}`);
+    const fill = async (label: RegExp, value: string) => {
+      const field = page.getByLabel(label).filter({ visible: true }).first();
+      if (!(await field.count())) { console.log(`Property diag: no visible field ${label}`); return; }
+      try {
+        const tag = await field.evaluate((el) => `${el.tagName.toLowerCase()}:${(el as HTMLInputElement).type ?? ""}`, undefined, { timeout: 5000 });
+        if (tag.startsWith("select")) await field.selectOption({ label: value }, { timeout: 5000 }).catch(async () => { await field.selectOption({ index: 1 }, { timeout: 5000 }); });
+        else await field.fill(value, { timeout: 5000 });
+        console.log(`Property diag: filled ${label} (${tag})`);
+      } catch (error) { console.log(`Property diag: couldn't fill ${label}: ${String(error).slice(0, 200)}`); }
+    };
+    await fill(/Property name/i, `Diag Property ${Date.now()}`);
+    await fill(/Property type/i, "Residential home");
+    await fill(/Ownership type/i, "Joint ownership");
+    await fill(/^Address/i, "1 Example Street");
+    await fill(/Occupancy status/i, "Main residence");
+    await fill(/Estimated value/i, "1750000");
+    await fill(/Valuation date/i, "2026-02-10");
+    const required = await page.locator("main [required], [role='dialog'] [required]").evaluateAll((els) => els.map((el) => `${(el as HTMLInputElement).name || el.id}=${JSON.stringify((el as HTMLInputElement).value)}`));
+    console.log(`Property diag required fields: ${required.join(" ")}`);
+    const overflow = await page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const wide = [...document.querySelectorAll("body *")].map((el) => ({ el, r: el.getBoundingClientRect() }))
+        .filter(({ r }) => r.right > vw + 1 && r.width > 0)
+        .map(({ el, r }) => `${el.tagName.toLowerCase()}.${String((el as HTMLElement).className || "").split(" ").slice(0, 3).join(".")} w=${Math.round(r.width)} right=${Math.round(r.right)}`);
+      return { vw, scrollWidth: document.documentElement.scrollWidth, wide: wide.slice(0, 25) };
+    });
+    console.log(`Property diag overflow: vw=${overflow.vw} scrollWidth=${overflow.scrollWidth}\n${overflow.wide.join("\n")}`);
+    await shoot(page, "property-diag-1-filled");
+    const save = page.getByRole("button", { name: /^Save record/ }).filter({ visible: true }).last();
+    await save.scrollIntoViewIfNeeded().catch(() => undefined);
+    await shoot(page, "property-diag-2-bottom");
+    await save.click();
+    await page.waitForTimeout(6000);
+    const statusText = (await page.locator("[role='alert'], [role='status'], .lf-field-error, [aria-invalid='true']").evaluateAll((els) => els.map((el) => `${el.tagName.toLowerCase()}${(el as HTMLElement).id ? "#" + (el as HTMLElement).id : ""}: ${(el as HTMLElement).innerText?.replace(/\s+/g, " ").trim() || (el as HTMLInputElement).name || ""}`))).filter(Boolean);
+    console.log(`Property diag after save: url=${new URL(page.url()).pathname}${new URL(page.url()).search} status=${JSON.stringify(statusText).slice(0, 1200)}`);
+    await shoot(page, "property-diag-3-after-save");
+    const saved = await admin.from("assets").select("id,section_key,category_key,title,value_minor,metadata_json,created_at").eq("owner_user_id", userId).gte("created_at", startedAt);
+    console.log(`Property diag assets created: ${JSON.stringify(saved.data ?? saved.error).slice(0, 1500)}`);
+  } finally {
+    const saved = await admin.from("assets").select("id").eq("owner_user_id", userId).gte("created_at", startedAt);
+    const ids = (saved.data ?? []).map((row) => (row as { id: string }).id);
+    if (ids.length) await admin.from("assets").update({ deleted_at: new Date().toISOString() }).eq("owner_user_id", userId).in("id", ids).is("deleted_at", null);
+    await context.close();
+  }
+});
+
+// Owner request (28 Nov 2026): a mortgage links to the property it's on, and can add that property if it's new.
+test("property add diag: mortgage adds its property (phone)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const startedAt = new Date().toISOString();
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    page.on("response", (response) => { if (response.status() >= 400 && !/avatar|environments|admin\/session/.test(response.url())) console.log(`Mortgage diag http ${response.status()} ${new URL(response.url()).pathname}`); });
+    await signIn(page);
+    await page.goto(`${BASE_URL}/finances/debts?add=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(1500);
+    await page.getByLabel(/^Type/).filter({ visible: true }).first().selectOption({ label: "Mortgage" });
+    await page.getByLabel(/Mortgage lender/).filter({ visible: true }).first().fill("Nationwide");
+    await page.getByLabel(/Amount left to pay/).filter({ visible: true }).first().fill("250000").catch(() => undefined);
+    // Choose "Add a new property" if the account already has properties.
+    const picker = page.getByRole("combobox", { name: /Secured on/ });
+    if (await picker.count()) {
+      await picker.first().click();
+      await page.getByRole("listbox").getByRole("option", { name: /Add a new property/ }).click().catch(() => undefined);
+    }
+    await page.getByLabel(/Property address/).filter({ visible: true }).first().fill("2 Diag Mortgage Lane, Testtown");
+    await page.getByLabel(/^Property type/).filter({ visible: true }).first().selectOption({ label: "Residential home" });
+    await page.getByLabel(/^Ownership type/).filter({ visible: true }).first().selectOption({ label: "Joint ownership" });
+    await page.getByLabel(/^Occupancy/).filter({ visible: true }).first().selectOption({ label: "Main residence" });
+    await shoot(page, "mortgage-diag-1-form");
+    await page.getByRole("button", { name: /^Save record/ }).filter({ visible: true }).last().click();
+    await page.waitForTimeout(8000);
+    const error = await page.locator(".lf-v4-form-error").allInnerTexts();
+    console.log(`Mortgage diag after save: url=${new URL(page.url()).pathname}${new URL(page.url()).search} error=${JSON.stringify(error)}`);
+    await shoot(page, "mortgage-diag-2-after-save");
+    const properties = await admin.from("assets").select("id,title,metadata_json").eq("owner_user_id", userId).eq("section_key", "property").gte("created_at", startedAt);
+    const loans = await admin.from("records").select("id,title,metadata").eq("owner_user_id", userId).eq("category_key", "debts").gte("created_at", startedAt);
+    const propertyId = (properties.data ?? [])[0]?.id;
+    const linked = (loans.data ?? []).some((row) => (row.metadata as Record<string, unknown>)?.debt_property_id === `asset:${propertyId}`);
+    console.log(`Mortgage diag: properties=${properties.data?.length ?? properties.error?.message} loans=${loans.data?.length ?? loans.error?.message} linked=${linked}`);
+    if (propertyId) {
+      await page.goto(`${BASE_URL}/vault/property?record=${propertyId}`, { waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+      await page.waitForTimeout(2500);
+      await shoot(page, "mortgage-diag-3-property");
+    }
+    expect(linked, "the mortgage should be linked to the new property").toBe(true);
+  } finally {
+    const loans = await admin.from("records").select("id").eq("owner_user_id", userId).eq("category_key", "debts").gte("created_at", startedAt);
+    const loanIds = (loans.data ?? []).map((row) => (row as { id: string }).id);
+    if (loanIds.length) await admin.from("records").delete().eq("owner_user_id", userId).in("id", loanIds);
+    const assets = await admin.from("assets").select("id").eq("owner_user_id", userId).gte("created_at", startedAt);
+    const ids = (assets.data ?? []).map((row) => (row as { id: string }).id);
+    if (ids.length) await admin.from("assets").update({ deleted_at: new Date().toISOString() }).eq("owner_user_id", userId).in("id", ids).is("deleted_at", null);
+    await context.close();
+  }
+});

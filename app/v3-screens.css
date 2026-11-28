@@ -1073,3 +1073,8 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 .lf-sign-in-reminder { display: grid; gap: 6px; }
 .lf-sign-in-reminder button { display: inline-flex; align-items: center; gap: 6px; justify-self: start; }
 .lf-sign-in-reminder p { margin: 0; font-size: 14px; color: var(--lf-text-secondary); }
+
+/* Mortgage form: the property it's on, when it isn't in the vault yet (28 Nov 2026). */
+.lf-v52-new-property { grid-column: 1 / -1; display: grid; gap: 12px; margin: 4px 0 0; padding: 16px; border: 1px solid var(--lf-border, #E4DCD2); border-radius: 14px; min-width: 0; }
+.lf-v52-new-property legend { padding: 0 6px; font-weight: 700; }
+.lf-v52-new-property > p { margin: 0; color: var(--lf-text-secondary, #6B5E55); }

@@ -8356,3 +8356,9 @@ a.lf-pp-item:hover { background: var(--lf-interaction-hover, #F6EFEA); }
 .lf-admin-toolbar--search .lf-admin-row-button { min-height: 40px; flex: 0 0 auto; }
 @media (max-width: 640px) { .lf-admin-toolbar--search .lf-admin-row-button { padding: 6px 10px; } }
 
+
+/* iPhone zooms the page into any field with text under 16px, and stays zoomed, so forms run off the right edge
+   (owner report 28 Nov 2026, Add property). Fields on phones and tablets use 16px. */
+@media (hover: none), (max-width: 820px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
+}
