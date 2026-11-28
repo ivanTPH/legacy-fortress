@@ -31,6 +31,7 @@ import {
   CURRENCY_OPTIONS,
   COUNTRY_OPTIONS,
   COUNTRY_TO_CURRENCY_DEFAULT,
+  DIGITAL_ASSET_TYPE_OPTIONS,
   PROPERTY_OCCUPANCY_OPTIONS,
   PROPERTY_OWNERSHIP_OPTIONS,
   PROPERTY_TYPE_OPTIONS,
@@ -2290,7 +2291,7 @@ export default function UniversalRecordWorkspace({
         stopSaveForValidation("Platform / Provider is required.");
         return;
       }
-      if (!String(digitalMetadata.jurisdiction ?? "").trim()) {
+      if (!String(digitalMetadata.jurisdiction ?? "").trim() && digitalMetadata.digital_asset_type !== "social_media") {
         stopSaveForValidation("Jurisdiction is required.");
         return;
       }
@@ -3780,9 +3781,11 @@ export default function UniversalRecordWorkspace({
         : isCanonicalBusiness
           ? canonicalBusinessAsset?.business_type || "Business interest"
           : isCanonicalDigital
-            ? canonicalDigitalAsset?.digital_asset_type || "Digital record"
+            ? digitalTypeLabel(canonicalDigitalAsset?.digital_asset_type) || "Digital record"
             : categoryLabel || title;
-    const hasRecordedValue = row.value_minor != null && (row.value_minor !== 0 || ["current_balance", "balance", "value_major", "estimated_value", "outstanding_balance", "cover_amount"].some((key) => {
+    // A social media profile has no money value: no "£0.00" (owner, 28 Nov 2026).
+    const isSocialProfileRow = isCanonicalDigital && canonicalDigitalAsset?.digital_asset_type === "social_media";
+    const hasRecordedValue = !isSocialProfileRow && row.value_minor != null && (row.value_minor !== 0 || ["current_balance", "balance", "value_major", "estimated_value", "outstanding_balance", "cover_amount"].some((key) => {
       const value = row.metadata?.[key];
       return value !== null && value !== undefined && value !== "";
     }));
@@ -4044,7 +4047,7 @@ export default function UniversalRecordWorkspace({
                 <p>{paymentAmountText(row.metadata ?? {}) ?? "Amount not recorded"}</p>
                 <div><span>{paymentOptionLabel(PAYMENT_FREQUENCY_OPTIONS, row.metadata?.payment_frequency) ?? "How often not recorded"}{row.metadata?.payment_day ? ` · usually ${String(row.metadata.payment_day)}` : ""}</span></div>
               </section>
-            ) : viewer.mode !== "linked" && (isFinanceSection || isCanonicalProperty || isCanonicalBusiness || isCanonicalDigital || isPossessions) ? (
+            ) : viewer.mode !== "linked" && !isSocialProfileRow && (isFinanceSection || isCanonicalProperty || isCanonicalBusiness || isCanonicalDigital || isPossessions) ? (
               <section className="lf-v52-record-value" aria-label={isOwedRow ? "Amount owed" : "Record value"}>
                 <div><strong>{isOwedRow ? "Amount owed" : "Value"}</strong><span>Owner-recorded estimate</span></div>
                 <p>{isOwedRow ? (hasRecordedValue ? rowAmount(toMajorUnits(row.value_minor)) : "Amount not recorded") : hasRecordedValue ? formatCurrency(canonicalBankAsset?.current_balance ?? canonicalPropertyAsset?.estimated_value_major ?? canonicalBusinessAsset?.estimated_value_major ?? canonicalDigitalAsset?.estimated_value_major ?? toMajorUnits(row.value_minor), (row.currency_code ?? "GBP").toUpperCase()) : "Value not recorded"}</p>
@@ -4058,9 +4061,17 @@ export default function UniversalRecordWorkspace({
                 <div>Reference / serial: {String(row.metadata?.serial_number ?? "Not set")}</div>
                 <div>Location: {String(row.metadata?.location ?? "Not set")}</div>
               </div>
+            ) : isSocialProfileRow ? (
+              <div className="lf-social-profile-detail">
+                <div>Platform: {canonicalDigitalAsset?.platform_provider || "Not set"}</div>
+                <div>Profile link: {safeProfileUrl(canonicalDigitalAsset?.social_profile_url) ? <a href={safeProfileUrl(canonicalDigitalAsset?.social_profile_url) ?? undefined} target="_blank" rel="noopener noreferrer">{canonicalDigitalAsset?.social_profile_url}</a> : canonicalDigitalAsset?.social_profile_url || "Not set"}</div>
+                <div>Username: {canonicalDigitalAsset?.social_username || "Not set"}</div>
+                <div>Status: {canonicalDigitalAsset?.digital_status || "Not set"}</div>
+                <div>Notes: {canonicalDigitalAsset?.notes || "No additional notes."}</div>
+              </div>
             ) : isCanonicalDigital ? (
               <div style={{ color: "var(--lf-text-secondary)", fontSize: 13, display: "grid", gap: 2 }}>
-                <div>Asset type: {canonicalDigitalAsset?.digital_asset_type || "Not set"}</div>
+                <div>Asset type: {digitalTypeLabel(canonicalDigitalAsset?.digital_asset_type) || "Not set"}</div>
                 <div>Platform / provider: {canonicalDigitalAsset?.platform_provider || "Not set"}</div>
                 <div>Jurisdiction: {canonicalDigitalAsset?.jurisdiction || "Not set"}</div>
                 <div>Access contact / custodian: {canonicalDigitalAsset?.access_contact || "Not set"}</div>
@@ -5889,6 +5900,8 @@ function digitalFormToConfigValues(form: EditForm): Record<string, string> {
     access_contact: form.digital_access_contact,
     digital_status: form.digital_status,
     digital_status_other: form.digital_status_other,
+    social_profile_url: form.social_profile_url,
+    social_username: form.social_username,
     notes: form.notes,
   };
 }
@@ -6142,6 +6155,8 @@ function applyDigitalConfigFieldChange(prev: EditForm, key: string, value: strin
   if (key === "digital_asset_type_other") return { ...prev, digital_asset_type_other: value };
   if (key === "platform_provider") return { ...prev, digital_platform_provider: value };
   if (key === "wallet_reference") return { ...prev, digital_wallet_reference: value };
+  if (key === "social_profile_url") return { ...prev, social_profile_url: value };
+  if (key === "social_username") return { ...prev, social_username: value };
   if (key === "estimated_value") return { ...prev, value_major: value };
   if (key === "valuation_date") return { ...prev, digital_valuation_date: value };
   if (key === "access_contact") return { ...prev, digital_access_contact: value };
@@ -6715,23 +6730,26 @@ function getCanonicalAssetDraft(
     const resolvedJurisdiction = jurisdictionField ? resolveConfiguredFieldValue(jurisdictionField, values) : form.digital_jurisdiction.trim();
     const resolvedCurrency = (currencyField ? resolveConfiguredFieldValue(currencyField, values) : form.currency_code).toUpperCase();
     const resolvedStatus = statusField ? resolveConfiguredFieldValue(statusField, values) : form.digital_status.trim();
+    const isSocialProfile = resolvedAssetType === "social_media";
 
     return {
       title: form.title.trim() || null,
       providerName: form.digital_platform_provider.trim() || form.title.trim() || null,
       summary: [resolvedAssetType, form.digital_platform_provider.trim()].filter(Boolean).join(" · ") || null,
-      valueMajor: form.value_major || "0",
+      valueMajor: isSocialProfile ? "0" : form.value_major || "0",
       currencyCode: resolvedCurrency || "GBP",
       metadata: {
         asset_name: form.title.trim() || null,
         provider_name: form.digital_platform_provider.trim() || null,
         digital_asset_type: resolvedAssetType || null,
         platform_provider: form.digital_platform_provider.trim() || null,
-        wallet_reference: form.digital_wallet_reference.trim() || null,
-        jurisdiction: resolvedJurisdiction || null,
+        wallet_reference: isSocialProfile ? null : form.digital_wallet_reference.trim() || null,
+        jurisdiction: isSocialProfile ? null : resolvedJurisdiction || null,
         currency_code: resolvedCurrency || null,
-        estimated_value: form.value_major ? Number(form.value_major) : null,
-        valuation_date: form.digital_valuation_date || null,
+        estimated_value: !isSocialProfile && form.value_major ? Number(form.value_major) : null,
+        valuation_date: isSocialProfile ? null : form.digital_valuation_date || null,
+        social_profile_url: isSocialProfile ? form.social_profile_url.trim() || null : null,
+        social_username: isSocialProfile ? form.social_username.trim() || null : null,
         access_contact: form.digital_access_contact.trim() || null,
         digital_status: resolvedStatus || null,
         notes: form.notes.trim() || null,
@@ -8193,4 +8211,23 @@ const NEW_PROPERTY = "__new_property";
 function wantsNewProperty(form: EditForm, options: { properties?: PaymentLinkOption[] }) {
   if (form.debt_property_id === NEW_PROPERTY) return true;
   return !form.debt_property_id && !(options.properties?.length);
+}
+
+/** "social_media" reads "Social media profile" (owner report 28 Nov 2026). */
+function digitalTypeLabel(value: string | null | undefined) {
+  const token = String(value ?? "").trim();
+  return DIGITAL_ASSET_TYPE_OPTIONS.find((option) => option.value === token)?.label ?? token;
+}
+
+/** Only http(s) links become clickable; anything else is shown as text. */
+function safeProfileUrl(value: string | null | undefined) {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`;
+  try {
+    const url = new URL(withScheme);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
 }

@@ -625,7 +625,8 @@ function validateDigitalAssetMetadata(metadata: Record<string, unknown>) {
   if (!assetName) throw new Error("Asset Name is required.");
   if (!assetType) throw new Error("Asset Type is required.");
   if (!provider) throw new Error("Platform / Provider is required.");
-  if (!jurisdiction) throw new Error("Jurisdiction is required.");
+  // A social media profile has no jurisdiction (28 Nov 2026).
+  if (!jurisdiction && assetType !== "social_media") throw new Error("Jurisdiction is required.");
   if (!status) throw new Error("Status is required.");
 }
 

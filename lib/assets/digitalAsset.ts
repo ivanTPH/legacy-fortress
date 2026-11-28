@@ -1,3 +1,4 @@
+import { DIGITAL_ASSET_TYPE_OPTIONS } from "./fieldDictionary";
 type DigitalAssetSource = {
   title?: string | null;
   provider_name?: string | null;
@@ -21,6 +22,8 @@ export type CanonicalDigitalAsset = {
   digital_status: string;
   notes: string;
   digital_summary: string;
+  social_profile_url: string;
+  social_username: string;
 };
 
 export type CanonicalDigitalEditSeed = {
@@ -39,6 +42,8 @@ export type CanonicalDigitalEditSeed = {
   digital_status: string;
   digital_status_other: string;
   notes: string;
+  social_profile_url: string;
+  social_username: string;
 };
 
 export function readCanonicalDigitalAsset(source: DigitalAssetSource): CanonicalDigitalAsset {
@@ -67,6 +72,8 @@ export function readCanonicalDigitalAsset(source: DigitalAssetSource): Canonical
     digital_status: digitalStatus,
     notes,
     digital_summary: [digitalAssetType, platformProvider].filter(Boolean).join(" · "),
+    social_profile_url: readString(metadata["social_profile_url"], metadata["profile_url"]),
+    social_username: readString(metadata["social_username"], metadata["username"]),
   };
 }
 
@@ -125,10 +132,13 @@ export function buildCanonicalDigitalEditSeed(source: DigitalAssetSource): Canon
     digital_status: toKnownOrOther(canonical.digital_status, DIGITAL_STATUS_VALUES).selected,
     digital_status_other: toKnownOrOther(canonical.digital_status, DIGITAL_STATUS_VALUES).other,
     notes: canonical.notes,
+    social_profile_url: canonical.social_profile_url,
+    social_username: canonical.social_username,
   };
 }
 
-const DIGITAL_ASSET_TYPE_VALUES = ["exchange_account", "custodial_wallet", "self_custody_wallet", "domain_name", "creator_account", "cloud_storage"];
+// Every type the form offers (and older ones), so editing e.g. a social media profile doesn't reopen it as "Other".
+const DIGITAL_ASSET_TYPE_VALUES = [...new Set([...DIGITAL_ASSET_TYPE_OPTIONS.map((option) => option.value).filter((value) => value !== "__other"), "exchange_account", "custodial_wallet", "self_custody_wallet", "domain_name", "creator_account", "cloud_storage"])];
 const DIGITAL_STATUS_VALUES = ["active", "inactive", "locked", "closed", "unknown"];
 const COUNTRY_VALUES = ["UK", "US", "IE", "DE", "FR", "ES", "IT", "NL", "CA", "AU"];
 const CURRENCY_VALUES = ["GBP", "USD", "EUR", "CAD", "AUD", "JPY", "CHF", "SGD"];

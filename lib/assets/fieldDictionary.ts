@@ -40,7 +40,9 @@ export type AssetFieldConfig = {
   contributesToCompleteness?: boolean;
   showWhen?: {
     fieldKey: string;
-    equals: string;
+    equals?: string;
+    /** Shown for every value except this one (28 Nov 2026: social media profiles have no value or jurisdiction). */
+    notEquals?: string;
   };
 };
 
@@ -524,11 +526,15 @@ const CATEGORY_FORM_CONFIGS: AssetCategoryFormConfig[] = [
       field({ ...SHARED_TITLE, label: "Asset name", iconName: "hub", placeholder: "e.g. Coinbase account" }),
       field({ key: "digital_asset_type", label: "Asset type", iconName: "category", inputType: "select", required: true, options: DIGITAL_ASSET_TYPE_OPTIONS, supportsOther: true, otherKey: "digital_asset_type_other" }),
       field({ key: "platform_provider", label: "Platform / provider", iconName: "storefront", inputType: "text", required: true, placeholder: "e.g. Coinbase" }),
-      field({ key: "wallet_reference", label: "Wallet or account reference", iconName: "badge", inputType: "text", required: false, sensitive: true, placeholder: "e.g. wallet name or account email" }),
-      field({ key: "jurisdiction", label: "Jurisdiction", iconName: "public", inputType: "select", required: true, options: COUNTRY_OPTIONS, supportsOther: true, otherKey: "jurisdiction_other" }),
-      field({ key: "estimated_value", label: "Estimated value", iconName: "payments", inputType: "number", required: false }),
-      SHARED_CURRENCY,
-      field({ key: "valuation_date", label: "Valuation date", iconName: "event", inputType: "date", required: false }),
+      // Social media profiles (owner, 28 Nov 2026): the profile link and username are what someone needs to find the
+      // account and ask the platform to memorialise or close it. A profile has no money value or jurisdiction.
+      field({ key: "social_profile_url", label: "Profile link", iconName: "link", inputType: "text", required: false, placeholder: "e.g. https://www.linkedin.com/in/your-name", helpText: "Copy it from your profile page. It lets the people you trust find the right account.", showWhen: { fieldKey: "digital_asset_type", equals: "social_media" } }),
+      field({ key: "social_username", label: "Username or handle", iconName: "badge", inputType: "text", required: false, placeholder: "e.g. @yourname", showWhen: { fieldKey: "digital_asset_type", equals: "social_media" } }),
+      field({ key: "wallet_reference", label: "Wallet or account reference", iconName: "badge", inputType: "text", required: false, sensitive: true, placeholder: "e.g. wallet name or account email", showWhen: { fieldKey: "digital_asset_type", notEquals: "social_media" } }),
+      field({ key: "jurisdiction", label: "Jurisdiction", iconName: "public", inputType: "select", required: true, options: COUNTRY_OPTIONS, supportsOther: true, otherKey: "jurisdiction_other", showWhen: { fieldKey: "digital_asset_type", notEquals: "social_media" } }),
+      field({ key: "estimated_value", label: "Estimated value", iconName: "payments", inputType: "number", required: false, showWhen: { fieldKey: "digital_asset_type", notEquals: "social_media" } }),
+      { ...SHARED_CURRENCY, showWhen: { fieldKey: "digital_asset_type", notEquals: "social_media" } },
+      field({ key: "valuation_date", label: "Valuation date", iconName: "event", inputType: "date", required: false, showWhen: { fieldKey: "digital_asset_type", notEquals: "social_media" } }),
       field({ key: "access_contact", label: "Access contact / custodian", iconName: "contact_support", inputType: "text", required: false, placeholder: "e.g. Recovery contact or custodian" }),
       field({ key: "digital_status", label: "Status", iconName: "task_alt", inputType: "select", required: true, options: DIGITAL_STATUS_OPTIONS, supportsOther: true, otherKey: "digital_status_other" }),
       field({ key: "notes", label: "Notes", iconName: "notes", inputType: "textarea", required: false }),
@@ -623,7 +629,9 @@ export function buildInitialAssetFormValues(config: AssetCategoryFormConfig) {
 
 export function shouldShowAssetField(field: AssetFieldConfig, values: Record<string, string>) {
   if (!field.showWhen) return true;
-  return `${values[field.showWhen.fieldKey] ?? ""}`.trim() === field.showWhen.equals;
+  const current = `${values[field.showWhen.fieldKey] ?? ""}`.trim();
+  if (field.showWhen.notEquals !== undefined) return current !== field.showWhen.notEquals;
+  return current === field.showWhen.equals;
 }
 
 export function validateAssetFormValues(config: AssetCategoryFormConfig, values: Record<string, string>) {
