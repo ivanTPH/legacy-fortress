@@ -17,7 +17,7 @@ const migrationSource = readFileSync(
   "utf8",
 );
 const latestMigrationSource = readFileSync(
-  new URL("../supabase/migrations/20261127120000_loans_and_cards.sql", import.meta.url),
+  new URL("../supabase/migrations/20261128120000_isas_in_investments.sql", import.meta.url),
   "utf8",
 );
 const fieldDictionarySource = readFileSync(new URL("../lib/assets/fieldDictionary.ts", import.meta.url), "utf8");
@@ -229,4 +229,16 @@ test("dashboard finance summaries use canonical category keys, not type labels",
   assert.match(summarySource, /getAssetsForFinanceCategory/);
   assert.match(summarySource, /getNormalizedDashboardCategoryKey/);
   assert.doesNotMatch(summarySource, /investment_type[^;]+category/i);
+});
+
+test("ISAs live under Investments; Banks no longer offers Cash ISA for new accounts (28 Nov 2026)", async () => {
+  const { getCategoryTypeSelectOptions, getCategoryTypeFieldOptions } = await import("../lib/assets/categoryTypeIntegrity.mjs");
+  const investments = getCategoryTypeSelectOptions("finances", "investments").map((option) => option.value);
+  for (const key of ["cash_isa", "stocks_shares_isa", "lifetime_isa", "junior_isa", "innovative_finance_isa"]) assert.ok(investments.includes(key), key);
+  assert.ok(!getCategoryTypeSelectOptions("finances", "bank").some((option) => option.value === "isa_cash"));
+  // Existing bank Cash ISAs still read and save: the option stays, marked retired, and the database still allows it.
+  assert.equal(getCategoryTypeFieldOptions("finances", "bank").find((option) => option.value === "isa_cash")?.retired, true);
+  assert.match(latestMigrationSource, /'isa_cash'/);
+  const form = readFileSync(new URL("../components/forms/asset/ConfigDrivenAssetFields.tsx", import.meta.url), "utf8");
+  assert.match(form, /!option\.retired \|\| option\.value === value/);
 });
