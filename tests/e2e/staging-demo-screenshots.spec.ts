@@ -1292,3 +1292,60 @@ async function setAsideForStarterLimit(keepSection: string) {
   console.log(`Diag: ${rows.length} live records; set ${ids.length} aside for this test`);
   return ids;
 }
+
+// Owner request (28 Nov 2026): social media profiles ask for the profile link and username, not a value.
+test("property add diag: social profile (phone)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const startedAt = new Date().toISOString();
+  const asideIds = await setAsideForStarterLimit("digital");
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    page.on("pageerror", (error) => console.log(`Social diag pageerror: ${String(error).slice(0, 300)}`));
+    await signIn(page);
+    await page.goto(`${BASE_URL}/vault/digital/records?add=1&digitalType=social_media`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(1500);
+    const type = page.getByLabel(/^Asset type/).filter({ visible: true }).first();
+    if (await type.count()) await type.selectOption("social_media").catch(() => undefined);
+    await page.waitForTimeout(500);
+    const labels = (await page.locator("main label, [role='dialog'] label").allInnerTexts()).map((text) => text.replace(/\s+/g, " ").trim()).filter(Boolean);
+    console.log(`Social diag labels: ${labels.join(" | ").slice(0, 900)}`);
+    const shown = (name: RegExp) => labels.some((label) => name.test(label));
+    console.log(`Social diag: profile link=${shown(/^Profile link/)} username=${shown(/^Username or handle/)} jurisdiction=${shown(/^Jurisdiction/)} value=${shown(/^Estimated value/)} valuation date=${shown(/^Valuation date/)} currency=${shown(/^Currency/)}`);
+    await page.getByLabel(/^Asset name/).filter({ visible: true }).first().fill("LinkedIn").catch(() => undefined);
+    await page.getByLabel(/^Platform \/ provider/).filter({ visible: true }).first().fill("LinkedIn").catch(() => undefined);
+    await page.getByLabel(/^Profile link/).filter({ visible: true }).first().fill("https://www.linkedin.com/in/bill-smith-example").catch(() => undefined);
+    await page.getByLabel(/^Username or handle/).filter({ visible: true }).first().fill("bill-smith-example").catch(() => undefined);
+    const status = page.getByLabel(/^Status/).filter({ visible: true }).first();
+    if (await status.count() && !(await status.inputValue().catch(() => ""))) await status.selectOption({ index: 1 }).catch(() => undefined);
+    await shoot(page, "social-diag-1-form");
+    await page.getByRole("button", { name: /^Save record/ }).filter({ visible: true }).last().click();
+    await page.waitForTimeout(6000);
+    console.log(`Social diag after save: url=${new URL(page.url()).pathname}${new URL(page.url()).search} errors=${JSON.stringify(await page.locator(".lf-v4-form-error").allInnerTexts())}`);
+    const saved = await admin.from("assets").select("id,title,value_minor,metadata_json").eq("owner_user_id", userId).eq("section_key", "digital").gte("created_at", startedAt);
+    const row = (saved.data ?? [])[0] as { id: string; metadata_json: Record<string, unknown> } | undefined;
+    console.log(`Social diag stored: link=${row?.metadata_json?.social_profile_url ?? "none"} username=${row?.metadata_json?.social_username ?? "none"} jurisdiction=${row?.metadata_json?.jurisdiction ?? "none"}`);
+    await page.goto(`${BASE_URL}/vault/digital/records`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(2500);
+    const listText = (await page.locator("main").innerText()).replace(/\s+/g, " ");
+    console.log(`Social diag list: type label=${listText.includes("Social media profile")} raw token=${listText.includes("social_media")} £0.00=${listText.includes("£0.00")}`);
+    await shoot(page, "social-diag-2-list");
+    if (row?.id) {
+      await page.goto(`${BASE_URL}/vault/digital/records?record=${row.id}`, { waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+      await page.waitForTimeout(2500);
+      const link = page.locator(".lf-social-profile-detail a");
+      console.log(`Social diag detail: link shown=${await link.count()} href=${await link.first().getAttribute("href").catch(() => "none")}`);
+      await shoot(page, "social-diag-3-detail");
+    }
+    expect(row?.metadata_json?.social_profile_url, "the profile link should be saved").toBe("https://www.linkedin.com/in/bill-smith-example");
+  } finally {
+    const assets = await admin.from("assets").select("id").eq("owner_user_id", userId).gte("created_at", startedAt);
+    const ids = (assets.data ?? []).map((item) => (item as { id: string }).id);
+    if (ids.length) await admin.from("assets").update({ deleted_at: new Date().toISOString() }).eq("owner_user_id", userId).in("id", ids).is("deleted_at", null);
+    if (asideIds.length) await admin.from("assets").update({ deleted_at: null }).in("id", asideIds);
+    await context.close();
+  }
+});
