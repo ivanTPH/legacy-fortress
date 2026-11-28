@@ -74,5 +74,13 @@ test("Admin Inbox read state follows the admin (own inbox_reads rows) and stays 
 
 test("Admin Inbox counts ID checks waiting for review in the current table (23 Nov 2026)", () => {
   const inbox = readFileSync(new URL("../lib/admin/inbox.ts", import.meta.url), "utf8");
-  assert.match(inbox, /from\("identity_verification_requests"\)\.select\("id", \{ count: "exact", head: true \}\)\.eq\("status", "review_required"\)/);
+  assert.match(inbox, /waiting\("identity_verification_requests", "user_id", "status", \["review_required"\]\)/);
+});
+
+test("Admin Inbox and badge leave test accounts out of the waiting counts (28 Nov 2026)", () => {
+  const inbox = readFileSync(new URL("../lib/admin/inbox.ts", import.meta.url), "utf8");
+  assert.match(inbox, /filter\(\(row\) => !isTest\(String\(row\[ownerColumn\]/);
+  for (const table of ["legal_authorities", "probate_cases", "death_reports", "verification_requests"]) assert.match(inbox, new RegExp(`waiting\\("${table}", "owner_user_id"`));
+  const badge = readFileSync(new URL("../app/api/internal/admin/waiting/route.ts", import.meta.url), "utf8");
+  assert.match(badge, /kind === "id_check" \? \(await countWaitingIdChecks\(admin\.adminClient\)\)\.real/);
 });

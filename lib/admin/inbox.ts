@@ -113,18 +113,23 @@ export async function loadAdminInbox(client: AnyClient, options: { days?: number
   }
 
   // Needs you: what's waiting in the review queues (counts; each opens its own page).
+  // Counts leave out test accounts unless "Show test accounts" is on (28 Nov 2026): the Inbox said "3 people waiting"
+  // while the ID-check page, which hides test accounts, showed none.
+  const waiting = (table: string, ownerColumn: string, statusColumn: string, statuses: string[]) =>
+    safe(client.from(table).select(ownerColumn).in(statusColumn, statuses).limit(5000))
+      .then((rows) => (rows as Array<Record<string, unknown>>).filter((row) => !isTest(String(row[ownerColumn] ?? ""))).length);
   const queues = await Promise.all([
     // ID checks waiting for a person (23 Nov 2026): these live in identity_verification_requests. The Inbox used to
     // count only the older verification_requests table, so a selfie waiting for review never showed here.
     Promise.all([
-      count(client.from("identity_verification_requests").select("id", { count: "exact", head: true }).eq("status", "review_required")),
-      count(client.from("verification_requests").select("id", { count: "exact", head: true }).in("request_status", ["pending", "submitted"])),
+      waiting("identity_verification_requests", "user_id", "status", ["review_required"]),
+      waiting("verification_requests", "owner_user_id", "request_status", ["pending", "submitted"]),
     ]).then(([current, older]) => current + older),
-    count(client.from("legal_authorities").select("id", { count: "exact", head: true }).in("status", ["pending_check", "needs_attention"])),
+    waiting("legal_authorities", "owner_user_id", "status", ["pending_check", "needs_attention"]),
     // Death reports waiting for review count here too (23 Nov 2026).
     Promise.all([
-      count(client.from("probate_cases").select("id", { count: "exact", head: true }).in("status", ["submitted", "needs_information", "under_review"])),
-      count(client.from("death_reports").select("id", { count: "exact", head: true }).eq("status", "submitted")),
+      waiting("probate_cases", "owner_user_id", "status", ["submitted", "needs_information", "under_review"]),
+      waiting("death_reports", "owner_user_id", "status", ["submitted"]),
     ]).then(([cases, reports]) => cases + reports),
     count(client.from("support_cases").select("id", { count: "exact", head: true }).in("status", ["open", "pending", "escalated"])),
   ]);
