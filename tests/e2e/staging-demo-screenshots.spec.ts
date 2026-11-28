@@ -1228,6 +1228,10 @@ test("property add diag: will delete (phone)", async ({ browser }) => {
     await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
     await page.waitForTimeout(1500);
     await page.getByLabel(/Will title/).filter({ visible: true }).first().fill(marker).catch((error) => console.log(`Will diag: no title field ${String(error).slice(0, 120)}`));
+    const labels = (await page.locator("main label, [role='dialog'] label").allInnerTexts()).map((text) => text.replace(/\s+/g, " ").trim()).filter(Boolean);
+    console.log(`Will diag labels: ${labels.join(" | ").slice(0, 600)}`);
+    const note = page.locator("textarea").filter({ visible: true }).first();
+    if (await note.count()) await note.fill("Synthetic will for a deletion check.");
     await page.getByRole("button", { name: /^Save record/ }).filter({ visible: true }).last().click();
     await page.waitForTimeout(6000);
     const errors = await page.locator(".lf-v4-form-error").allInnerTexts();
