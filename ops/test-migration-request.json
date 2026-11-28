@@ -1,8 +1,8 @@
 {
-  "approvedBy": "Ivan (owner), 27 Nov 2026 11:42: i approve, go ahead (loans_and_cards, sha256 7dea0a907458ed7828ceaa70aa20f395c7567a7c1f19c846a674241629106eef, presented 11:37)",
+  "approvedBy": "Ivan (owner), 28 Nov 2026 17:45: Do them all (isas_in_investments, sha256 e22addbd1af7a18df0a3ea78de1545bd926eb4de422ae83120fac7733b45a194, presented 15:0x with 'approve isas migration')",
   "mode": "apply",
-  "attempt": 31,
+  "attempt": 32,
   "files": [
-    { "file": "20261127120000_loans_and_cards.sql", "sha256": "7dea0a907458ed7828ceaa70aa20f395c7567a7c1f19c846a674241629106eef" }
+    { "file": "20261128120000_isas_in_investments.sql", "sha256": "e22addbd1af7a18df0a3ea78de1545bd926eb4de422ae83120fac7733b45a194" }
   ]
 }

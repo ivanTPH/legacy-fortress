@@ -56,7 +56,7 @@ export default function ConfigDrivenAssetFields({
               otherValue={values[otherKey] ?? ""}
               onChange={(next) => onChange(field.key, next)}
               onOtherChange={(next) => onChange(otherKey, next)}
-              options={field.options ?? []}
+              options={currentOptions(field.options, value)}
               placeholder={field.placeholder}
               required={field.required}
               disabled={disabled}
@@ -84,7 +84,7 @@ export default function ConfigDrivenAssetFields({
                   ariaLabel={field.label}
                   value={value}
                   onChange={(next) => onChange(field.key, next)}
-                  options={field.options ?? []}
+                  options={currentOptions(field.options, value)}
                   placeholder={field.placeholder}
                   disabled={disabled}
                 />
@@ -116,4 +116,9 @@ export default function ConfigDrivenAssetFields({
       <div className="lf-v4-form-grid">{optionalFields.map(renderField)}</div>
     </details> : null}
   </div></GroupedAssetFormContext.Provider>;
+}
+
+/** Retired options (e.g. Cash ISA under Banks, 28 Nov 2026) only show on a record that already uses them. */
+function currentOptions<T extends { value: string; retired?: boolean }>(options: T[] | undefined, value: string) {
+  return (options ?? []).filter((option) => !option.retired || option.value === value);
 }
