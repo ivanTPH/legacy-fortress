@@ -38,8 +38,8 @@ export default function ConfigDrivenAssetFields({
   const visibleFields = config.fields.filter((field) => shouldShowAssetField(field, values));
   const valueKeys = new Set(["estimated_value", "current_balance", "valuation_date"]);
   const valueFields = visibleFields.filter((field) => valueKeys.has(field.key));
-  const mainFields = visibleFields.filter((field) => (field.required || primaryFieldKeys.includes(field.key)) && !valueKeys.has(field.key));
-  const optionalFields = visibleFields.filter((field) => !field.required && !primaryFieldKeys.includes(field.key) && !valueKeys.has(field.key));
+  const mainFields = visibleFields.filter((field) => (field.required || field.primary || primaryFieldKeys.includes(field.key)) && !valueKeys.has(field.key));
+  const optionalFields = visibleFields.filter((field) => !field.required && !field.primary && !primaryFieldKeys.includes(field.key) && !valueKeys.has(field.key));
 
   function renderField(field: typeof config.fields[number]) {
         const value = values[field.key] ?? "";

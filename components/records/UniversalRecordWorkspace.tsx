@@ -3777,7 +3777,7 @@ export default function UniversalRecordWorkspace({
             : isCards
               ? [cardTypeLabel(resolveCardType(row)) ?? "Card", cleanLast4(row.metadata?.card_last4) ? `ending ${cleanLast4(row.metadata?.card_last4)}` : null].filter(Boolean).join(" · ")
       : isCanonicalProperty
-        ? canonicalPropertyAsset?.property_type || "Property"
+        ? propertyListLine(canonicalPropertyAsset, row.title) || "Property"
         : isCanonicalBusiness
           ? canonicalBusinessAsset?.business_type || "Business interest"
           : isCanonicalDigital
@@ -3796,7 +3796,7 @@ export default function UniversalRecordWorkspace({
     const rowAmount = (major: number) => isOwedRow ? <span className="lf-amount-owed">{formatOwed(major, rowCurrency, { whole: false })}</span> : formatCurrency(major, rowCurrency);
     const valueAsOf = canonicalBankAsset?.valuation_date || canonicalPropertyAsset?.valuation_date || canonicalBusinessAsset?.valuation_date || canonicalDigitalAsset?.valuation_date || String(row.metadata?.valuation_date ?? "");
     return (
-      <article key={row.id} className={`lf-record-card lf-v52-record-entry${detailMode ? " is-open lf-v52-detail-view" : ""}${detailMode && isFinanceSection ? " lf-v52-finance-detail" : ""}`} data-record-id={row.id}>
+      <article key={row.id} className={`lf-record-card lf-v52-record-entry${detailMode ? " is-open lf-v52-detail-view" : ""}${detailMode && isFinanceSection ? " lf-v52-finance-detail" : ""}`} data-record-id={row.id} data-occupancy={isCanonicalProperty ? occupancyTone(canonicalPropertyAsset?.occupancy_status) : undefined}>
         <button
           type="button"
           className="lf-v52-record-summary"
@@ -4153,10 +4153,11 @@ export default function UniversalRecordWorkspace({
               </div>
             ) : isCanonicalProperty ? (
               <div style={{ color: "var(--lf-text-secondary)", fontSize: 13, display: "grid", gap: 2 }}>
-                <div>Property type: {canonicalPropertyAsset?.property_type || "Not set"}</div>
-                <div>Ownership type: {canonicalPropertyAsset?.ownership_type || "Not set"}</div>
+                <div>Property type: {optionLabelFrom(PROPERTY_TYPE_OPTIONS, canonicalPropertyAsset?.property_type) || "Not set"}</div>
+                <div>Ownership type: {optionLabelFrom(PROPERTY_OWNERSHIP_OPTIONS, canonicalPropertyAsset?.ownership_type) || "Not set"}</div>
+                <div>Lived in as: {optionLabelFrom(PROPERTY_OCCUPANCY_OPTIONS, canonicalPropertyAsset?.occupancy_status) || "Not set"}</div>
                 <div>Address: {canonicalPropertyAsset?.property_address || "Not set"}</div>
-                <div>Country: {canonicalPropertyAsset?.property_country || "Not set"}</div>
+                <div>Country: {optionLabelFrom(COUNTRY_OPTIONS, canonicalPropertyAsset?.property_country) || "Not set"}</div>
                 <div>Valuation date: {canonicalPropertyAsset?.valuation_date || "Not set"}</div>
                 {/* A linked mortgage (Loans & mortgages) replaces the property's own mortgage fields, so there is one
                     figure, not two (owner, 27 Nov 2026). */}
@@ -8242,4 +8243,35 @@ function safeProfileUrl(value: string | null | undefined) {
   } catch {
     return null;
   }
+}
+
+/** "residential" reads "Residential home", "UK" reads "United Kingdom" (owner, 28 Nov 2026). */
+function optionLabelFrom(options: Array<{ value: string; label: string }>, value: string | null | undefined) {
+  const token = String(value ?? "").trim();
+  return options.find((option) => option.value === token)?.label ?? token;
+}
+
+/**
+ * Property list line (owner, 28 Nov 2026): where it is and how it's used, e.g. "33 Knighton Road · Main home", so
+ * properties are told apart by address. The address is left out when the name already is the address.
+ */
+function propertyListLine(property: { property_address?: string; occupancy_status?: string } | null | undefined, title: string | null | undefined) {
+  const firstLine = String(property?.property_address ?? "").split(/[,\n]/)[0].trim();
+  const name = String(title ?? "").trim().toLowerCase();
+  const showAddress = firstLine && !name.includes(firstLine.toLowerCase()) && !firstLine.toLowerCase().includes(name || "\u0000");
+  const use = OCCUPANCY_SHORT[String(property?.occupancy_status ?? "").trim()] ?? "";
+  return [showAddress ? firstLine : "", use].filter(Boolean).join(" · ");
+}
+
+const OCCUPANCY_SHORT: Record<string, string> = {
+  main_residence: "Main home",
+  second_home: "Second or holiday home",
+  rental_property: "Rental",
+  vacant: "Empty",
+};
+
+/** A light tint per use, so a rental or holiday home stands out from the main home in the list. */
+function occupancyTone(value: string | null | undefined) {
+  const token = String(value ?? "").trim();
+  return token === "main_residence" ? "main" : token === "rental_property" ? "rental" : token === "second_home" ? "second" : token === "vacant" ? "vacant" : undefined;
 }
