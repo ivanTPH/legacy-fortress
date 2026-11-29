@@ -1448,7 +1448,7 @@ test("property add diag: direct debit to a new company (phone)", async ({ browse
     await page.getByLabel(/^Name on the account/).filter({ visible: true }).first().fill("Bill Smith");
     await page.getByLabel(/^Your account or customer number/).filter({ visible: true }).first().fill("A-1234ABCD");
     await page.getByLabel(/^Payment type/).filter({ visible: true }).first().selectOption({ index: 1 });
-    await page.getByLabel(/^Amount/).filter({ visible: true }).first().fill("120").catch(() => undefined);
+    await page.getByRole("spinbutton", { name: /^Amount$/ }).fill("120");
     await shoot(page, "dd-diag-2-form");
     await page.getByRole("button", { name: /^Save record/ }).filter({ visible: true }).last().click();
     await page.waitForTimeout(6000);
