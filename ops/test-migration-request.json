@@ -1,8 +1,8 @@
 {
-  "approvedBy": "Ivan (owner), 28 Nov 2026 17:45: Do them all (isas_in_investments, sha256 e22addbd1af7a18df0a3ea78de1545bd926eb4de422ae83120fac7733b45a194, presented 15:0x with 'approve isas migration')",
+  "approvedBy": "Ivan (owner), 29 Nov 2026 07:22: All approved carry on (delete_with_linked_people, sha256 1114c578aa4d564c580abef8a843d7bc0b4648ad3ea73a81ad4996e0994fb812, presented 07:12 with 'approve delete-with-people migration')",
   "mode": "apply",
-  "attempt": 32,
+  "attempt": 33,
   "files": [
-    { "file": "20261128120000_isas_in_investments.sql", "sha256": "e22addbd1af7a18df0a3ea78de1545bd926eb4de422ae83120fac7733b45a194" }
+    { "file": "20261129090000_delete_with_linked_people.sql", "sha256": "1114c578aa4d564c580abef8a843d7bc0b4648ad3ea73a81ad4996e0994fb812" }
   ]
 }

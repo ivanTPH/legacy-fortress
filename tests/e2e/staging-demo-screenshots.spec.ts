@@ -1367,3 +1367,60 @@ test("property add diag: property list (phone)", async ({ browser }) => {
     await context.close();
   }
 });
+
+// Owner request (29 Nov 2026): deleting a will with a person linked asks what happens to their role, and can move it
+// to another record in the vault. Synthetic account only; everything made here is removed afterwards.
+test("property add diag: delete with linked people (phone)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const stamp = Date.now();
+  const made = { records: [] as string[], contact: "" };
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  try {
+    const wills = await admin.from("records").insert([
+      { owner_user_id: userId, section_key: "legal", category_key: "wills", title: `Diag old will ${stamp}` },
+      { owner_user_id: userId, section_key: "legal", category_key: "wills", title: `Diag new will ${stamp}` },
+    ]).select("id,title");
+    if (wills.error) throw new Error(`setup wills: ${wills.error.message}`);
+    made.records = (wills.data ?? []).map((row) => String(row.id));
+    const [oldWill, newWill] = made.records;
+    const person = await admin.from("contacts").insert({ owner_user_id: userId, full_name: `Diag Person ${stamp}`, relationship: "Friend" }).select("id").single();
+    if (person.error) throw new Error(`setup person: ${person.error.message}`);
+    made.contact = String(person.data.id);
+    const link = await admin.from("record_links").insert({ owner_user_id: userId, record_type: "record", record_id: oldWill, person_id: made.contact, role: "Executor", source: "manual", manual_origin: "people", created_by: userId }).select("id").single();
+    if (link.error) throw new Error(`setup link: ${link.error.message}`);
+
+    const page = await context.newPage();
+    page.on("pageerror", (error) => console.log(`Delete-people diag pageerror: ${String(error).slice(0, 300)}`));
+    await signIn(page);
+    await page.goto(`${BASE_URL}/legal/wills?record=${oldWill}`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(2500);
+    const actions = page.locator("summary", { hasText: "More record actions" }).first();
+    await actions.scrollIntoViewIfNeeded();
+    await actions.click();
+    await page.getByRole("button", { name: "Delete record" }).first().click();
+    const dialog = page.getByRole("dialog", { name: /Before deleting/ });
+    await dialog.waitFor({ timeout: 15_000 });
+    console.log(`Delete-people diag dialog: ${(await dialog.innerText()).replace(/\s+/g, " ").slice(0, 600)}`);
+    await dialog.locator("select").first().selectOption(newWill);
+    await shoot(page, "delete-people-diag-1-dialog");
+    await dialog.getByRole("button", { name: /^Delete will$/ }).click();
+    await page.waitForTimeout(6000);
+    await shoot(page, "delete-people-diag-2-after");
+    const oldRow = await admin.from("records").select("id").eq("id", oldWill).maybeSingle();
+    const binned = await admin.from("deleted_items").select("id").eq("item_id", oldWill).maybeSingle();
+    const links = await admin.from("record_links").select("record_id,role,removed_at").eq("person_id", made.contact);
+    console.log(`Delete-people diag result: old will present=${Boolean(oldRow.data)} in Recently deleted=${Boolean(binned.data)} links=${JSON.stringify((links.data ?? []).map((row) => ({ on: row.record_id === newWill ? "new will" : row.record_id === oldWill ? "old will" : "other", role: row.role, active: !row.removed_at })))}`);
+    expect(Boolean(binned.data), "the old will should be in Recently deleted").toBe(true);
+    expect((links.data ?? []).some((row) => row.record_id === newWill && !row.removed_at && row.role === "Executor"), "the person should be Executor on the new will").toBe(true);
+  } finally {
+    // Synthetic clean-up: links, the two wills (and the bin entry), then the person.
+    if (made.contact) await admin.from("record_links").delete().eq("owner_user_id", userId).eq("person_id", made.contact);
+    if (made.records.length) {
+      await admin.from("deleted_items").delete().eq("owner_user_id", userId).in("item_id", made.records);
+      await admin.from("records").delete().eq("owner_user_id", userId).in("id", made.records);
+    }
+    if (made.contact) await admin.from("contacts").delete().eq("owner_user_id", userId).eq("id", made.contact);
+    await context.close();
+  }
+});
