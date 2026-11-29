@@ -27,7 +27,7 @@ test("a Will gives executors, trustees, reserve executor, guardian and beneficia
   const byRole = (role) => people.filter((p) => p.role === role).map((p) => p.name).sort();
   assert.deepEqual(byRole("Executor"), ["Jane Example", "Robert Sample"]);
   assert.deepEqual(byRole("Trustee"), ["Jane Example", "Robert Sample"]);
-  assert.deepEqual(byRole("Reserve executor"), ["Mary Placeholder"]);
+  assert.deepEqual(byRole("Replacement executor"), ["Mary Placeholder"]);
   assert.deepEqual(byRole("Guardian"), ["Chris Example"]);
   assert.deepEqual(byRole("Beneficiary"), ["Natalie Example", "Sophie Example"]);
   for (const name of ["Alex Example", "Peter Witness", "Linda Witness"]) assert.ok(!people.some((p) => p.name === name), `${name} must not be suggested`);
