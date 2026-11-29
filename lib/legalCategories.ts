@@ -160,7 +160,7 @@ export function getLegalLinkedContactDefinition(slug: string): LegalLinkedContac
       roleOptions: [
         { value: "executor", label: "Executor" },
         { value: "co_executor", label: "Co-executor" },
-        { value: "reserve_executor", label: "Reserve executor" },
+        { value: "reserve_executor", label: "Replacement executor" },
         { value: "professional_executor", label: "Professional executor" },
         { value: "legal_adviser", label: "Solicitor / legal adviser" },
         { value: "guardian", label: "Guardian" },

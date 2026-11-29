@@ -8491,9 +8491,9 @@ function namedPeopleLine(people: Array<{ name: string; role: string }>, category
   if (!people.length) return "";
   const isWill = categoryKey === "wills";
   const main = isWill ? /^executor$/i : /^attorney$/i;
-  const reserve = isWill ? /reserve/i : /replacement/i;
+  const reserve = isWill ? /reserve|replacement/i : /replacement/i;
   const label = (person: { name: string; role: string }) => main.test(person.role) ? person.name
-    : reserve.test(person.role) ? `${person.name} (${isWill ? "reserve" : "replacement"})`
+    : reserve.test(person.role) ? `${person.name} (replacement)`
     : `${person.name} (${person.role.toLowerCase()})`;
   const ordered = [...people.filter((p) => main.test(p.role)), ...people.filter((p) => reserve.test(p.role)), ...people.filter((p) => !main.test(p.role) && !reserve.test(p.role))];
   return `${isWill ? "Executors" : "Attorneys"}: ${ordered.map(label).join(", ")}`;

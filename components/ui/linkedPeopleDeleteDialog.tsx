@@ -61,7 +61,8 @@ export const PERSON_ROLE_OPTIONS = [
  */
 const SHORT_ROLES: Array<{ label: string; recordRoles: string[] }> = [
   { label: "Executor", recordRoles: ["Executor"] },
-  { label: "Reserve executor", recordRoles: ["Reserve executor"] },
+  // Older entries say "Reserve executor"; it is the same role.
+  { label: "Replacement executor", recordRoles: ["Replacement executor", "Reserve executor"] },
   { label: "Trustee", recordRoles: ["Trustee"] },
   { label: "Attorney", recordRoles: ["Attorney"] },
   { label: "Replacement attorney", recordRoles: ["Replacement attorney"] },

@@ -1,5 +1,7 @@
 {
-  "requestedBy": "Ivan (owner), 29 Nov 2026 22:08: read-only list of the old executor/attorney list on the owner's wills and powers of attorney before tidying",
-  "mode": "legacy-named-inventory",
-  "run": 5
+  "requestedBy": "Ivan (owner), 29 Nov 2026 22:41: drop Bob Smith from the old executor list on 'My Will' (he isn't named on it; Jacqui Yardley and Mary Placeholder are)",
+  "mode": "drop-legacy-named",
+  "title": "My Will",
+  "names": ["Bob Smith"],
+  "run": 6
 }

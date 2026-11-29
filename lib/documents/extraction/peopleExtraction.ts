@@ -8,7 +8,8 @@ export type ExtractedPerson = { name: string; role: string; page: number; eviden
 type Page = { page: number; text: string };
 
 const ROLE_WORDS: Array<{ pattern: RegExp; role: string }> = [
-  { pattern: /\b(?:substitute|reserve|alternative|alternate)\s+executors?\b/i, role: "Reserve executor" },
+  // Wills say "replacement", "substitute" or "reserve" executor; we call it Replacement executor (owner, 29 Nov 2026).
+  { pattern: /\b(?:replacement|substitute|reserve|alternative|alternate)\s+executors?\b/i, role: "Replacement executor" },
   { pattern: /\breplacement\s+attorneys?\b/i, role: "Replacement attorney" },
   { pattern: /\bexecutors?\b|\bexecutrix\b/i, role: "Executor" },
   { pattern: /\btrustees?\b/i, role: "Trustee" },
@@ -71,7 +72,7 @@ function normaliseOcr(text: string) {
 
 function roleFrom(label: string) {
   const text = label.toLowerCase().replace(/\s+/g, " ").trim();
-  if (/^(?:substitute|reserve|alternative) executor/.test(text)) return "Reserve executor";
+  if (/^(?:replacement|substitute|reserve|alternative|alternate) executor/.test(text)) return "Replacement executor";
   if (/^replacement attorney/.test(text)) return "Replacement attorney";
   const entry = ROLE_WORDS.find((item) => item.pattern.test(text));
   return entry?.role ?? "Other";

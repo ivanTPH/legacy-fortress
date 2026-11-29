@@ -123,6 +123,28 @@ if (request.mode === "inventory") {
     const old = (legacy.data ?? []).map((row) => `${row.contact_name || "(no name)"} (${row.contact_role || "no role"})${namedNames.has(String(row.contact_name ?? "").toLowerCase()) ? " - also named" : " - NOT named"}`);
     console.log(`TestData: ${record.category_key} "${record.title}" | saved line: "${record.summary ?? ""}" | named now: ${named.join(", ") || "nobody"} | old list: ${old.join(", ") || "empty"}`);
   }
+} else if (request.mode === "drop-legacy-named") {
+  // Owner decision (29 Nov 2026): drop named people from the OLD saved list on one of the owner's wills/powers of
+  // attorney (they're not named on it). Only the exact record title and names given; also clears the stale saved line.
+  const owner = users.find((user) => String(user.email ?? "").toLowerCase() === "ivanyardley@me.com");
+  if (!owner) throw new Error("owner account not found");
+  const names = (request.names ?? []).map((name) => String(name).trim().toLowerCase()).filter(Boolean);
+  if (!request.title || !names.length) throw new Error("title and names are required");
+  const records = await admin.from("records").select("id,summary").eq("owner_user_id", owner.id).eq("section_key", "legal").in("category_key", ["wills", "power-of-attorney"]).eq("title", request.title);
+  if (records.error) throw new Error(records.error.message);
+  for (const record of records.data) {
+    const legacy = await admin.from("record_contacts").select("id,contact_name").eq("owner_user_id", owner.id).eq("record_id", record.id);
+    const drop = (legacy.data ?? []).filter((row) => names.includes(String(row.contact_name ?? "").trim().toLowerCase()));
+    if (drop.length) {
+      const removed = await admin.from("record_contacts").delete().eq("owner_user_id", owner.id).in("id", drop.map((row) => row.id));
+      console.log(`TestData: removed ${drop.length} old entr${drop.length === 1 ? "y" : "ies"}${removed.error ? ` (error: ${removed.error.message})` : ""}`);
+    }
+    const remaining = (legacy.data ?? []).length - drop.length;
+    if (!remaining) {
+      const cleared = await admin.from("records").update({ summary: null }).eq("owner_user_id", owner.id).eq("id", record.id);
+      console.log(`TestData: cleared the old saved line${cleared.error ? ` (error: ${cleared.error.message})` : ""}`);
+    }
+  }
 } else {
   throw new Error("mode must be inventory or delete");
 }

@@ -3,7 +3,7 @@ import type { ExtractedPerson } from "./peopleExtraction.ts";
 export type OwnerContact = { id: string; full_name: string | null };
 export type PersonMatch = { personId: string | null; kind: "exact" | "possible" | "none" };
 
-const ROLE_PRIORITY = ["Executor", "Reserve executor", "Attorney", "Replacement attorney", "Trustee", "Guardian", "Beneficiary", "Solicitor"];
+const ROLE_PRIORITY = ["Executor", "Replacement executor", "Reserve executor", "Attorney", "Replacement attorney", "Trustee", "Guardian", "Beneficiary", "Solicitor"];
 
 export function normalisePersonName(value: string | null | undefined) {
   return String(value ?? "").toLowerCase().replace(/^(?:mr|mrs|ms|miss|mx|dr|prof|sir|dame|rev)\.?\s+/, "").replace(/[^a-z' -]/g, "").replace(/\s+/g, " ").trim();
