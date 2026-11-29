@@ -1093,11 +1093,14 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 
 /* Property list (owner, 28 Nov 2026): a light tint by how each property is used, plus the words, so colour is
    never the only signal. */
-.lf-v52-record-entry[data-occupancy="main"] { background: #F7F1E8; }
-.lf-v52-record-entry[data-occupancy="rental"] { background: #EEF4EE; }
-.lf-v52-record-entry[data-occupancy="second"] { background: #EEF2F7; }
-.lf-v52-record-entry[data-occupancy="vacant"] { background: #F4F2F0; }
-.lf-v52-record-entry.is-open[data-occupancy] { background: transparent; }
+/* The shared row rule sets the card white with !important, so the tint needs it too (it didn't show, 28 Nov). */
+.lf-v52-record-entry[data-occupancy="main"] { background: #F6EEE3 !important; box-shadow: inset 4px 0 0 #B98A5E !important; }
+.lf-v52-record-entry[data-occupancy="rental"] { background: #EAF3EA !important; box-shadow: inset 4px 0 0 #6E9B6E !important; }
+.lf-v52-record-entry[data-occupancy="second"] { background: #E9EFF7 !important; box-shadow: inset 4px 0 0 #6F8DB5 !important; }
+.lf-v52-record-entry[data-occupancy="vacant"] { background: #F1EFED !important; box-shadow: inset 4px 0 0 #9A928B !important; }
+.lf-v52-record-entry.is-open[data-occupancy] { background: var(--lf-surface-card) !important; box-shadow: none !important; }
+/* Dark appearance keeps its own card colour; the coloured edge still shows the use. */
+:root[data-theme="dark"] .lf-v52-record-entry[data-occupancy] { background: var(--lf-surface-card) !important; }
 /* Large values stay on one line ("£1,500,000.00" was breaking as "…0 / 0"). */
 .lf-v52-record-summary .lf-v52-record-summary-value { white-space: nowrap !important; overflow-wrap: normal; word-break: keep-all; }
 
