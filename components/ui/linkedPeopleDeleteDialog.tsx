@@ -186,6 +186,10 @@ function LinkedPeopleDeleteBox({ recordTitle, people, targets, kindLabel, onDone
                     {sameRoleMissing && /executor|attorney|trustee/i.test(person.role) ? (
                       <p className="lf-linked-delete-note lf-linked-delete-span">You have no other {/attorney/i.test(person.role) ? "power of attorney" : "will"} to name them on. Add it first and name them there, or keep them in People for now.</p>
                     ) : null}
+                    <label className="lf-linked-delete-check lf-linked-delete-span">
+                      <input type="checkbox" checked={choice.thenAccess} onChange={(event) => set(person.linkId, { thenAccess: event.target.checked })} />
+                      <span>Then choose what they can see in my vault (all of it, Finances, particular records…)</span>
+                    </label>
                   </div>
                 ) : null}
 
@@ -205,13 +209,11 @@ function LinkedPeopleDeleteBox({ recordTitle, people, targets, kindLabel, onDone
                       <span>Relationship (optional)</span>
                       <input value={choice.relationship} placeholder="e.g. Wife, Son, Friend" onChange={(event) => set(person.linkId, { relationship: event.target.value })} />
                     </label>
+                    <label className="lf-linked-delete-check lf-linked-delete-span">
+                      <input type="checkbox" checked={choice.thenAccess} onChange={(event) => set(person.linkId, { thenAccess: event.target.checked })} />
+                      <span>Then choose what they can see in my vault (all of it, Finances, particular records…)</span>
+                    </label>
                   </div>
-                ) : null}
-                {choice.action === "move" || choice.action === "keep" ? (
-                  <label className="lf-linked-delete-check">
-                    <input type="checkbox" checked={choice.thenAccess} onChange={(event) => set(person.linkId, { thenAccess: event.target.checked })} />
-                    <span>Then choose what they can see in my vault (all of it, Finances, particular records…)</span>
-                  </label>
                 ) : null}
 
                 <label className="lf-linked-delete-option">
