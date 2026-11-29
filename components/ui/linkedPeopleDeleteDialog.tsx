@@ -22,15 +22,19 @@ export type LinkedPersonOnDelete = {
 };
 
 export type LinkedPersonDecision =
-  | { linkId: string; personId: string; action: "move"; targetRecordId: string; role: string }
-  | { linkId: string; personId: string; action: "keep" };
+  | { linkId: string; personId: string; action: "move"; targetRecordId: string; targetRecordType: "asset" | "record"; role: string }
+  | { linkId: string; personId: string; action: "keep" }
+  | { linkId: string; personId: string; action: "access" };
+
+/** Anything in the vault a role can move to: a will, a bank account, a property, a policy... */
+export type LinkedPeopleTarget = { id: string; title: string; group: string; recordType: "asset" | "record"; roles: string[] };
 
 export type LinkedPeopleDeleteOptions = {
   recordTitle: string;
   people: LinkedPersonOnDelete[];
-  /** Other records of the same kind the role can move to, e.g. the owner's other wills. */
-  targets: Array<{ id: string; title: string }>;
-  roles: string[];
+  /** Everything else in the vault a role can move to, grouped by area (Legal, Finances, Property...). */
+  targets: LinkedPeopleTarget[];
+  /** The roles this person had here, used to preselect the same role elsewhere when it exists. */
   kindLabel: string;
 };
 
@@ -52,16 +56,16 @@ export function linkedPeopleDeleteDialog(options: LinkedPeopleDeleteOptions): Pr
   });
 }
 
-type Choice = { action: "move" | "keep"; targetRecordId: string; role: string };
+type Choice = { action: "move" | "keep" | "access"; targetRecordId: string; role: string };
 
-function LinkedPeopleDeleteBox({ recordTitle, people, targets, roles, kindLabel, onDone }: LinkedPeopleDeleteOptions & { onDone: (value: LinkedPersonDecision[] | null) => void }) {
+function LinkedPeopleDeleteBox({ recordTitle, people, targets, kindLabel, onDone }: LinkedPeopleDeleteOptions & { onDone: (value: LinkedPersonDecision[] | null) => void }) {
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   const [choices, setChoices] = useState<Record<string, Choice>>(() => Object.fromEntries(people.map((person) => [person.linkId, {
     // Re-roling is the default when there's somewhere to move the role to (owner: "otherwise they are just wasted
     // data contacts").
     action: targets.length ? "move" : "keep",
     targetRecordId: targets[0]?.id ?? "",
-    role: roles.find((role) => role.toLowerCase() === person.role.toLowerCase()) ?? roles[0] ?? person.role,
+    role: pickRole(targets[0], person.role),
   }])));
   useEffect(() => {
     cancelRef.current?.focus();
@@ -71,12 +75,15 @@ function LinkedPeopleDeleteBox({ recordTitle, people, targets, roles, kindLabel,
   }, [onDone]);
   const set = (linkId: string, patch: Partial<Choice>) => setChoices((prev) => ({ ...prev, [linkId]: { ...prev[linkId], ...patch } }));
   const incomplete = people.some((person) => choices[person.linkId].action === "move" && (!choices[person.linkId].targetRecordId || !choices[person.linkId].role));
-  const submit = () => onDone(people.map((person) => {
+  const submit = () => onDone(people.map((person): LinkedPersonDecision => {
     const choice = choices[person.linkId];
-    return choice.action === "move"
-      ? { linkId: person.linkId, personId: person.personId, action: "move", targetRecordId: choice.targetRecordId, role: choice.role }
-      : { linkId: person.linkId, personId: person.personId, action: "keep" };
+    if (choice.action === "move") {
+      const target = targets.find((item) => item.id === choice.targetRecordId);
+      return { linkId: person.linkId, personId: person.personId, action: "move", targetRecordId: choice.targetRecordId, targetRecordType: target?.recordType ?? "record", role: choice.role };
+    }
+    return { linkId: person.linkId, personId: person.personId, action: choice.action };
   }));
+  const groups = [...new Set(targets.map((target) => target.group))];
   return (
     <div className="lf-confirm-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onDone(null); }}>
       <div className="lf-confirm lf-linked-delete" role="dialog" aria-modal="true" aria-labelledby="lf-linked-delete-title">
@@ -94,21 +101,28 @@ function LinkedPeopleDeleteBox({ recordTitle, people, targets, roles, kindLabel,
                 {targets.length ? (
                   <label className="lf-linked-delete-option">
                     <input type="radio" name={name} checked={choice.action === "move"} onChange={() => set(person.linkId, { action: "move" })} />
-                    <span>Give them a role on another {kindLabel}</span>
+                    <span>Give them a role on something else in your vault</span>
                   </label>
                 ) : null}
                 {choice.action === "move" && targets.length ? (
                   <div className="lf-linked-delete-move">
                     <label>
-                      <span>{kindLabel.charAt(0).toUpperCase() + kindLabel.slice(1)}</span>
-                      <select value={choice.targetRecordId} onChange={(event) => set(person.linkId, { targetRecordId: event.target.value })}>
-                        {targets.map((target) => <option key={target.id} value={target.id}>{target.title}</option>)}
+                      <span>In your vault</span>
+                      <select value={choice.targetRecordId} onChange={(event) => {
+                        const target = targets.find((item) => item.id === event.target.value);
+                        set(person.linkId, { targetRecordId: event.target.value, role: pickRole(target, choice.role || person.role) });
+                      }}>
+                        {groups.map((group) => (
+                          <optgroup key={group} label={group}>
+                            {targets.filter((target) => target.group === group).map((target) => <option key={target.id} value={target.id}>{target.title}</option>)}
+                          </optgroup>
+                        ))}
                       </select>
                     </label>
                     <label>
                       <span>Role</span>
                       <select value={choice.role} onChange={(event) => set(person.linkId, { role: event.target.value })}>
-                        {roles.filter((role) => role !== "Other").map((role) => <option key={role} value={role}>{role}</option>)}
+                        {(targets.find((item) => item.id === choice.targetRecordId)?.roles ?? []).filter((role) => role !== "Other").map((role) => <option key={role} value={role}>{role}</option>)}
                       </select>
                     </label>
                   </div>
@@ -116,6 +130,10 @@ function LinkedPeopleDeleteBox({ recordTitle, people, targets, roles, kindLabel,
                 <label className="lf-linked-delete-option">
                   <input type="radio" name={name} checked={choice.action === "keep"} onChange={() => set(person.linkId, { action: "keep" })} />
                   <span>Keep them in People without this role</span>
+                </label>
+                <label className="lf-linked-delete-option">
+                  <input type="radio" name={name} checked={choice.action === "access"} onChange={() => set(person.linkId, { action: "access" })} />
+                  <span>Choose what they can see in your vault next (the whole vault, Finances...)</span>
                 </label>
                 {choice.action === "keep" && person.otherRoles === 0 ? (
                   <p className="lf-linked-delete-note">{person.name} won&apos;t have a role on anything else. You can give them one later from People.</p>
@@ -132,4 +150,10 @@ function LinkedPeopleDeleteBox({ recordTitle, people, targets, roles, kindLabel,
       </div>
     </div>
   );
+}
+
+/** The same role on the new record when it has one (Executor stays Executor), otherwise that record's first role. */
+function pickRole(target: LinkedPeopleTarget | undefined, current: string) {
+  const roles = (target?.roles ?? []).filter((role) => role !== "Other");
+  return roles.find((role) => role.toLowerCase() === current.toLowerCase()) ?? roles[0] ?? "";
 }

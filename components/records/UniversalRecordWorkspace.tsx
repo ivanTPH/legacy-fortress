@@ -3190,12 +3190,12 @@ export default function UniversalRecordWorkspace({
     // Recently deleted (owner approved 30 days, 18 Nov 2026): kept for 30 days, then removed for good.
     const user = await requireUser(router);
     if (!user) return;
+    let accessNextFor = "";
     // People linked to this record (owner, 29 Nov 2026): decide for each one first, a new role on another record or
     // keep them in People without this role, so nobody is left as a contact with no purpose by accident.
     const linkedRecordType = writesCanonicalAsset ? "asset" : "record";
     const linked = await loadRecordLinkedPeople(supabase, user.id, linkedRecordType, recordId).catch(() => null);
     if (linked?.links.length) {
-      const config = linkedPeopleConfig(sectionKey, categoryKey);
       const decisions = await linkedPeopleDeleteDialog({
         recordTitle: deletingTitle || "this record",
         people: linked.links.map((link) => {
@@ -3209,15 +3209,15 @@ export default function UniversalRecordWorkspace({
             otherRoles: linked.otherRecordCounts[link.person_id] ?? 0,
           };
         }),
-        targets: records.filter((row) => row.id !== recordId).map((row) => ({ id: row.id, title: row.title?.trim() || "Untitled" })),
-        roles: config?.roles ?? ["Other"],
+        targets: await loadVaultRoleTargets(supabase, user.id, recordId),
         kindLabel: categoryKey === "wills" ? "will" : categoryKey === "power-of-attorney" ? "power of attorney" : "record",
       });
       if (!decisions) return;
+      accessNextFor = decisions.find((decision) => decision.action === "access")?.personId ?? "";
       try {
         for (const decision of decisions) {
           if (decision.action === "move") {
-            await saveRecordLinkedPerson(supabase, { ownerUserId: user.id, recordType: linkedRecordType, recordId: decision.targetRecordId, existingPersonId: decision.personId, role: decision.role });
+            await saveRecordLinkedPerson(supabase, { ownerUserId: user.id, recordType: decision.targetRecordType, recordId: decision.targetRecordId, existingPersonId: decision.personId, role: decision.role });
           }
           // Assets are soft-deleted, so end the role here; records' roles end as they move to Recently deleted.
           if (linkedRecordType === "asset") await unlinkRecordLinkedPerson(supabase, { ownerUserId: user.id, recordType: "asset", recordId, linkId: decision.linkId });
@@ -3272,6 +3272,12 @@ export default function UniversalRecordWorkspace({
       resetFormState();
     }
     setStatus(deletingTitle ? `Deleted “${deletingTitle}”. You can restore it from Settings › Recently deleted for 30 days.` : "Record deleted. You can restore it from Settings › Recently deleted for 30 days.");
+    // "Choose what they can see next": straight to that person's Vault access, where access is only ever granted
+    // by the owner's explicit choice.
+    if (accessNextFor) {
+      router.push(`/people-access?view=people&contact=${encodeURIComponent(accessNextFor)}&access=1`);
+      return;
+    }
     // Leave the deleted record's page (?asset=, ?record=, ?edit=) for the list.
     if (selectedWorkspaceRecordId === recordId || searchParams.get("edit") === recordId) router.replace(pathname);
     await reloadWorkspace(router, sectionKey, categoryKey, setRecords, setAttachments, setContacts, setStatus, {
@@ -8315,4 +8321,30 @@ const OCCUPANCY_SHORT: Record<string, string> = {
 function occupancyTone(value: string | null | undefined) {
   const token = String(value ?? "").trim();
   return token === "main_residence" ? "main" : token === "rental_property" ? "rental" : token === "second_home" ? "second" : token === "vacant" ? "vacant" : undefined;
+}
+
+const VAULT_AREA_LABELS: Record<string, string> = { legal: "Legal", finances: "Finances", property: "Property", business: "Business", digital: "Digital", possessions: "Possessions", personal: "Personal" };
+
+/** Everything in the owner's vault a person's role can move to, grouped by area (owner, 29 Nov 2026). */
+async function loadVaultRoleTargets(client: typeof supabase, ownerUserId: string, excludeId: string) {
+  const [records, assets] = await Promise.all([
+    client.from("records").select("id,title,provider_name,section_key,category_key").eq("owner_user_id", ownerUserId).limit(500),
+    client.from("assets").select("id,title,section_key,category_key").eq("owner_user_id", ownerUserId).is("deleted_at", null).limit(500),
+  ]);
+  const rows = [
+    ...((records.data ?? []) as Array<{ id: string; title: string | null; provider_name?: string | null; section_key: string; category_key: string }>).map((row) => ({ ...row, recordType: "record" as const })),
+    ...((assets.data ?? []) as Array<{ id: string; title: string | null; section_key: string; category_key: string }>).map((row) => ({ ...row, recordType: "asset" as const })),
+  ];
+  return rows
+    .filter((row) => row.id !== excludeId)
+    .map((row) => ({ row, config: linkedPeopleConfig(String(row.section_key ?? ""), String(row.category_key ?? "")) }))
+    .filter(({ config }) => config && config.roles.some((role) => role !== "Other"))
+    .map(({ row, config }) => ({
+      id: row.id,
+      title: String(row.title || ("provider_name" in row ? row.provider_name : "") || "Untitled").trim(),
+      group: VAULT_AREA_LABELS[String(row.section_key)] ?? "Other",
+      recordType: row.recordType,
+      roles: config?.roles ?? [],
+    }))
+    .sort((a, b) => a.group.localeCompare(b.group) || a.title.localeCompare(b.title));
 }
