@@ -1442,6 +1442,7 @@ test("property add diag: direct debit to a new company (phone)", async ({ browse
     await page.getByRole("combobox", { name: /Paid from/ }).first().click();
     await page.getByRole("listbox").getByRole("option").first().click();
     await page.getByRole("combobox", { name: /^Paid to/ }).first().click();
+    console.log(`DD diag paid-to options: ${JSON.stringify(await page.getByRole("listbox").getByRole("option").allInnerTexts()).replace(/\\n/g, " ").slice(0, 900)}`);
     await shoot(page, "dd-diag-1-paid-to-list");
     await page.getByRole("listbox").getByRole("option", { name: /not in my Vault/ }).click();
     await page.getByLabel(/^Company or person/).filter({ visible: true }).first().fill("Octopus Energy");

@@ -7883,7 +7883,19 @@ const dangerBtn: CSSProperties = {
 type PaymentLinkOption = { value: string; label: string; category?: string; logo?: string | null; icon?: string };
 type PaymentLinkOptions = { from: PaymentLinkOption[]; to: PaymentLinkOption[]; properties?: PaymentLinkOption[] };
 
-const PAYMENT_TO_EXCLUDED = new Set([DIRECT_DEBIT_CATEGORY, CARDS_CATEGORY, "executors", "beneficiaries", "tasks", "next-of-kin", "contacts", "trusted-contacts", "wishes", "help_requests", "help_replies", "identity-documents"]);
+/**
+ * What a direct debit can be paid TO (owner, 29 Nov 2026): accounts, policies, loans, pensions, investments and
+ * subscriptions. Never a will, power of attorney, property, possession, business or social media profile.
+ */
+const PAYABLE_CATEGORIES = new Set(["bank", "investments", "pensions", "insurance", "debts", "debt", "loans-liabilities", "subscriptions", "utilities", "digital"]);
+function isPayable(row: { section_key?: unknown; category_key?: unknown; metadata?: unknown; metadata_json?: unknown }) {
+  const section = String(row.section_key ?? "");
+  const category = String(row.category_key ?? "");
+  if (["legal", "property", "business", "possessions"].includes(section)) return false;
+  if (!PAYABLE_CATEGORIES.has(category)) return false;
+  const meta = ((row.metadata_json ?? row.metadata) ?? {}) as Record<string, unknown>;
+  return String(meta.digital_asset_type ?? "") !== "social_media";
+}
 const PAYMENT_CATEGORY_LABELS: Record<string, string> = {
   bank: "Bank account", investments: "Investment", pensions: "Pension", insurance: "Insurance", debts: "Loan",
   subscriptions: "Subscription", "social-media": "Social media", digital: "Digital", property: "Property", business: "Business",
@@ -7894,7 +7906,7 @@ async function loadPaymentLinkOptions(ownerUserId: string): Promise<{ options: P
   try {
     const walletContext = await resolveWalletContextForRead(supabase, ownerUserId);
     const [assetResult, recordResult] = await Promise.all([
-      fetchCanonicalAssets(supabase, { userId: ownerUserId, walletId: walletContext.walletId, select: "id,title,section_key,category_key" }),
+      fetchCanonicalAssets(supabase, { userId: ownerUserId, walletId: walletContext.walletId, select: "id,title,section_key,category_key,metadata_json" }),
       supabase.from("records").select("id,section_key,category_key,title,provider_name,status,archived_at,metadata").eq("owner_user_id", ownerUserId).limit(2000),
     ]);
     const assets = (((assetResult.data ?? []) as unknown) as Array<Record<string, unknown>>);
@@ -7913,8 +7925,8 @@ async function loadPaymentLinkOptions(ownerUserId: string): Promise<{ options: P
         }),
     ].sort((a, b) => a.label.localeCompare(b.label));
     const to: PaymentLinkOption[] = [
-      ...assets.filter((row) => !PAYMENT_TO_EXCLUDED.has(String(row.category_key ?? ""))).map((row) => ({ value: linkRef("asset", String(row.id)), label: label(row), category: String(row.category_key ?? "") })),
-      ...records.filter((row) => !PAYMENT_TO_EXCLUDED.has(String(row.category_key ?? "")) && row.section_key !== "legal").map((row) => ({ value: linkRef("record", String(row.id)), label: label(row), category: String(row.category_key ?? "") })),
+      ...assets.filter((row) => isPayable(row)).map((row) => ({ value: linkRef("asset", String(row.id)), label: label(row), category: String(row.category_key ?? "") })),
+      ...records.filter((row) => isPayable(row)).map((row) => ({ value: linkRef("record", String(row.id)), label: label(row), category: String(row.category_key ?? "") })),
     ].map((option) => ({ ...option, label: PAYMENT_CATEGORY_LABELS[option.category ?? ""] ? `${option.label} · ${PAYMENT_CATEGORY_LABELS[option.category ?? ""]}` : option.label }))
       .sort((a, b) => a.label.localeCompare(b.label));
     // Each option carries its provider's logo, so pickers can show it beside the name (27 Nov 2026).

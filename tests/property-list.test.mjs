@@ -32,3 +32,14 @@ test("a direct debit can be paid to a company not in the vault, with its account
   assert.match(workspace, /payment_account_name: form\.payment_account_name\.trim\(\) \|\| null/);
   assert.match(workspace, /payment_link_id: parseLinkRef\(form\.payment_link_id\) \? form\.payment_link_id : null/);
 });
+
+test("direct debits only pay payable things; open apps offer a refresh after a release (29 Nov 2026)", () => {
+  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  assert.match(workspace, /if \(\["legal", "property", "business", "possessions"\]\.includes\(section\)\) return false;/);
+  assert.match(workspace, /!== "social_media"/);
+  assert.match(workspace, /assets\.filter\(\(row\) => isPayable\(row\)\)/);
+  const prompt = read("components/ui/NewVersionPrompt.tsx");
+  assert.match(prompt, /fetch\("\/api\/version", \{ cache: "no-store" \}\)/);
+  assert.doesNotMatch(prompt, /reload\(\);\s*\}\s*catch/);
+  assert.match(read("app/(app)/layout.tsx"), /<NewVersionPrompt \/>/);
+});

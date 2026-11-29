@@ -1116,3 +1116,8 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 .lf-linked-delete-move select { min-height: 40px; border-radius: 10px; border: 1px solid var(--lf-border-strong, #8E827A); padding: 0 10px; background: #fff; max-width: 100%; }
 .lf-linked-delete-note { margin: 0; color: var(--lf-text-secondary, #6B5E55); font-size: 14px; }
 @media (max-width: 520px) { .lf-linked-delete-move { grid-template-columns: 1fr; padding-left: 0; } }
+
+/* "A newer version is ready" (29 Nov 2026): above the bottom tabs on a phone, bottom-left on desktop. */
+.lf-new-version { position: fixed; z-index: 80; left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; background: #2B1A17; color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.2); font-size: 15px; }
+.lf-new-version button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: #fff; color: #2B1A17; font: inherit; font-weight: 700; cursor: pointer; }
+@media (min-width: 900px) { .lf-new-version { right: auto; bottom: 24px; max-width: 420px; } }
