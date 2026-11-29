@@ -13,9 +13,10 @@ test("logo picker: linking dropdowns show each provider's logo, and work from th
   for (const key of ["ArrowDown", "ArrowUp", "Home", "End", "Enter", "Escape"]) assert.match(picker, new RegExp(`case "${key}"`), key);
   assert.match(picker, /<BrandMark name=\{option\.label\} logoPath=\{option\.logo/);
   const workspace = read("components/records/UniversalRecordWorkspace.tsx");
-  for (const label of ["Paid from", "Paid to \\(from your Vault\\)", "Bank account"]) {
+  for (const label of ["Paid from", "Bank account"]) {
     assert.match(workspace, new RegExp(`<FieldLogoPicker label="${label}"`), label);
   }
+  assert.match(workspace, /<FieldLogoPicker\s+label="Paid to"/);
   assert.match(workspace, /option\.logo = findCardBrand/);
   assert.match(workspace, /option\.logo = findPayeeBrand/);
   const css = read("app/v3-screens.css");

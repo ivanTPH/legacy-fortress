@@ -464,6 +464,8 @@ type EditForm = {
   payment_frequency: string;
   payment_day: string;
   payment_reference: string;
+  /** Name on the account with the company being paid (28/29 Nov 2026). */
+  payment_account_name: string;
   payment_after_death: string;
   card_type: string;
   card_provider: string;
@@ -689,6 +691,7 @@ const EMPTY_FORM: EditForm = {
   payment_frequency: "",
   payment_day: "",
   payment_reference: "",
+  payment_account_name: "",
   payment_after_death: "",
   card_type: "",
   card_provider: "",
@@ -1822,6 +1825,7 @@ export default function UniversalRecordWorkspace({
       payment_frequency: String(row.metadata?.payment_frequency ?? ""),
       payment_day: String(row.metadata?.payment_day ?? ""),
       payment_reference: String(row.metadata?.payment_reference ?? ""),
+      payment_account_name: String(row.metadata?.payment_account_name ?? ""),
       payment_after_death: String(row.metadata?.payment_after_death ?? ""),
       card_type: resolveCardType(row),
       card_provider: String(row.metadata?.card_provider ?? (isLegacyCreditCard(row) ? row.metadata?.creditor_name ?? row.provider_name ?? "" : "")),
@@ -6608,6 +6612,7 @@ function getFinanceDraft(categoryKey: string, form: EditForm) {
         payment_frequency: form.payment_frequency || null,
         payment_day: form.payment_day.trim() || null,
         payment_reference: form.payment_reference.trim() || null,
+        payment_account_name: form.payment_account_name.trim() || null,
         payment_after_death: form.payment_after_death || null,
         currency: form.currency_code || "GBP",
         notes: form.notes.trim() || null,
@@ -7963,7 +7968,8 @@ function PaymentDetail({ metadata, options }: { metadata: Record<string, unknown
       <div><dt>Paid to</dt><dd>{to ? (toHref ? <Link href={toHref}>{to.label}</Link> : to.label) : String(metadata.payment_payee ?? "Not set")}</dd></div>
       <div><dt>Amount</dt><dd>{[paymentAmountText(metadata) ?? "Not set", paymentOptionLabel(PAYMENT_FREQUENCY_OPTIONS, metadata.payment_frequency)?.toLowerCase()].filter(Boolean).join(" ")}</dd></div>
       {metadata.payment_day ? <div><dt>Usually paid</dt><dd>{String(metadata.payment_day)}</dd></div> : null}
-      {metadata.payment_reference ? <div><dt>Reference</dt><dd><MaskedField label="Reference" showLabel={false} value={String(metadata.payment_reference)} /></dd></div> : null}
+      {metadata.payment_account_name ? <div><dt>Name on the account</dt><dd>{String(metadata.payment_account_name)}</dd></div> : null}
+      {metadata.payment_reference ? <div><dt>Account or customer number</dt><dd><MaskedField label="Account or customer number" showLabel={false} value={String(metadata.payment_reference)} /></dd></div> : null}
       <div><dt>After my death</dt><dd>{paymentOptionLabel(AFTER_DEATH_OPTIONS, metadata.payment_after_death) ?? "Not decided"}</dd></div>
     </dl>
   );
@@ -8022,10 +8028,8 @@ function DirectDebitFields({ form, setForm, options }: { form: EditForm; setForm
     const name = option ? option.label.split(" · ")[0] : prev.payment_payee;
     return { ...prev, payment_link_id: value, payment_payee: option ? name : prev.payment_payee };
   });
-  const linked = options.to.find((item) => item.value === form.payment_link_id);
-  const suggested = !linked && payee
-    ? options.to.find((item) => item.label.toLowerCase().startsWith(payee.toLowerCase()))
-    : null;
+  // A new payee is chosen explicitly, or it's an older direct debit saved with only a name.
+  const payingNewPayee = form.payment_link_id === NEW_PAYEE || (!form.payment_link_id && Boolean(payee));
   return (
     <FinanceFormLayout required={<>
       {options.from.length ? (
@@ -8037,15 +8041,32 @@ function DirectDebitFields({ form, setForm, options }: { form: EditForm; setForm
           <Link href="/finances/bank?add=1">Add a bank account</Link>
         </div>
       )}
-      <FieldLogoPicker label="Paid to (from your Vault)" value={form.payment_link_id} options={toPickerOptions(options.to)} placeholder="Choose an account you've added, or type a name below" onChange={pickLinked} />
-      <div className="lf-v52-payee-field">
-        {brand?.logo ? <BrandMark name={brand.name} logoPath={brand.logo} /> : null}
-        <FieldInput label="Paid to" required value={form.payment_payee} onChange={(value) => setForm((prev) => ({ ...prev, payment_payee: value, payment_link_id: prev.payment_link_id && options.to.find((item) => item.value === prev.payment_link_id)?.label.split(" · ")[0] === value ? prev.payment_link_id : "" }))} />
-      </div>
-      {suggested ? (
-        <p className="lf-v52-payment-hint">Is this your <button type="button" onClick={() => pickLinked(suggested.value)}>{suggested.label}</button>? Link it so the two records point to each other.</p>
-      ) : !linked && payee.length > 1 ? (
-        <p className="lf-v52-payment-hint">{payee} isn&apos;t in your Vault yet. <Link href={payeeAddHref(payee)} target="_blank">Add {payee} as an account too</Link> (opens in a new tab, so you don&apos;t lose this form).</p>
+      {/* Owner (29 Nov 2026): "Paid to" is anything in your vault OR a company that isn't, such as Octopus Energy,
+          with the account details the executor will need. The account it's paid from isn't offered again. */}
+      <FieldLogoPicker
+        label="Paid to"
+        required
+        value={payingNewPayee ? NEW_PAYEE : form.payment_link_id}
+        options={[
+          { value: NEW_PAYEE, label: "A company or person not in my Vault", detail: "Energy, phone, insurance, charity…", icon: "add" },
+          ...toPickerOptions(options.to.filter((item) => item.value !== form.payment_from_id)),
+        ]}
+        placeholder="Who is it paid to?"
+        onChange={(value) => (value === NEW_PAYEE ? setForm((prev) => ({ ...prev, payment_link_id: NEW_PAYEE, payment_payee: options.to.some((item) => item.value === prev.payment_link_id) ? "" : prev.payment_payee })) : pickLinked(value))}
+      />
+      {payingNewPayee ? (
+        <fieldset className="lf-v52-new-property lf-v4-form-span">
+          <legend>Who you pay</legend>
+          <div className="lf-v52-payee-field">
+            {brand?.logo ? <BrandMark name={brand.name} logoPath={brand.logo} /> : null}
+            <FieldInput label="Company or person" required value={form.payment_payee} onChange={set("payment_payee")} />
+          </div>
+          <FieldInput label="Name on the account (optional)" value={form.payment_account_name} onChange={set("payment_account_name")} />
+          <FieldInput label="Your account or customer number with them (optional)" value={form.payment_reference} onChange={set("payment_reference")} />
+          {payee.length > 1 ? (
+            <p className="lf-v52-payment-hint">Want {payee} as its own record too? <Link href={payeeAddHref(payee)} target="_blank">Add {payee} to your Vault</Link> (opens in a new tab, so you don&apos;t lose this form).</p>
+          ) : null}
+        </fieldset>
       ) : null}
       <FieldSelect label="Payment type" required value={form.payment_method} options={withSelectPlaceholder(PAYMENT_METHOD_OPTIONS, "Select payment type")} onChange={set("payment_method")} />
       <CurrencyAmountField label="Amount" value={form.payment_amount} currency={form.currency_code} onValueChange={set("payment_amount")} onCurrencyChange={set("currency_code")} />
@@ -8053,7 +8074,7 @@ function DirectDebitFields({ form, setForm, options }: { form: EditForm; setForm
       { title: "When and after death", description: "How often, and what should happen", icon: "event_repeat", fields: <>
         <FieldSelect label="How often" value={form.payment_frequency} options={withSelectPlaceholder(PAYMENT_FREQUENCY_OPTIONS, "Select how often")} onChange={set("payment_frequency")} />
         <FieldInput label="Usually paid on" value={form.payment_day} onChange={set("payment_day")} />
-        <FieldInput label="Your reference with them" value={form.payment_reference} onChange={set("payment_reference")} />
+        {payingNewPayee ? null : <FieldInput label="Your account or customer number with them" value={form.payment_reference} onChange={set("payment_reference")} />}
         <FieldSelect label="After my death" value={form.payment_after_death} options={withSelectPlaceholder(AFTER_DEATH_OPTIONS, "What should happen")} onChange={set("payment_after_death")} />
         <p className="lf-v52-payment-hint lf-v4-form-span">{KEEP_PAYING_HINT}</p>
       </> },
@@ -8348,3 +8369,5 @@ async function loadVaultRoleTargets(client: typeof supabase, ownerUserId: string
     }))
     .sort((a, b) => a.group.localeCompare(b.group) || a.title.localeCompare(b.title));
 }
+
+const NEW_PAYEE = "__new_payee";

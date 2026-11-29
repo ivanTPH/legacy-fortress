@@ -1426,3 +1426,48 @@ test("property add diag: delete with linked people (phone)", async ({ browser })
     await context.close();
   }
 });
+
+// Owner request (29 Nov 2026): a direct debit to a company that isn't in the vault (e.g. Octopus Energy), with the
+// account details an executor needs.
+test("property add diag: direct debit to a new company (phone)", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const startedAt = new Date().toISOString();
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    await signIn(page);
+    await page.goto(`${BASE_URL}/finances/direct-debits?add=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(2000);
+    await page.getByRole("combobox", { name: /Paid from/ }).first().click();
+    await page.getByRole("listbox").getByRole("option").first().click();
+    await page.getByRole("combobox", { name: /^Paid to/ }).first().click();
+    await shoot(page, "dd-diag-1-paid-to-list");
+    await page.getByRole("listbox").getByRole("option", { name: /not in my Vault/ }).click();
+    await page.getByLabel(/^Company or person/).filter({ visible: true }).first().fill("Octopus Energy");
+    await page.getByLabel(/^Name on the account/).filter({ visible: true }).first().fill("Bill Smith");
+    await page.getByLabel(/^Your account or customer number/).filter({ visible: true }).first().fill("A-1234ABCD");
+    await page.getByLabel(/^Payment type/).filter({ visible: true }).first().selectOption({ index: 1 });
+    await page.getByLabel(/^Amount/).filter({ visible: true }).first().fill("120").catch(() => undefined);
+    await shoot(page, "dd-diag-2-form");
+    await page.getByRole("button", { name: /^Save record/ }).filter({ visible: true }).last().click();
+    await page.waitForTimeout(6000);
+    console.log(`DD diag after save: errors=${JSON.stringify(await page.locator(".lf-v4-form-error").allInnerTexts())}`);
+    const saved = await admin.from("records").select("id,title,metadata").eq("owner_user_id", userId).eq("category_key", "direct-debits").gte("created_at", startedAt);
+    const row = (saved.data ?? [])[0] as { id: string; metadata: Record<string, unknown> } | undefined;
+    console.log(`DD diag stored: payee=${row?.metadata?.payment_payee} name=${row?.metadata?.payment_account_name} number=${row?.metadata?.payment_reference ? "saved" : "none"} link=${row?.metadata?.payment_link_id ?? "none"}`);
+    if (row) {
+      await page.goto(`${BASE_URL}/finances/direct-debits?record=${row.id}`, { waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+      await page.waitForTimeout(2000);
+      await shoot(page, "dd-diag-3-detail");
+    }
+    expect(row?.metadata?.payment_payee).toBe("Octopus Energy");
+    expect(row?.metadata?.payment_account_name).toBe("Bill Smith");
+  } finally {
+    const saved = await admin.from("records").select("id").eq("owner_user_id", userId).eq("category_key", "direct-debits").gte("created_at", startedAt);
+    const ids = (saved.data ?? []).map((item) => (item as { id: string }).id);
+    if (ids.length) await admin.from("records").delete().eq("owner_user_id", userId).in("id", ids);
+    await context.close();
+  }
+});

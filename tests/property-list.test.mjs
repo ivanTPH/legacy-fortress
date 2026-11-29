@@ -22,3 +22,13 @@ test("a failed delete is shown, not hidden behind the edit form (28 Nov 2026)", 
   const workspace = read("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /stopSaveForValidation\(`It wasn't deleted: \$\{result\.error\.message\}/);
 });
+
+test("a direct debit can be paid to a company not in the vault, with its account details (29 Nov 2026)", () => {
+  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  assert.match(workspace, /value: NEW_PAYEE, label: "A company or person not in my Vault"/);
+  assert.match(workspace, /options\.to\.filter\(\(item\) => item\.value !== form\.payment_from_id\)/);
+  assert.match(workspace, /label="Name on the account \(optional\)"/);
+  assert.match(workspace, /label="Your account or customer number with them \(optional\)"/);
+  assert.match(workspace, /payment_account_name: form\.payment_account_name\.trim\(\) \|\| null/);
+  assert.match(workspace, /payment_link_id: parseLinkRef\(form\.payment_link_id\) \? form\.payment_link_id : null/);
+});
