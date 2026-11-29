@@ -120,6 +120,7 @@ import {
 } from "../../lib/validation/upload";
 import {
   hydratePeopleProjectionRows,
+  removePeopleContact,
   replacePeopleRecordContactProjection,
   savePeopleContact,
   unlinkPeopleContactSource,
@@ -3195,33 +3196,48 @@ export default function UniversalRecordWorkspace({
     const user = await requireUser(router);
     if (!user) return;
     let accessNextFor = "";
+    let removeAfterDelete: string[] = [];
     // People linked to this record (owner, 29 Nov 2026): decide for each one first, a new role on another record or
     // keep them in People without this role, so nobody is left as a contact with no purpose by accident.
     const linkedRecordType = writesCanonicalAsset ? "asset" : "record";
     const linked = await loadRecordLinkedPeople(supabase, user.id, linkedRecordType, recordId).catch(() => null);
     if (linked?.links.length) {
+      const targets = await loadVaultRoleTargets(supabase, user.id, recordId);
+      const facts = await loadPeopleFactsForDelete(supabase, user.id, linked.links.map((link) => link.person_id), recordId, targets);
       const decisions = await linkedPeopleDeleteDialog({
         recordTitle: deletingTitle || "this record",
         people: linked.links.map((link) => {
-          const person = linked.contacts.find((contact) => contact.id === link.person_id);
+          const person = linked.contacts.find((contact) => contact.id === link.person_id) as { full_name?: string | null; relationship?: string | null; contact_role?: string | null; linked_user_id?: string | null; invite_status?: string | null } | undefined;
+          const fact = facts[link.person_id];
           return {
             linkId: link.id,
             personId: link.person_id,
             name: String(person?.full_name ?? "This person"),
             role: link.role === "Other" ? String(link.role_other_text ?? "Other") : link.role,
-            relationship: (person as { relationship?: string | null } | undefined)?.relationship ?? null,
-            otherRoles: linked.otherRecordCounts[link.person_id] ?? 0,
+            relationship: person?.relationship ?? null,
+            contactRole: person?.contact_role ?? null,
+            otherRoles: fact?.otherRoles ?? [],
+            connected: Boolean(person?.linked_user_id) || person?.invite_status === "accepted",
+            canSeeVault: Boolean(fact?.canSeeVault),
+            removeBlockedReason: fact?.removeBlockedReason ?? null,
           };
         }),
-        targets: await loadVaultRoleTargets(supabase, user.id, recordId),
+        targets,
         kindLabel: categoryKey === "wills" ? "will" : categoryKey === "power-of-attorney" ? "power of attorney" : "record",
       });
       if (!decisions) return;
-      accessNextFor = decisions.find((decision) => decision.action === "access")?.personId ?? "";
+      accessNextFor = decisions.find((decision) => decision.action !== "remove" && decision.thenAccess)?.personId ?? "";
+      removeAfterDelete = decisions.filter((decision) => decision.action === "remove").map((decision) => decision.personId);
       try {
         for (const decision of decisions) {
           if (decision.action === "move") {
             await saveRecordLinkedPerson(supabase, { ownerUserId: user.id, recordType: decision.targetRecordType, recordId: decision.targetRecordId, existingPersonId: decision.personId, role: decision.role });
+          }
+          if (decision.action === "keep") {
+            // Same update as People › relationship: it never gives access.
+            const update = await supabase.from("contacts").update({ contact_role: decision.contactRole, ...(decision.relationship ? { relationship: decision.relationship } : {}), updated_at: new Date().toISOString() })
+              .eq("owner_user_id", user.id).eq("id", decision.personId);
+            if (update.error) throw new Error(update.error.message);
           }
           // Assets are soft-deleted, so end the role here; records' roles end as they move to Recently deleted.
           if (linkedRecordType === "asset") await unlinkRecordLinkedPerson(supabase, { ownerUserId: user.id, recordType: "asset", recordId, linkId: decision.linkId });
@@ -3269,13 +3285,25 @@ export default function UniversalRecordWorkspace({
       const message = error instanceof Error ? error.message : "Unknown error";
       setStatus(`Record deleted, but contact link cleanup failed: ${message}`);
     }
+    // People the owner chose to remove completely go after the record (their roles on it have ended by then).
+    const notRemoved: string[] = [];
+    for (const personId of [...new Set(removeAfterDelete)]) {
+      try {
+        await removePeopleContact(supabase, { ownerUserId: user.id, contactId: personId });
+      } catch {
+        notRemoved.push(personId);
+      }
+    }
     setRecords((current) => current.filter((row) => row.id !== recordId));
+    if (notRemoved.length) {
+      setStatus(`Deleted${deletingTitle ? ` “${deletingTitle}”` : ""}, but ${notRemoved.length === 1 ? "1 person" : `${notRemoved.length} people`} couldn't be removed from People. You can remove them from People.`);
+    }
     if (editingId === recordId) {
       // Already confirmed: close the form without asking about unsaved changes.
       clearAddRecordQueryFlag();
       resetFormState();
     }
-    setStatus(deletingTitle ? `Deleted “${deletingTitle}”. You can restore it from Settings › Recently deleted for 30 days.` : "Record deleted. You can restore it from Settings › Recently deleted for 30 days.");
+    if (!notRemoved.length) setStatus(deletingTitle ? `Deleted “${deletingTitle}”. You can restore it from Settings › Recently deleted for 30 days.` : "Record deleted. You can restore it from Settings › Recently deleted for 30 days.");
     // "Choose what they can see next": straight to that person's Vault access, where access is only ever granted
     // by the owner's explicit choice.
     if (accessNextFor) {
@@ -8383,3 +8411,40 @@ async function loadVaultRoleTargets(client: typeof supabase, ownerUserId: string
 }
 
 const NEW_PAYEE = "__new_payee";
+
+/**
+ * For each person on a record being deleted (owner, 29 Nov 2026): their other roles ("Executor on Will 2019"),
+ * whether they can see any of the vault, and anything that must be ended elsewhere before they can be removed.
+ */
+async function loadPeopleFactsForDelete(client: typeof supabase, ownerUserId: string, personIds: string[], recordId: string, targets: Array<{ id: string; title: string }>) {
+  const ids = [...new Set(personIds)];
+  const facts: Record<string, { otherRoles: string[]; canSeeVault: boolean; removeBlockedReason: string | null }> = {};
+  for (const id of ids) facts[id] = { otherRoles: [], canSeeVault: false, removeBlockedReason: null };
+  if (!ids.length) return facts;
+  const titles = new Map(targets.map((target) => [target.id, target.title]));
+  const [links, grants, nominations, authorities] = await Promise.all([
+    client.from("record_links").select("person_id,record_id,role,role_other_text").eq("owner_user_id", ownerUserId).is("removed_at", null).in("person_id", ids),
+    client.from("account_access_grants").select("contact_id,activation_status").eq("owner_user_id", ownerUserId).in("contact_id", ids),
+    client.from("vault_nominations").select("person_id,status").eq("owner_user_id", ownerUserId).in("person_id", ids),
+    client.from("legal_authorities").select("person_id").eq("owner_user_id", ownerUserId).in("person_id", ids),
+  ]);
+  for (const link of (links.data ?? []) as Array<{ person_id: string; record_id: string; role: string; role_other_text?: string | null }>) {
+    if (link.record_id === recordId) continue;
+    const role = link.role === "Other" ? String(link.role_other_text ?? "Other") : link.role;
+    facts[link.person_id]?.otherRoles.push(`${role} on ${titles.get(link.record_id) ?? "another record"}`);
+  }
+  for (const grant of (grants.data ?? []) as Array<{ contact_id: string; activation_status?: string | null }>) {
+    if (facts[grant.contact_id] && !["revoked", "removed", "rejected"].includes(String(grant.activation_status ?? ""))) facts[grant.contact_id].canSeeVault = true;
+  }
+  // An attorney or someone nominated to see the vault later is ended on their own page first, on purpose.
+  for (const row of (authorities.data ?? []) as Array<{ person_id: string }>) {
+    if (facts[row.person_id]) facts[row.person_id].removeBlockedReason = "They're your attorney under a Power of Attorney. End that in People › their Vault access first, then remove them.";
+  }
+  for (const row of (nominations.data ?? []) as Array<{ person_id: string; status?: string | null }>) {
+    if (!facts[row.person_id] || facts[row.person_id].removeBlockedReason) continue;
+    facts[row.person_id].removeBlockedReason = row.status === "active"
+      ? "They're nominated to see your vault later. Cancel that in People › their Vault access first, then remove them."
+      : "They were nominated to see your vault in the past, and that history is kept, so they stay in People. Keep them without a role instead.";
+  }
+  return facts;
+}

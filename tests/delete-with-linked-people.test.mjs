@@ -17,11 +17,21 @@ test("records with people linked can be deleted; owner re-roles or keeps each pe
   assert.match(workspace, /const decisions = await linkedPeopleDeleteDialog\(/);
   assert.match(workspace, /saveRecordLinkedPerson\(supabase, \{ ownerUserId: user\.id, recordType: decision\.targetRecordType, recordId: decision\.targetRecordId, existingPersonId: decision\.personId/);
   const dialog = read("components/ui/linkedPeopleDeleteDialog.tsx");
-  assert.match(dialog, /Give them a role on something else in your vault/);
-  assert.match(dialog, /Choose what they can see in your vault next/);
-  assert.match(workspace, /targets: await loadVaultRoleTargets\(supabase, user\.id, recordId\)/);
+  assert.match(dialog, /Give them a role on something else/);
+  assert.match(dialog, /Keep them in People as family, a friend or an adviser/);
+  assert.match(dialog, /Remove them from People completely/);
+  // Role first: only records that role fits are offered, and the person's own role is kept only where it exists.
+  assert.match(dialog, /const roleTargets = choice\.role \? targetsFor\(targets, choice\.role\) : \[\]/);
+  assert.match(dialog, /action: sameRoleTargets\.length \? "move" : "keep"/);
+  // Removing someone connected, with access or other roles needs a tick; attorneys/nominees are ended first.
+  assert.match(dialog, /needsRemoveConfirm\(person\) && !choice\.removeConfirmed/);
+  assert.match(workspace, /They're your attorney under a Power of Attorney/);
+  assert.match(workspace, /await removePeopleContact\(supabase, \{ ownerUserId: user\.id, contactId: personId \}\)/);
+  const removal = read("supabase/migrations/20261129210000_remove_person_with_roles.sql");
+  assert.match(removal, /FOREIGN KEY \(person_id\) REFERENCES public\.contacts\(id\) ON DELETE CASCADE;/);
+  assert.doesNotMatch(removal, /SECURITY DEFINER|GRANT |CREATE POLICY|DROP POLICY|DISABLE ROW LEVEL|vault_nominations|legal_authorities\b.*ALTER/);
+  assert.match(workspace, /const targets = await loadVaultRoleTargets\(supabase, user\.id, recordId\)/);
   // Access is never granted here: the owner is taken to that person's Vault access page to choose.
   assert.match(workspace, /router\.push\(`\/people-access\?view=people&contact=\$\{encodeURIComponent\(accessNextFor\)\}&access=1`\)/);
-  assert.match(dialog, /Keep them in People without this role/);
-  assert.match(dialog, /action: targets\.length \? "move" : "keep"/);
+  assert.match(workspace, /decision\.action !== "remove" && decision\.thenAccess/);
 });

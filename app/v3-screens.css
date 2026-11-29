@@ -1121,3 +1121,9 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 .lf-new-version { position: fixed; z-index: 80; left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; background: #2B1A17; color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.2); font-size: 15px; }
 .lf-new-version button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: #fff; color: #2B1A17; font: inherit; font-weight: 700; cursor: pointer; }
 @media (min-width: 900px) { .lf-new-version { right: auto; bottom: 24px; max-width: 420px; } }
+.lf-linked-delete-check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; padding-left: 30px; cursor: pointer; }
+.lf-linked-delete-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: #8C4A32; flex: none; }
+.lf-linked-delete-warning { margin: 0; padding: 10px 12px; border-radius: 10px; background: #FBEDEA; color: #7A2E1F; font-size: 14px; }
+.lf-linked-delete-check.lf-linked-delete-warning { padding-left: 12px; }
+.lf-linked-delete-span { grid-column: 1 / -1; }
+.lf-linked-delete-move input { min-height: 40px; border-radius: 10px; border: 1px solid var(--lf-border-strong, #8E827A); padding: 0 10px; background: #fff; min-width: 0; }
