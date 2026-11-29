@@ -1404,7 +1404,9 @@ test("property add diag: delete with linked people (phone)", async ({ browser })
     const dialog = page.getByRole("dialog", { name: /Before deleting/ });
     await dialog.waitFor({ timeout: 15_000 });
     console.log(`Delete-people diag dialog: ${(await dialog.innerText()).replace(/\s+/g, " ").slice(0, 600)}`);
-    await dialog.locator("select").first().selectOption(newWill);
+    // Role first (Executor is kept because another will exists), then which will.
+    await dialog.locator("select").nth(0).selectOption("Executor");
+    await dialog.locator("select").nth(1).selectOption(newWill);
     await shoot(page, "delete-people-diag-1-dialog");
     await dialog.getByRole("button", { name: /^Delete will$/ }).click();
     await page.waitForTimeout(6000);
@@ -1469,6 +1471,48 @@ test("property add diag: direct debit to a new company (phone)", async ({ browse
     const saved = await admin.from("records").select("id").eq("owner_user_id", userId).eq("category_key", "direct-debits").gte("created_at", startedAt);
     const ids = (saved.data ?? []).map((item) => (item as { id: string }).id);
     if (ids.length) await admin.from("records").delete().eq("owner_user_id", userId).in("id", ids);
+    await context.close();
+  }
+});
+
+// Owner request (29 Nov 2026): remove a placeholder person from People while deleting the will they're named on.
+test("property add diag: delete and remove a person (phone)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const stamp = Date.now();
+  const made = { record: "", contact: "" };
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  try {
+    const will = await admin.from("records").insert({ owner_user_id: userId, section_key: "legal", category_key: "wills", title: `Diag placeholder will ${stamp}` }).select("id").single();
+    if (will.error) throw new Error(`setup will: ${will.error.message}`);
+    made.record = String(will.data.id);
+    const person = await admin.from("contacts").insert({ owner_user_id: userId, full_name: `Diag Placeholder ${stamp}`, relationship: "Friend" }).select("id").single();
+    if (person.error) throw new Error(`setup person: ${person.error.message}`);
+    made.contact = String(person.data.id);
+    const link = await admin.from("record_links").insert({ owner_user_id: userId, record_type: "record", record_id: made.record, person_id: made.contact, role: "Reserve executor", source: "manual", manual_origin: "people", created_by: userId });
+    if (link.error) throw new Error(`setup link: ${link.error.message}`);
+    const page = await context.newPage();
+    await signIn(page);
+    await page.goto(`${BASE_URL}/legal/wills?record=${made.record}`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(2500);
+    const actions = page.locator("summary", { hasText: "More record actions" }).first();
+    await actions.scrollIntoViewIfNeeded();
+    await actions.click();
+    await page.getByRole("button", { name: "Delete record" }).first().click();
+    const dialog = page.getByRole("dialog", { name: /Before deleting/ });
+    await dialog.waitFor({ timeout: 15_000 });
+    await dialog.getByLabel("Remove them from People completely").check();
+    await shoot(page, "remove-person-diag-1-dialog");
+    await dialog.getByRole("button", { name: /^Delete will$/ }).click();
+    await page.waitForTimeout(7000);
+    const stillThere = await admin.from("contacts").select("id").eq("id", made.contact).maybeSingle();
+    const binned = await admin.from("deleted_items").select("id").eq("item_id", made.record).maybeSingle();
+    console.log(`Remove-person diag: will in Recently deleted=${Boolean(binned.data)} person still in People=${Boolean(stillThere.data)} status=${JSON.stringify((await page.locator("main").innerText()).match(/Deleted[^.]*\.|couldn't be removed[^.]*\./)?.[0] ?? "")}`);
+    expect(Boolean(binned.data)).toBe(true);
+    expect(Boolean(stillThere.data), "the person should be removed from People").toBe(false);
+  } finally {
+    if (made.contact) { await admin.from("record_links").delete().eq("owner_user_id", userId).eq("person_id", made.contact); await admin.from("contacts").delete().eq("owner_user_id", userId).eq("id", made.contact); }
+    if (made.record) { await admin.from("deleted_items").delete().eq("owner_user_id", userId).eq("item_id", made.record); await admin.from("records").delete().eq("owner_user_id", userId).eq("id", made.record); }
     await context.close();
   }
 });

@@ -1,8 +1,8 @@
 {
-  "approvedBy": "Ivan (owner), 29 Nov 2026 07:22: All approved carry on (delete_with_linked_people, sha256 1114c578aa4d564c580abef8a843d7bc0b4648ad3ea73a81ad4996e0994fb812, presented 07:12 with 'approve delete-with-people migration')",
+  "approvedBy": "Ivan (owner), 29 Nov 2026 20:39: Approve (remove_person_with_roles, sha256 b85c4af329bda8080c06dfe19ecba4310530ae2ea0ea12571a1f0eae8fc5c150, presented 20:36 with 'approve remove-person migration')",
   "mode": "apply",
-  "attempt": 33,
+  "attempt": 34,
   "files": [
-    { "file": "20261129090000_delete_with_linked_people.sql", "sha256": "1114c578aa4d564c580abef8a843d7bc0b4648ad3ea73a81ad4996e0994fb812" }
+    { "file": "20261129210000_remove_person_with_roles.sql", "sha256": "b85c4af329bda8080c06dfe19ecba4310530ae2ea0ea12571a1f0eae8fc5c150" }
   ]
 }
