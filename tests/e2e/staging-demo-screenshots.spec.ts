@@ -1362,6 +1362,8 @@ test("property add diag: property list (phone)", async ({ browser }) => {
     await page.waitForTimeout(2500);
     const rows = await page.locator("article[data-occupancy], article.lf-v52-record-entry").evaluateAll((els) => els.map((el) => `${el.getAttribute("data-occupancy") ?? "-"}: ${(el as HTMLElement).innerText.replace(/\s+/g, " ").slice(0, 120)}`));
     console.log(`Property list diag: ${JSON.stringify(rows)}`);
+    const tint = await page.locator("article[data-occupancy]").first().evaluate((el) => `${getComputedStyle(el).backgroundColor} | ${getComputedStyle(el).boxShadow}`).catch(() => "none");
+    console.log(`Property list diag tint: ${tint}`);
     await shoot(page, "property-list-diag");
   } finally {
     await context.close();

@@ -13,7 +13,7 @@ test("Property opens the list; rows show address and use with a light tint; soci
   assert.match(workspace, /data-occupancy=\{isCanonicalProperty \? occupancyTone/);
   assert.match(workspace, /optionLabelFrom\(PROPERTY_TYPE_OPTIONS/);
   const css = read("app/v3-screens.css");
-  for (const tone of ["main", "rental", "second", "vacant"]) assert.match(css, new RegExp(`data-occupancy="${tone}"`));
+  for (const tone of ["main", "rental", "second", "vacant"]) assert.match(css, new RegExp(`data-occupancy="${tone}"\\] \\{ background: #[0-9A-F]{6} !important; box-shadow: inset 4px`));
   assert.match(read("components/forms/asset/ConfigDrivenAssetFields.tsx"), /field\.required \|\| field\.primary/);
   assert.match(read("lib/assets/fieldDictionary.ts"), /primary: true, showWhen: \{ fieldKey: "digital_asset_type", equals: "social_media" \}/);
 });
