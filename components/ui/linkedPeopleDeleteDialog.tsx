@@ -55,8 +55,21 @@ export const PERSON_ROLE_OPTIONS = [
   { value: "professional_advisor", label: "Other professional adviser" },
 ];
 
-/** Record roles in a sensible order: estate roles first, then money and property, then the rest. */
-const ROLE_ORDER = ["Executor", "Reserve executor", "Trustee", "Attorney", "Replacement attorney", "Beneficiary", "Joint account holder", "Joint owner", "Joint borrower", "Additional cardholder", "Guarantor", "Solicitor", "Accountant", "Adviser", "Business partner", "Director", "Managing agent", "Digital executor", "Authorised contact", "Contact"];
+/**
+ * The short list of roles offered here (owner, 29 Nov 2026: "too many options and no family or friend"). Each maps
+ * to the record roles it can be saved as; "Family or friend" keeps them in People with a relationship instead.
+ */
+const SHORT_ROLES: Array<{ label: string; recordRoles: string[] }> = [
+  { label: "Executor", recordRoles: ["Executor"] },
+  { label: "Reserve executor", recordRoles: ["Reserve executor"] },
+  { label: "Trustee", recordRoles: ["Trustee"] },
+  { label: "Attorney", recordRoles: ["Attorney"] },
+  { label: "Replacement attorney", recordRoles: ["Replacement attorney"] },
+  { label: "Beneficiary", recordRoles: ["Beneficiary"] },
+  { label: "Joint holder", recordRoles: ["Joint account holder", "Joint owner", "Joint borrower", "Joint holder"] },
+  { label: "Professional adviser", recordRoles: ["Solicitor", "Accountant", "Financial adviser", "Adviser"] },
+];
+export const FAMILY_OR_FRIEND = "Family or friend";
 
 export function linkedPeopleDeleteDialog(options: LinkedPeopleDeleteOptions): Promise<LinkedPersonDecision[] | null> {
   if (typeof document === "undefined") return Promise.resolve(null);
@@ -86,13 +99,23 @@ type Choice = {
   removeConfirmed: boolean;
 };
 
+/** Short roles that have at least one record to go on, plus Family or friend (which needs no record). */
 function rolesOffered(targets: LinkedPeopleTarget[]) {
-  const all = [...new Set(targets.flatMap((target) => target.roles).filter((role) => role && role !== "Other"))];
-  return all.sort((a, b) => (ROLE_ORDER.indexOf(a) + 1 || 99) - (ROLE_ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b));
+  return [...SHORT_ROLES.filter((role) => targetsFor(targets, role.label).length).map((role) => role.label), FAMILY_OR_FRIEND];
 }
 
-function targetsFor(targets: LinkedPeopleTarget[], role: string) {
-  return targets.filter((target) => target.roles.includes(role));
+function recordRolesFor(shortRole: string) {
+  return SHORT_ROLES.find((role) => role.label === shortRole)?.recordRoles ?? [shortRole];
+}
+
+function targetsFor(targets: LinkedPeopleTarget[], shortRole: string) {
+  const accepted = recordRolesFor(shortRole);
+  return targets.filter((target) => target.roles.some((role) => accepted.includes(role)));
+}
+
+/** The person's current record role as one of the short roles ("Joint account holder" → "Joint holder"). */
+function shortRoleOf(recordRole: string) {
+  return SHORT_ROLES.find((role) => role.recordRoles.some((item) => item.toLowerCase() === recordRole.toLowerCase()))?.label ?? "";
 }
 
 function LinkedPeopleDeleteBox({ recordTitle, people, targets, kindLabel, onDone }: LinkedPeopleDeleteOptions & { onDone: (value: LinkedPersonDecision[] | null) => void }) {
@@ -100,10 +123,11 @@ function LinkedPeopleDeleteBox({ recordTitle, people, targets, kindLabel, onDone
   const roles = rolesOffered(targets);
   const [choices, setChoices] = useState<Record<string, Choice>>(() => Object.fromEntries(people.map((person) => {
     // Their current role carries over only if it exists somewhere else (an executor moves to another will).
-    const sameRoleTargets = targetsFor(targets, person.role);
+    const current = shortRoleOf(person.role);
+    const sameRoleTargets = current ? targetsFor(targets, current) : [];
     const choice: Choice = {
       action: sameRoleTargets.length ? "move" : "keep",
-      role: sameRoleTargets.length ? person.role : "",
+      role: sameRoleTargets.length ? current : "",
       targetRecordId: sameRoleTargets[0]?.id ?? "",
       contactRole: person.contactRole && PERSON_ROLE_OPTIONS.some((option) => option.value === person.contactRole) ? person.contactRole : "friend_or_family",
       relationship: person.relationship ?? "",
@@ -130,7 +154,9 @@ function LinkedPeopleDeleteBox({ recordTitle, people, targets, kindLabel, onDone
     const choice = choices[person.linkId];
     if (choice.action === "move") {
       const target = targets.find((item) => item.id === choice.targetRecordId);
-      return { linkId: person.linkId, personId: person.personId, action: "move", targetRecordId: choice.targetRecordId, targetRecordType: target?.recordType ?? "record", role: choice.role, thenAccess: choice.thenAccess };
+      // Save as the record's own wording of that role (e.g. "Joint owner" on a property).
+      const recordRole = target?.roles.find((role) => recordRolesFor(choice.role).includes(role)) ?? choice.role;
+      return { linkId: person.linkId, personId: person.personId, action: "move", targetRecordId: choice.targetRecordId, targetRecordType: target?.recordType ?? "record", role: recordRole, thenAccess: choice.thenAccess };
     }
     if (choice.action === "remove") return { linkId: person.linkId, personId: person.personId, action: "remove" };
     return { linkId: person.linkId, personId: person.personId, action: "keep", contactRole: choice.contactRole, relationship: choice.relationship.trim(), thenAccess: choice.thenAccess };
@@ -147,7 +173,7 @@ function LinkedPeopleDeleteBox({ recordTitle, people, targets, kindLabel, onDone
             const name = `lf-linked-delete-${person.linkId}`;
             const roleTargets = choice.role ? targetsFor(targets, choice.role) : [];
             const groups = [...new Set(roleTargets.map((target) => target.group))];
-            const sameRoleMissing = !targetsFor(targets, person.role).length;
+            const sameRoleMissing = !shortRoleOf(person.role) || !targetsFor(targets, shortRoleOf(person.role)).length;
             return (
               <li key={person.linkId}>
                 <strong>{person.name}</strong>
@@ -165,6 +191,8 @@ function LinkedPeopleDeleteBox({ recordTitle, people, targets, kindLabel, onDone
                     <label>
                       <span>Role</span>
                       <select value={choice.role} onChange={(event) => {
+                        // "Family or friend" isn't a record role: it keeps them in People with a relationship.
+                        if (event.target.value === FAMILY_OR_FRIEND) { set(person.linkId, { action: "keep", contactRole: "friend_or_family" }); return; }
                         const nextTargets = targetsFor(targets, event.target.value);
                         set(person.linkId, { role: event.target.value, targetRecordId: nextTargets[0]?.id ?? "" });
                       }}>

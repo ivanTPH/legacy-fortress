@@ -106,6 +106,23 @@ if (request.mode === "inventory") {
     }
     console.log(`TestData: moved to Recently deleted (${bin.data.id.slice(0, 8)})`);
   }
+} else if (request.mode === "legacy-named-inventory") {
+  // Owner request (29 Nov 2026), read only: on the owner's wills and powers of attorney, compare the old saved contact
+  // list (record_contacts, which fed the "executor · Bob Smith" line) with the people actually named (record_links).
+  const owner = users.find((user) => String(user.email ?? "").toLowerCase() === "ivanyardley@me.com");
+  if (!owner) throw new Error("owner account not found");
+  const records = await admin.from("records").select("id,title,category_key,summary").eq("owner_user_id", owner.id).eq("section_key", "legal").in("category_key", ["wills", "power-of-attorney"]);
+  if (records.error) throw new Error(records.error.message);
+  for (const record of records.data) {
+    const legacy = await admin.from("record_contacts").select("contact_name,contact_role,contact_id").eq("owner_user_id", owner.id).eq("record_id", record.id);
+    const links = await admin.from("record_links").select("person_id,role").eq("owner_user_id", owner.id).eq("record_type", "record").eq("record_id", record.id).is("removed_at", null);
+    const ids = (links.data ?? []).map((link) => link.person_id);
+    const people = ids.length ? await admin.from("contacts").select("id,full_name").in("id", ids) : { data: [] };
+    const named = (links.data ?? []).map((link) => `${(people.data ?? []).find((person) => person.id === link.person_id)?.full_name ?? "?"} (${link.role})`);
+    const namedNames = new Set(named.map((text) => text.replace(/ \(.*$/, "").toLowerCase()));
+    const old = (legacy.data ?? []).map((row) => `${row.contact_name || "(no name)"} (${row.contact_role || "no role"})${namedNames.has(String(row.contact_name ?? "").toLowerCase()) ? " - also named" : " - NOT named"}`);
+    console.log(`TestData: ${record.category_key} "${record.title}" | saved line: "${record.summary ?? ""}" | named now: ${named.join(", ") || "nobody"} | old list: ${old.join(", ") || "empty"}`);
+  }
 } else {
   throw new Error("mode must be inventory or delete");
 }

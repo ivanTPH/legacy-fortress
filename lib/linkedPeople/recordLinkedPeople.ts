@@ -109,9 +109,10 @@ export function linkedPeopleConfig(section: string, category: string) {
   if (section === "legal" && category === "power-of-attorney") return { heading: "Your attorney", action: "Add attorney", roles: ["Attorney", "Replacement attorney", "Solicitor", "Other"], defaultRole: "Attorney", formHeading: "Your attorney", formAction: "Save and choose attorney" };
   if (section === "property") return { heading: "People linked to this property", action: "Add person", roles: ["Joint owner", "Solicitor", "Managing agent", "Other"] };
   if (section === "finances") {
-    if (category === "debts" || category === "debt" || category === "loans-liabilities") return { heading: "People linked to this loan", action: "Add person", roles: ["Joint borrower", "Guarantor", "Executor", "Other"] };
-    if (category === "cards") return { heading: "People linked to this card", action: "Add person", roles: ["Additional cardholder", "Joint account holder", "Executor", "Other"] };
-    if (category === "direct-debits") return { heading: "People linked to this payment", action: "Add person", roles: ["Joint account holder", "Executor", "Other"] };
+    // Executors act for the whole estate, so they're named on a will, not on a loan, card or payment (owner, 29 Nov).
+    if (category === "debts" || category === "debt" || category === "loans-liabilities") return { heading: "People linked to this loan", action: "Add person", roles: ["Joint borrower", "Guarantor", "Other"] };
+    if (category === "cards") return { heading: "People linked to this card", action: "Add person", roles: ["Additional cardholder", "Joint account holder", "Other"] };
+    if (category === "direct-debits") return { heading: "People linked to this payment", action: "Add person", roles: ["Joint account holder", "Other"] };
     const roles = category === "bank" ? ["Joint account holder", "Adviser", "Bank contact", "Other"]
       : category === "insurance" ? ["Beneficiary", "Broker", "Adviser", "Other"]
       : ["Financial adviser", "Broker", "Joint holder", "Other"];

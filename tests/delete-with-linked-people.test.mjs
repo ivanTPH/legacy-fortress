@@ -35,3 +35,17 @@ test("records with people linked can be deleted; owner re-roles or keeps each pe
   assert.match(workspace, /router\.push\(`\/people-access\?view=people&contact=\$\{encodeURIComponent\(accessNextFor\)\}&access=1`\)/);
   assert.match(workspace, /decision\.action !== "remove" && decision\.thenAccess/);
 });
+
+test("short role list with Family or friend; no executors on loans/cards/payments; live named-people line (29 Nov 2026)", () => {
+  const dialog = read("components/ui/linkedPeopleDeleteDialog.tsx");
+  assert.match(dialog, /export const FAMILY_OR_FRIEND = "Family or friend";/);
+  assert.match(dialog, /\{ label: "Joint holder", recordRoles: \["Joint account holder", "Joint owner", "Joint borrower", "Joint holder"\] \}/);
+  assert.doesNotMatch(dialog, /Managing agent|Guarantor|Bank contact|Broker/);
+  const config = read("lib/linkedPeople/recordLinkedPeople.ts");
+  assert.match(config, /roles: \["Joint borrower", "Guarantor", "Other"\]/);
+  assert.match(config, /roles: \["Additional cardholder", "Joint account holder", "Other"\]/);
+  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  assert.match(workspace, /showsNamedPeople \? namedPeople\[row\.id\] \|\| "" : row\.summary/);
+  assert.match(workspace, /return `\$\{isWill \? "Executors" : "Attorneys"\}: /);
+  assert.match(read("components/records/LinkedPeopleSection.tsx"), /onPeopleChanged\(links\.map/);
+});
