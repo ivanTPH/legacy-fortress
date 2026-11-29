@@ -1100,3 +1100,16 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 .lf-v52-record-entry.is-open[data-occupancy] { background: transparent; }
 /* Large values stay on one line ("£1,500,000.00" was breaking as "…0 / 0"). */
 .lf-v52-record-summary .lf-v52-record-summary-value { white-space: nowrap !important; overflow-wrap: normal; word-break: keep-all; }
+
+/* Deleting a record with people linked (29 Nov 2026). */
+.lf-linked-delete { max-width: 520px; max-height: min(90vh, 760px); overflow-y: auto; }
+.lf-linked-delete-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 12px; }
+.lf-linked-delete-list > li { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--lf-border, #E4DCD2); border-radius: 12px; }
+.lf-linked-delete-meta { color: var(--lf-text-secondary, #6B5E55); font-size: 14px; }
+.lf-linked-delete-option { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
+.lf-linked-delete-option input { width: 20px; height: 20px; accent-color: #8C4A32; }
+.lf-linked-delete-move { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding-left: 30px; }
+.lf-linked-delete-move label { display: grid; gap: 4px; font-size: 14px; min-width: 0; }
+.lf-linked-delete-move select { min-height: 40px; border-radius: 10px; border: 1px solid var(--lf-border-strong, #8E827A); padding: 0 10px; background: #fff; max-width: 100%; }
+.lf-linked-delete-note { margin: 0; color: var(--lf-text-secondary, #6B5E55); font-size: 14px; }
+@media (max-width: 520px) { .lf-linked-delete-move { grid-template-columns: 1fr; padding-left: 0; } }

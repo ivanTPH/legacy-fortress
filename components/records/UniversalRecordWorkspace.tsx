@@ -24,7 +24,8 @@ import InfoTip from "../ui/InfoTip";
 import { AddDocumentControl } from "../ui/LFDesignSystem";
 import AttachmentGallery, { AttachmentGallerySummary } from "../documents/AttachmentGallery";
 import LinkedPeopleSection from "./LinkedPeopleSection";
-import { linkedPeopleConfig } from "../../lib/linkedPeople/recordLinkedPeople";
+import { linkedPeopleConfig, loadRecordLinkedPeople, saveRecordLinkedPerson, unlinkRecordLinkedPerson } from "../../lib/linkedPeople/recordLinkedPeople";
+import { linkedPeopleDeleteDialog } from "../ui/linkedPeopleDeleteDialog";
 import { waitForActiveUser } from "../../lib/auth/session";
 import { formatCurrency, formatOwed } from "../../lib/currency";
 import {
@@ -3187,10 +3188,48 @@ export default function UniversalRecordWorkspace({
     // unsaved record?" appeared after deleting, and the deleted record stayed on screen).
     const deletingTitle = records.find((row) => row.id === recordId)?.title?.trim();
     // Recently deleted (owner approved 30 days, 18 Nov 2026): kept for 30 days, then removed for good.
-    const confirmed = await confirmDialog({ title: `Delete ${deletingTitle ? `“${deletingTitle}”` : "this record"}?`, body: "You can restore it, with its documents, from Settings › Recently deleted for 30 days.", confirmLabel: "Delete", tone: "danger" });
-    if (!confirmed) return;
     const user = await requireUser(router);
     if (!user) return;
+    // People linked to this record (owner, 29 Nov 2026): decide for each one first, a new role on another record or
+    // keep them in People without this role, so nobody is left as a contact with no purpose by accident.
+    const linkedRecordType = writesCanonicalAsset ? "asset" : "record";
+    const linked = await loadRecordLinkedPeople(supabase, user.id, linkedRecordType, recordId).catch(() => null);
+    if (linked?.links.length) {
+      const config = linkedPeopleConfig(sectionKey, categoryKey);
+      const decisions = await linkedPeopleDeleteDialog({
+        recordTitle: deletingTitle || "this record",
+        people: linked.links.map((link) => {
+          const person = linked.contacts.find((contact) => contact.id === link.person_id);
+          return {
+            linkId: link.id,
+            personId: link.person_id,
+            name: String(person?.full_name ?? "This person"),
+            role: link.role === "Other" ? String(link.role_other_text ?? "Other") : link.role,
+            relationship: (person as { relationship?: string | null } | undefined)?.relationship ?? null,
+            otherRoles: linked.otherRecordCounts[link.person_id] ?? 0,
+          };
+        }),
+        targets: records.filter((row) => row.id !== recordId).map((row) => ({ id: row.id, title: row.title?.trim() || "Untitled" })),
+        roles: config?.roles ?? ["Other"],
+        kindLabel: categoryKey === "wills" ? "will" : categoryKey === "power-of-attorney" ? "power of attorney" : "record",
+      });
+      if (!decisions) return;
+      try {
+        for (const decision of decisions) {
+          if (decision.action === "move") {
+            await saveRecordLinkedPerson(supabase, { ownerUserId: user.id, recordType: linkedRecordType, recordId: decision.targetRecordId, existingPersonId: decision.personId, role: decision.role });
+          }
+          // Assets are soft-deleted, so end the role here; records' roles end as they move to Recently deleted.
+          if (linkedRecordType === "asset") await unlinkRecordLinkedPerson(supabase, { ownerUserId: user.id, recordType: "asset", recordId, linkId: decision.linkId });
+        }
+      } catch (error) {
+        stopSaveForValidation(`Nothing was deleted: ${error instanceof Error ? error.message : "a role couldn't be moved"}.`);
+        return;
+      }
+    } else {
+      const confirmed = await confirmDialog({ title: `Delete ${deletingTitle ? `“${deletingTitle}”` : "this record"}?`, body: "You can restore it, with its documents, from Settings › Recently deleted for 30 days.", confirmLabel: "Delete", tone: "danger" });
+      if (!confirmed) return;
+    }
 
     // Stored files are kept while the record is in Recently deleted; the daily job removes them after 30 days.
     const result = writesCanonicalAsset
