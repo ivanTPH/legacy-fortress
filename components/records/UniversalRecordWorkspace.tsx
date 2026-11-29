@@ -943,6 +943,9 @@ export default function UniversalRecordWorkspace({
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [records, setRecords] = useState<UniversalRecordRow[]>([]);
+  // Wills and powers of attorney: who is named on each, from the live Executors/Attorney list (owner, 29 Nov 2026:
+  // the saved "executor · Bob Smith" line disagreed with the people actually named).
+  const [namedPeople, setNamedPeople] = useState<Record<string, string>>({});
   const [attachments, setAttachments] = useState<RecordAttachment[]>([]);
   const [contacts, setContacts] = useState<RecordContact[]>([]);
   const [editingLinkedContactId, setEditingLinkedContactId] = useState<string | null>(null);
@@ -1035,6 +1038,30 @@ export default function UniversalRecordWorkspace({
       ? "Store trust deeds, trustees and supporting legal documents securely. You can update this anytime."
       : subtitle;
   const legalLinkedContactDefinition = sectionKey === "legal" ? getLegalLinkedContactDefinition(categoryKey) : null;
+  const showsNamedPeople = sectionKey === "legal" && (categoryKey === "wills" || categoryKey === "power-of-attorney");
+  const recordIdsKey = records.map((row) => row.id).join(",");
+  useEffect(() => {
+    if (!showsNamedPeople || !recordIdsKey) return;
+    let active = true;
+    void (async () => {
+      const ids = recordIdsKey.split(",");
+      const links = await supabase.from("record_links").select("record_id,person_id,role,role_other_text,created_at")
+        .eq("record_type", "record").in("record_id", ids).is("removed_at", null).order("created_at", { ascending: true });
+      if (!active || links.error) return;
+      const personIds = [...new Set((links.data ?? []).map((link) => String(link.person_id)))];
+      const people = personIds.length ? await supabase.from("contacts").select("id,full_name").in("id", personIds) : { data: [] as Array<{ id: string; full_name: string | null }> };
+      if (!active) return;
+      const names = new Map(((people.data ?? []) as Array<{ id: string; full_name: string | null }>).map((person) => [person.id, String(person.full_name ?? "").trim()]));
+      const byRecord: Record<string, Array<{ name: string; role: string }>> = {};
+      for (const link of (links.data ?? []) as Array<{ record_id: string; person_id: string; role: string; role_other_text?: string | null }>) {
+        const name = names.get(String(link.person_id));
+        if (!name) continue;
+        (byRecord[link.record_id] ??= []).push({ name, role: link.role === "Other" ? String(link.role_other_text ?? "Other") : link.role });
+      }
+      setNamedPeople(Object.fromEntries(ids.map((id) => [id, namedPeopleLine(byRecord[id] ?? [], categoryKey)])));
+    })();
+    return () => { active = false; };
+  }, [showsNamedPeople, recordIdsKey, categoryKey]);
   const narrativeTitleLabel =
     sectionKey === "personal" && categoryKey === "wishes"
       ? "Expression of wishes title"
@@ -4089,7 +4116,7 @@ export default function UniversalRecordWorkspace({
                   <div style={{ color: "var(--lf-text-secondary)", fontSize: 13 }}>
                     {isIdentityDocuments
                       ? [String(row.metadata?.identity_document_type ?? ""), String(row.metadata?.identity_document_number ?? "").trim() ? "Reference on file" : ""].filter(Boolean).join(" · ") || "Identity document"
-                      : row.summary || "No summary provided."}
+                      : showsNamedPeople ? namedPeople[row.id] || "" : row.summary || "No summary provided."}
                   </div>
                   <div style={{ color: "var(--lf-text-secondary)", fontSize: 13 }}>
                     {categoryLabel ? `${categoryLabel} · ` : ""}
@@ -4293,6 +4320,12 @@ export default function UniversalRecordWorkspace({
                 <div>Renewal / expiry date: {String(row.metadata?.renewal_date ?? "Not set")}{IDENTITY_STATUS_LABEL[identityStatuses.get(row.id) ?? "no_date"] ? <strong className="lf-v52-id-status"> · {IDENTITY_STATUS_LABEL[identityStatuses.get(row.id) ?? "no_date"]}</strong> : null}</div>
                 <div>Notes: {String(row.metadata?.notes ?? "No additional notes.")}</div>
               </div>
+            ) : showsNamedPeople ? (
+              // The live list of who's named, never the old saved line (owner, 29 Nov 2026).
+              (namedPeople[row.id] || row.metadata?.notes) ? <div className="lf-v52-record-notes">
+                {namedPeople[row.id] ? <p>{namedPeople[row.id]}</p> : null}
+                {row.metadata?.notes ? <p>{String(row.metadata.notes)}</p> : null}
+              </div> : null
             ) : (row.summary || row.metadata?.short_description || row.metadata?.notes) ? (
               // Show what the person wrote; no empty "No additional notes." card (owner review 2 Nov 2026).
               <div className="lf-v52-record-notes">
@@ -4335,6 +4368,7 @@ export default function UniversalRecordWorkspace({
                 categoryKey={categoryKey}
                 canManage={canEditWorkspaceRow(row.id)}
                 autoOpen={selectedWorkspaceRecordId === row.id && searchParams.get("addPerson") === "1"}
+                onPeopleChanged={showsNamedPeople ? (people) => setNamedPeople((prev) => ({ ...prev, [row.id]: namedPeopleLine(people, categoryKey) })) : undefined}
                 onAutoOpened={() => router.replace(recordHref(row.id))}
               /> : <section className="lf-v52-record-people" aria-label="People linked to this record">
                 <h2>{isWillsWorkspace ? "Executors" : "People linked to this record"}</h2>
@@ -8447,4 +8481,20 @@ async function loadPeopleFactsForDelete(client: typeof supabase, ownerUserId: st
       : "They were nominated to see your vault in the past, and that history is kept, so they stay in People. Keep them without a role instead.";
   }
   return facts;
+}
+
+/**
+ * "Executors: Jacqui Yardley, Mary Placeholder (reserve)" / "Attorneys: …" from who is named on the record now.
+ * Empty when nobody is named yet.
+ */
+function namedPeopleLine(people: Array<{ name: string; role: string }>, categoryKey: string) {
+  if (!people.length) return "";
+  const isWill = categoryKey === "wills";
+  const main = isWill ? /^executor$/i : /^attorney$/i;
+  const reserve = isWill ? /reserve/i : /replacement/i;
+  const label = (person: { name: string; role: string }) => main.test(person.role) ? person.name
+    : reserve.test(person.role) ? `${person.name} (${isWill ? "reserve" : "replacement"})`
+    : `${person.name} (${person.role.toLowerCase()})`;
+  const ordered = [...people.filter((p) => main.test(p.role)), ...people.filter((p) => reserve.test(p.role)), ...people.filter((p) => !main.test(p.role) && !reserve.test(p.role))];
+  return `${isWill ? "Executors" : "Attorneys"}: ${ordered.map(label).join(", ")}`;
 }

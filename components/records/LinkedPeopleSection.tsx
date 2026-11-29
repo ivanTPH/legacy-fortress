@@ -14,7 +14,7 @@ import { loadLinkedPersonSuggestions, reviewLinkedPersonSuggestion, type LinkedP
 import { supabase } from "../../lib/supabaseClient";
 import { matchOwnerContact } from "../../lib/documents/extraction/personMatching";
 
-export default function LinkedPeopleSection({ ownerUserId, recordId, recordType, recordTitle, sectionKey, categoryKey, canManage, autoOpen = false, onAutoOpened, client = supabase }: {
+export default function LinkedPeopleSection({ ownerUserId, recordId, recordType, recordTitle, sectionKey, categoryKey, canManage, autoOpen = false, onAutoOpened, onPeopleChanged, client = supabase }: {
   ownerUserId: string;
   recordId: string;
   recordType: LinkedRecordType;
@@ -24,6 +24,8 @@ export default function LinkedPeopleSection({ ownerUserId, recordId, recordType,
   canManage: boolean;
   autoOpen?: boolean;
   onAutoOpened?: () => void;
+  /** Who is named here now, so the record's summary line can match (owner, 29 Nov 2026). */
+  onPeopleChanged?: (people: Array<{ name: string; role: string }>) => void;
   client?: SupabaseClient;
 }) {
   const config = linkedPeopleConfig(sectionKey, categoryKey);
@@ -92,6 +94,14 @@ export default function LinkedPeopleSection({ ownerUserId, recordId, recordType,
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [client, ownerUserId, recordType, recordId]);
+  useEffect(() => {
+    if (!onPeopleChanged) return;
+    onPeopleChanged(links.map((link) => ({
+      name: String(contacts.find((contact) => contact.id === link.person_id)?.full_name ?? "").trim(),
+      role: link.role === "Other" ? String(link.role_other_text ?? "Other") : link.role,
+    })).filter((person) => person.name));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- report only when the people change
+  }, [links, contacts]);
 
   useEffect(() => {
     if (!autoOpen || !canManage || loading || autoOpenHandledRef.current) return;

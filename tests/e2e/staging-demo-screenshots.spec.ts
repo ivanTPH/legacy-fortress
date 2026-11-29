@@ -1415,6 +1415,11 @@ test("property add diag: delete with linked people (phone)", async ({ browser })
     const binned = await admin.from("deleted_items").select("id").eq("item_id", oldWill).maybeSingle();
     const links = await admin.from("record_links").select("record_id,role,removed_at").eq("person_id", made.contact);
     console.log(`Delete-people diag result: old will present=${Boolean(oldRow.data)} in Recently deleted=${Boolean(binned.data)} links=${JSON.stringify((links.data ?? []).map((row) => ({ on: row.record_id === newWill ? "new will" : row.record_id === oldWill ? "old will" : "other", role: row.role, active: !row.removed_at })))}`);
+    await page.goto(`${BASE_URL}/legal/wills?record=${newWill}`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(3000);
+    console.log(`Delete-people diag new will line: ${JSON.stringify(await page.locator(".lf-v52-record-notes").allInnerTexts())}`);
+    await shoot(page, "delete-people-diag-3-new-will");
     expect(Boolean(binned.data), "the old will should be in Recently deleted").toBe(true);
     expect((links.data ?? []).some((row) => row.record_id === newWill && !row.removed_at && row.role === "Executor"), "the person should be Executor on the new will").toBe(true);
   } finally {

@@ -1,8 +1,5 @@
 {
-  "requestedBy": "Ivan (owner), 28 Nov 2026 23:13: 'Synthetic will still will not delete / clear' - move it to Recently deleted and report why the app's Delete failed",
-  "mode": "bin-owner-records",
-  "section": "legal",
-  "category": "wills",
-  "title": "Synthetic Will (extraction test)",
-  "run": 4
+  "requestedBy": "Ivan (owner), 29 Nov 2026 22:08: read-only list of the old executor/attorney list on the owner's wills and powers of attorney before tidying",
+  "mode": "legacy-named-inventory",
+  "run": 5
 }
