@@ -1,5 +1,6 @@
 "use client";
 
+import NewVersionPrompt from "../../components/ui/NewVersionPrompt";
 import React, { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -76,6 +77,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <React.Suspense fallback={<div className="lf-page-shell" aria-busy="true" role="status">Loading your Vault…</div>}>
       <AppLayoutContent>{children}</AppLayoutContent>
+      <NewVersionPrompt />
     </React.Suspense>
   );
 }
