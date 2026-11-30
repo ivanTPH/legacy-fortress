@@ -1626,3 +1626,59 @@ test("property add diag: people four groups (phone)", async ({ browser }) => {
     await context.close();
   }
 });
+
+// Owner request (30 Nov 2026): nothing asks twice. Synthetic people only; no invitation is sent.
+test("property add diag: ask once (phone)", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const stamp = Date.now();
+  const made: string[] = [];
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  try {
+    for (const row of [
+      { full_name: `Ask Once Executor ${stamp}`, contact_role: "executor", relationship: "Friend" },
+      { full_name: `Ask Once Daughter ${stamp}`, contact_role: "friend_or_family", relationship: "Daughter" },
+      { full_name: `Ask Once Remove ${stamp}`, contact_role: "friend_or_family", relationship: "Friend" },
+    ]) {
+      const inserted = await admin.from("contacts").insert({ owner_user_id: userId, email: `ask-once-${stamp}-${made.length}@example.test`, invite_status: "not_invited", ...row }).select("id").single();
+      if (inserted.data) made.push((inserted.data as { id: string }).id);
+    }
+    const page = await context.newPage();
+    page.on("pageerror", (error) => console.log(`Ask once pageerror: ${String(error).slice(0, 300)}`));
+    await signIn(page);
+    const open = async (id: string) => {
+      await page.goto(`${BASE_URL}/people-access?view=people&contact=${id}`, { waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+      await page.waitForTimeout(2500);
+    };
+    // 1. Executor: "Send invitation" is offered (and would send directly; not pressed, so no email).
+    await open(made[0]);
+    console.log(`Ask once executor: send invitation buttons=${await page.locator(".lf-pp-row-action button", { hasText: "Send invitation" }).count()} manage page links=${await page.getByRole("button", { name: "Manage invitation" }).count()}`);
+    await shoot(page, "ask-once-1-executor");
+    // 2. Daughter, only named on records: no invitation offered.
+    await open(made[1]);
+    console.log(`Ask once named-only: send invitation buttons=${await page.locator(".lf-pp-row-action button", { hasText: "Send invitation" }).count()}`);
+    await shoot(page, "ask-once-2-named-only");
+    // 3. Remove person: the red confirmation comes straight up; Cancel keeps them; Remove removes them.
+    await open(made[2]);
+    await page.getByRole("button", { name: "Remove person" }).filter({ visible: true }).first().click();
+    await page.waitForTimeout(800);
+    const dialog = page.getByRole("alertdialog").filter({ visible: true });
+    console.log(`Ask once remove: confirmation shown=${await dialog.count()} extra remove page=${await page.getByText("canonical contact service").count()} second remove buttons=${await page.locator(".lf-person-danger-button").count()}`);
+    await shoot(page, "ask-once-3-remove-confirm");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await page.waitForTimeout(800);
+    const stillThere = await admin.from("contacts").select("id").eq("id", made[2]);
+    console.log(`Ask once remove cancelled: still in People=${Boolean(stillThere.data?.length)} back on page=${await page.getByText("Linked to records").count() > 0 || await page.getByRole("button", { name: "Remove person" }).count() > 0}`);
+    await page.getByRole("button", { name: "Remove person" }).filter({ visible: true }).first().click();
+    await page.waitForTimeout(800);
+    await page.getByRole("alertdialog").filter({ visible: true }).getByRole("button", { name: "Remove" }).click();
+    await page.waitForTimeout(3000);
+    const gone = await admin.from("contacts").select("id").eq("id", made[2]);
+    console.log(`Ask once removed with one confirmation: gone=${!gone.data?.length}`);
+    await shoot(page, "ask-once-4-after-remove");
+    expect(gone.data?.length ?? 0).toBe(0);
+  } finally {
+    if (made.length) await admin.from("contacts").delete().eq("owner_user_id", userId).in("id", made);
+    await context.close();
+  }
+});
