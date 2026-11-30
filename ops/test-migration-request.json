@@ -1,8 +1,8 @@
 {
-  "approvedBy": "Ivan (owner), 29 Nov 2026 20:39: Approve (remove_person_with_roles, sha256 b85c4af329bda8080c06dfe19ecba4310530ae2ea0ea12571a1f0eae8fc5c150, presented 20:36 with 'approve remove-person migration')",
+  "approvedBy": "Ivan (owner), 30 Nov 2026 11:04: Yes (free_plan_counts_every_record, sha256 359b31bdb2f251c1b5c39cdd8cb56eeaab56070d13d711cc9a1394fa49aa180c, presented 10:58)",
   "mode": "apply",
-  "attempt": 34,
+  "attempt": 35,
   "files": [
-    { "file": "20261129210000_remove_person_with_roles.sql", "sha256": "b85c4af329bda8080c06dfe19ecba4310530ae2ea0ea12571a1f0eae8fc5c150" }
+    { "file": "20261130110000_free_plan_counts_every_record.sql", "sha256": "359b31bdb2f251c1b5c39cdd8cb56eeaab56070d13d711cc9a1394fa49aa180c" }
   ]
 }
