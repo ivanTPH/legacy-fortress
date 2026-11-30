@@ -1553,6 +1553,13 @@ test("property add diag: possession photo (phone)", async ({ browser }) => {
     await shoot(page, "possession-diag-1-form");
     await page.getByRole("button", { name: /^Save (record|possession)/ }).filter({ visible: true }).last().click();
     await page.waitForTimeout(8000);
+    await shoot(page, "possession-diag-1b-after-save");
+    const counts = await Promise.all([
+      admin.from("assets").select("id", { count: "exact", head: true }).eq("owner_user_id", userId).is("deleted_at", null),
+      admin.from("records").select("id", { count: "exact", head: true }).eq("owner_user_id", userId).is("archived_at", null),
+      admin.from("section_entries").select("id", { count: "exact", head: true }).eq("user_id", userId).neq("section_key", "support"),
+    ]);
+    console.log(`Possession diag counts: assets=${counts[0].count} records=${counts[1].count} entries=${counts[2].count} errors=${JSON.stringify(await page.locator(".lf-v4-form-error, [role='alert'], [role='dialog']").allInnerTexts()).slice(0, 600)}`);
     console.log(`Possession diag after save: url=${new URL(page.url()).pathname}${new URL(page.url()).search} status=${JSON.stringify((await page.locator("[role='status']").allInnerTexts()).slice(0, 3))}`);
     const saved = await admin.from("records").select("id,title").eq("owner_user_id", userId).eq("category_key", "possessions").gte("created_at", startedAt);
     const row = (saved.data ?? [])[0] as { id: string } | undefined;
