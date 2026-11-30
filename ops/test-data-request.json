@@ -1,5 +1,6 @@
 {
-  "requestedBy": "Ivan (owner), 30 Nov 2026 08:42: read-only check that Inbox and notifications reflect the owner's real actions (nominating Jacqui, Bob Smith's invitation)",
-  "mode": "owner-activity-audit",
-  "run": 7
+  "requestedBy": "Ivan (owner), 30 Nov 2026 10:43: \"Yes remove bob\" - remove the leftover test person Bob Smith (pending invitation, no roles, no access) from the owner's People, as People > Remove person does",
+  "mode": "remove-owner-contact",
+  "contactName": "Bob Smith",
+  "run": 8
 }

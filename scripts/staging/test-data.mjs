@@ -169,6 +169,41 @@ if (request.mode === "inventory") {
     const grants = await admin.from("account_access_grants").select("activation_status").eq("owner_user_id", owner.id).eq("contact_id", row.id);
     console.log(`TestData: Bob Smith contact invite_status=${row.invite_status} invitations=${JSON.stringify((inv.data ?? []).map((x) => ({ status: x.invitation_status, created: x.created_at, sent: x.sent_at, email_domain: String(x.contact_email ?? "").split("@")[1] ?? "" })))} roles=${JSON.stringify((links.data ?? []).map((x) => ({ role: x.role, active: !x.removed_at })))} access=${JSON.stringify((grants.data ?? []).map((x) => x.activation_status))}`);
   }
+} else if (request.mode === "remove-owner-contact") {
+  // Owner request (30 Nov 2026 10:43, "Yes remove bob"): remove one leftover test person from the owner's People,
+  // exactly as People › Remove person does (lib/contacts/canonicalContacts.ts deleteCanonicalContact). Refuses unless
+  // there is exactly one match, they never joined, and they have no access, nomination or authority.
+  const owner = users.find((user) => String(user.email ?? "").toLowerCase() === "ivanyardley@me.com");
+  if (!owner) throw new Error("owner account not found");
+  const name = String(request.contactName ?? "").trim();
+  if (name !== "Bob Smith") throw new Error("only the approved contact (Bob Smith) may be removed");
+  const matches = await admin.from("contacts").select("id,full_name,linked_user_id,invite_status").eq("owner_user_id", owner.id).ilike("full_name", name);
+  if (matches.error) throw new Error(matches.error.message);
+  if ((matches.data ?? []).length !== 1) throw new Error(`expected exactly one ${name}, found ${(matches.data ?? []).length}`);
+  const person = matches.data[0];
+  if (person.linked_user_id) throw new Error("this person has joined; refusing");
+  const grants = await admin.from("account_access_grants").select("id,activation_status").eq("owner_user_id", owner.id).eq("contact_id", person.id);
+  const noms = await admin.from("vault_nominations").select("id").eq("owner_user_id", owner.id).eq("person_id", person.id);
+  const auths = await admin.from("legal_authorities").select("id").eq("owner_user_id", owner.id).eq("person_id", person.id);
+  const links = await admin.from("record_links").select("id,removed_at").eq("owner_user_id", owner.id).eq("person_id", person.id);
+  const invs = await admin.from("contact_invitations").select("id,invitation_status").eq("owner_user_id", owner.id).eq("contact_id", person.id);
+  console.log(`TestData: found ${person.full_name} invite_status=${person.invite_status} invitations=${(invs.data ?? []).length} grants=${JSON.stringify((grants.data ?? []).map((g) => g.activation_status))} nominations=${(noms.data ?? []).length} authorities=${(auths.data ?? []).length} record_links=${(links.data ?? []).length} (active ${(links.data ?? []).filter((l) => !l.removed_at).length})`);
+  if ((grants.data ?? []).some((g) => g.activation_status === "active") || (noms.data ?? []).length || (auths.data ?? []).length || (links.data ?? []).some((l) => !l.removed_at)) throw new Error("this person still has access, a nomination, an authority or a role; refusing");
+  const invitationIds = (invs.data ?? []).map((row) => row.id);
+  const steps = [
+    ["access grants (by person)", admin.from("account_access_grants").delete().eq("owner_user_id", owner.id).eq("contact_id", person.id)],
+    ...(invitationIds.length ? [["access grants (by invitation)", admin.from("account_access_grants").delete().eq("owner_user_id", owner.id).in("invitation_id", invitationIds)]] : []),
+    ["invitations", admin.from("contact_invitations").delete().eq("owner_user_id", owner.id).eq("contact_id", person.id)],
+    ["record contacts (unlink)", admin.from("record_contacts").update({ contact_id: null }).eq("owner_user_id", owner.id).eq("contact_id", person.id)],
+    ["contact", admin.from("contacts").delete().eq("owner_user_id", owner.id).eq("id", person.id)],
+  ];
+  for (const [label, step] of steps) {
+    const result = await step;
+    if (result.error) throw new Error(`${label}: ${result.error.message}`);
+    console.log(`TestData: removed ${label}`);
+  }
+  const after = await admin.from("contacts").select("id").eq("owner_user_id", owner.id).eq("id", person.id);
+  console.log(`TestData: ${name} still present=${Boolean(after.data?.length)}`);
 } else {
   throw new Error("mode must be inventory or delete");
 }
