@@ -145,6 +145,30 @@ if (request.mode === "inventory") {
       console.log(`TestData: cleared the old saved line${cleared.error ? ` (error: ${cleared.error.message})` : ""}`);
     }
   }
+} else if (request.mode === "owner-activity-audit") {
+  // Owner request (30 Nov 2026), read only: are the Inbox and notifications driven by what the owner actually did?
+  // Reports kinds, names of the owner's own People and times only; no record contents.
+  const owner = users.find((user) => String(user.email ?? "").toLowerCase() === "ivanyardley@me.com");
+  if (!owner) throw new Error("owner account not found");
+  const contacts = await admin.from("contacts").select("id,full_name,linked_user_id,invite_status").eq("owner_user_id", owner.id);
+  const nameOf = new Map((contacts.data ?? []).map((row) => [row.id, row.full_name]));
+  const noms = await admin.from("vault_nominations").select("person_id,status,notify_person,created_at,updated_at").eq("owner_user_id", owner.id).order("created_at", { ascending: false });
+  for (const row of noms.data ?? []) console.log(`TestData: nomination ${nameOf.get(row.person_id) ?? "?"} status=${row.status} tell_them=${row.notify_person} created=${row.created_at} updated=${row.updated_at}`);
+  // Notifications the owner's nominated people received about nominations (kind and time only).
+  const nominated = new Set((noms.data ?? []).map((row) => row.person_id));
+  for (const person of (contacts.data ?? []).filter((row) => nominated.has(row.id))) {
+    if (!person.linked_user_id) { console.log(`TestData: ${person.full_name} has no account yet, so no in-app notification is possible`); continue; }
+    const got = await admin.from("user_notifications").select("kind,created_at,read_at").eq("recipient_user_id", person.linked_user_id).in("kind", ["nomination_added", "nomination_ended", "release_approved"]).order("created_at", { ascending: false }).limit(10);
+    console.log(`TestData: ${person.full_name} nomination notifications=${JSON.stringify((got.data ?? []).map((x) => ({ kind: x.kind, at: x.created_at, read: Boolean(x.read_at) })))}${got.error ? ` error ${got.error.message}` : ""}`);
+  }
+  const events = await admin.from("invitation_events").select("event_type,created_at,contact_invitations(contact_name)").eq("owner_user_id", owner.id).order("created_at", { ascending: false }).limit(15);
+  for (const row of events.data ?? []) console.log(`TestData: owner inbox event ${row.event_type} for ${row.contact_invitations?.contact_name ?? "?"} at=${row.created_at}`);
+  for (const row of (contacts.data ?? []).filter((item) => /bob smith/i.test(String(item.full_name ?? "")))) {
+    const inv = await admin.from("contact_invitations").select("invitation_status,created_at,sent_at,contact_email").eq("owner_user_id", owner.id).eq("contact_id", row.id).order("created_at", { ascending: false });
+    const links = await admin.from("record_links").select("record_id,role,removed_at").eq("owner_user_id", owner.id).eq("person_id", row.id);
+    const grants = await admin.from("account_access_grants").select("activation_status").eq("owner_user_id", owner.id).eq("contact_id", row.id);
+    console.log(`TestData: Bob Smith contact invite_status=${row.invite_status} invitations=${JSON.stringify((inv.data ?? []).map((x) => ({ status: x.invitation_status, created: x.created_at, sent: x.sent_at, email_domain: String(x.contact_email ?? "").split("@")[1] ?? "" })))} roles=${JSON.stringify((links.data ?? []).map((x) => ({ role: x.role, active: !x.removed_at })))} access=${JSON.stringify((grants.data ?? []).map((x) => x.activation_status))}`);
+  }
 } else {
   throw new Error("mode must be inventory or delete");
 }
