@@ -1,8 +1,8 @@
 {
-  "approvedBy": "Ivan (owner), 30 Nov 2026 11:04: Yes (free_plan_counts_every_record, sha256 359b31bdb2f251c1b5c39cdd8cb56eeaab56070d13d711cc9a1394fa49aa180c, presented 10:58)",
+  "approvedBy": "Ivan (owner), 30 Nov 2026 14:56: Approved (release_at_death_will_at_probate, sha256 ee945bc45527673a82cfeebb47664a250fb1813f00a75de5b53db8893c3162c6, presented 14:54)",
   "mode": "apply",
-  "attempt": 35,
+  "attempt": 36,
   "files": [
-    { "file": "20261130110000_free_plan_counts_every_record.sql", "sha256": "359b31bdb2f251c1b5c39cdd8cb56eeaab56070d13d711cc9a1394fa49aa180c" }
+    { "file": "20261130150000_release_at_death_will_at_probate.sql", "sha256": "ee945bc45527673a82cfeebb47664a250fb1813f00a75de5b53db8893c3162c6" }
   ]
 }
