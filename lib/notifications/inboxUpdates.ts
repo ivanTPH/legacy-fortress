@@ -166,9 +166,10 @@ export function useInboxUpdates(enabled: boolean, reads: ReturnType<typeof useIn
     void (async () => {
       const user = await waitForActiveUser(supabase, { attempts: 3, delayMs: 100 });
       if (!user) { if (!cancelled) setLoading(false); return; }
-      const [result, personal] = await Promise.all([
+      const [result, personal, nominationUpdates] = await Promise.all([
         supabase.from("invitation_events").select("id,event_type,created_at,payload,contact_invitations(contact_name)").eq("owner_user_id", user.id).order("created_at", { ascending: false }).limit(50),
         loadPersonNotifications(supabase),
+        loadOwnNominationUpdates(user.id).catch(() => [] as Omit<InboxUpdate, "read">[]),
       ]);
       const labels = await loadSuggestionRecordLabels(supabase, personal.map((item) => ({ kind: item.kind, link: item.link }))).catch(() => ({} as Record<string, string>));
       if (cancelled) return;
@@ -184,7 +185,7 @@ export function useInboxUpdates(enabled: boolean, reads: ReturnType<typeof useIn
       // Person notifications already carry their own read mark; fold those in so every device agrees.
       const alreadyRead = personal.filter((item) => item.readAt).map((item) => item.id);
       if (alreadyRead.length) markReadKeys(alreadyRead);
-      setUpdates([...invitationUpdates, ...personUpdates].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+      setUpdates([...invitationUpdates, ...personUpdates, ...nominationUpdates].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
       setLoading(false);
     })();
     return () => { cancelled = true; };
@@ -383,4 +384,29 @@ export function publishNeedsYouCount(userId: string, count: number) {
 export async function publishNeedsYouCountForCurrentUser(count: number) {
   const userId = await currentUserId();
   if (userId) publishNeedsYouCount(userId, count);
+}
+
+/**
+ * Confirmations of what the owner did for someone later (owner, 30 Nov 2026: "I nominated Jacqui... it didn't show
+ * in my notifications"). Built from the owner's own nominations, so it always matches what is really saved.
+ */
+async function loadOwnNominationUpdates(ownerUserId: string): Promise<Omit<InboxUpdate, "read">[]> {
+  const nominations = await supabase.from("vault_nominations").select("id,person_id,scope,status,notify_person,created_at,cancelled_at")
+    .eq("owner_user_id", ownerUserId).order("created_at", { ascending: false }).limit(30);
+  if (nominations.error || !nominations.data?.length) return [];
+  type Row = { id: string; person_id: string; scope: string; status: string; notify_person: boolean; created_at: string; cancelled_at: string | null };
+  const rows = nominations.data as Row[];
+  const people = await supabase.from("contacts").select("id,full_name,linked_user_id").eq("owner_user_id", ownerUserId).in("id", [...new Set(rows.map((row) => row.person_id))]);
+  const byId = new Map(((people.data ?? []) as Array<{ id: string; full_name: string | null; linked_user_id: string | null }>).map((person) => [person.id, person]));
+  const updates: Omit<InboxUpdate, "read">[] = [];
+  for (const row of rows) {
+    const person = byId.get(row.person_id);
+    const name = String(person?.full_name ?? "").trim() || "Someone";
+    const first = name.split(/\s+/)[0];
+    const what = row.scope === "whole_vault" ? "your whole Vault" : "the records you chose";
+    const told = !row.notify_person ? "You chose not to tell them." : person?.linked_user_id ? `${first} has been told.` : `${first} hasn't joined yet, so hasn't been told.`;
+    updates.push({ id: `nomination:${row.id}`, title: `You nominated ${first} for after you die`, detail: `${name} can see ${what}, view only, once your death is confirmed. Nothing is shared now. ${told}`, href: "/people-access?view=shared", createdAt: row.created_at, person: name });
+    if (row.cancelled_at) updates.push({ id: `nomination-ended:${row.id}`, title: `You ended ${first}'s nomination`, detail: `${name} will no longer see your Vault after you die.${row.notify_person && person?.linked_user_id ? ` ${first} has been told.` : ""}`, href: "/people-access?view=shared", createdAt: row.cancelled_at, person: name });
+  }
+  return updates;
 }

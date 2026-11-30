@@ -340,7 +340,12 @@ function SetupDialog({ snapshot, ownerId, onClose, onSaved, onAttorney, initialP
     if (!person) return;
     setSaving(true); setError("");
     try {
-      await saveVaultNomination(supabase, { personId: person.id, scope, records: chosenRecords, notifyPerson: notify });
+      const nominationId = await saveVaultNomination(supabase, { personId: person.id, scope, records: chosenRecords, notifyPerson: notify });
+      // Tell them by email too (no details, just "sign in"). Best effort: the in-app notice is already there.
+      if (notify && nominationId) {
+        const token = (await supabase.auth.getSession()).data.session?.access_token;
+        void fetch("/api/people/nomination-notice", { method: "POST", headers: { Authorization: `Bearer ${token ?? ""}`, "Content-Type": "application/json" }, body: JSON.stringify({ nominationId }) }).catch(() => null);
+      }
       await onSaved(`${name} is nominated for later. Access now: none.`);
     } catch (cause) {
       const limit = planLimitReason(cause);
