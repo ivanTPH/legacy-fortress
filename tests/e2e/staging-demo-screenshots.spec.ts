@@ -1551,7 +1551,7 @@ test("property add diag: possession photo (phone)", async ({ browser }) => {
     await page.waitForTimeout(800);
     console.log(`Possession diag: preview shown=${await page.locator(".lf-possession-photo-previews img").count()}`);
     await shoot(page, "possession-diag-1-form");
-    await page.getByRole("button", { name: /^Save possession/ }).filter({ visible: true }).last().click();
+    await page.getByRole("button", { name: /^Save (record|possession)/ }).filter({ visible: true }).last().click();
     await page.waitForTimeout(8000);
     console.log(`Possession diag after save: url=${new URL(page.url()).pathname}${new URL(page.url()).search} status=${JSON.stringify((await page.locator("[role='status']").allInnerTexts()).slice(0, 3))}`);
     const saved = await admin.from("records").select("id,title").eq("owner_user_id", userId).eq("category_key", "possessions").gte("created_at", startedAt);

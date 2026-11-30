@@ -4932,6 +4932,19 @@ export default function UniversalRecordWorkspace({
               <input style={inputStyle} value={form.title} onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))} />
             </label>
           )}
+          {isPossessions && showInlineDocumentUpload ? (
+            // Owner, 30 Nov 2026: a possession needs its details and a picture; the picture is its icon and helps
+            // people recognise it, so it comes straight after the name. The first photo is the icon.
+            <InlineDocumentUploadField
+              files={pendingDocumentFiles}
+              onFilesSelected={stageDocumentFiles}
+              onRemoveFile={removePendingDocumentFile}
+              disabled={saving}
+              label="Photo of the item"
+              showPreviews
+              helpText="Take a photo or choose one. It becomes the item's picture so it's easy to recognise. You can add a receipt or valuation too."
+            />
+          ) : null}
           {isPossessions ? (
             <label style={fieldStyle}>
               <span style={labelStyle}>Category</span>
@@ -5084,19 +5097,7 @@ export default function UniversalRecordWorkspace({
         )}
 
         {showInlineDocumentUpload ? (
-          isPossessions ? (
-            // Owner, 30 Nov 2026: a possession needs its details and a picture; the picture is its icon and helps
-            // people recognise it. Receipts or valuations can be added too; the first photo is the icon.
-            <InlineDocumentUploadField
-              files={pendingDocumentFiles}
-              onFilesSelected={stageDocumentFiles}
-              onRemoveFile={removePendingDocumentFile}
-              disabled={saving}
-              label="Photo of the item"
-              showPreviews
-              helpText="Take a photo or choose one. It becomes the item's picture so it's easy to recognise. You can add a receipt or valuation too."
-            />
-          ) : (
+          isPossessions ? null : (
           <InlineDocumentUploadField
             files={pendingDocumentFiles}
             onFilesSelected={stageDocumentFiles}
