@@ -1526,3 +1526,61 @@ test("property add diag: delete and remove a person (phone)", async ({ browser }
     await context.close();
   }
 });
+
+// Owner request (30 Nov 2026): a possession has its details and a picture; the picture is its icon.
+test("property add diag: possession photo (phone)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const startedAt = new Date().toISOString();
+  const asideIds = await setAsideForStarterLimit("personal");
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  // A small synthetic picture (a 1x1 terracotta pixel), never a real photo.
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mPcEWT3HwAEtwJFsdgLvAAAAABJRU5ErkJggg==", "base64");
+  try {
+    const page = await context.newPage();
+    page.on("pageerror", (error) => console.log(`Possession diag pageerror: ${String(error).slice(0, 300)}`));
+    await signIn(page);
+    await page.goto(`${BASE_URL}/vault/personal/records?add=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(1500);
+    const photoLabel = await page.getByText("Photo of the item", { exact: true }).count();
+    console.log(`Possession diag: photo field=${photoLabel}`);
+    await page.getByLabel(/^(Item title|Title|Item name)/).filter({ visible: true }).first().fill("Grandfather's watch").catch(() => undefined);
+    await page.getByLabel(/^Description/).filter({ visible: true }).first().fill("Gold pocket watch, engraved").catch(() => undefined);
+    await page.getByLabel(/^Location/).filter({ visible: true }).first().fill("Bedroom drawer").catch(() => undefined);
+    await page.locator("input[type='file']").first().setInputFiles({ name: "watch.png", mimeType: "image/png", buffer: png });
+    await page.waitForTimeout(800);
+    console.log(`Possession diag: preview shown=${await page.locator(".lf-possession-photo-previews img").count()}`);
+    await shoot(page, "possession-diag-1-form");
+    await page.getByRole("button", { name: /^Save possession/ }).filter({ visible: true }).last().click();
+    await page.waitForTimeout(8000);
+    console.log(`Possession diag after save: url=${new URL(page.url()).pathname}${new URL(page.url()).search} status=${JSON.stringify((await page.locator("[role='status']").allInnerTexts()).slice(0, 3))}`);
+    const saved = await admin.from("records").select("id,title").eq("owner_user_id", userId).eq("category_key", "possessions").gte("created_at", startedAt);
+    const row = (saved.data ?? [])[0] as { id: string } | undefined;
+    const files = row ? await admin.from("attachments").select("id,mime_type").eq("record_id", row.id) : { data: [] };
+    console.log(`Possession diag stored: record=${Boolean(row)} attachments=${JSON.stringify(files.data ?? [])}`);
+    await page.goto(`${BASE_URL}/vault/personal/records`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(3000);
+    console.log(`Possession diag list: photo icons=${await page.locator(".lf-possession-thumb").count()}`);
+    await shoot(page, "possession-diag-2-list");
+    if (row?.id) {
+      await page.goto(`${BASE_URL}/vault/personal/records?record=${row.id}`, { waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+      await page.waitForTimeout(3000);
+      console.log(`Possession diag detail: photo=${await page.locator(".lf-possession-photo").count()}`);
+      await shoot(page, "possession-diag-3-detail");
+    }
+    expect(row, "the possession should be saved").toBeTruthy();
+  } finally {
+    const made = await admin.from("records").select("id").eq("owner_user_id", userId).gte("created_at", startedAt);
+    const ids = (made.data ?? []).map((item) => (item as { id: string }).id);
+    if (ids.length) {
+      const atts = await admin.from("attachments").select("id,storage_bucket,storage_path").in("record_id", ids);
+      for (const item of (atts.data ?? []) as Array<{ storage_bucket: string | null; storage_path: string }>) await admin.storage.from(item.storage_bucket || "vault-docs").remove([item.storage_path]).catch(() => undefined);
+      await admin.from("attachments").delete().in("record_id", ids);
+      await admin.from("records").delete().eq("owner_user_id", userId).in("id", ids);
+    }
+    if (asideIds.length) await admin.from("assets").update({ deleted_at: null }).in("id", asideIds);
+    await context.close();
+  }
+});

@@ -3909,11 +3909,17 @@ export default function UniversalRecordWorkspace({
           className="lf-v52-record-summary"
           onClick={() => router.push(recordHref(row.id))}
         >
+          {isPossessions && previewUrl && !thumbFailed ? (
+            // A possession's own photo is its icon (owner, 30 Nov 2026).
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="lf-possession-thumb" src={previewUrl} alt="" onError={() => setFailedThumbs((prev) => ({ ...prev, [row.id]: true }))} />
+          ) : (
           <ProviderBadge
             provider={provider}
             fallbackLabel={isBankCategory ? row.title ?? bankProviderName : row.provider_name ?? row.title ?? "Record"}
             categoryKey={isPossessions ? categoryKeyFromRow : categoryKey}
           />
+          )}
           <span className="lf-v52-record-summary-identity">
             <strong>{primaryRecordTitle}</strong>
             <small>{recordType}</small>
@@ -4634,6 +4640,10 @@ export default function UniversalRecordWorkspace({
             <Link href={pathname} className="lf-v52-record-page-back"><Icon name="chevron_left" size={20} /> {title}</Link>
             {canEditWorkspaceRow(selectedRecord.id) ? <button type="button" className="lf-v52-record-page-edit" onClick={() => startEdit(selectedRecord)}><Icon name="edit" size={18} /> Edit</button> : null}
           </div>
+          {isPossessions && photoPreviews[selectedRecord.id] && !failedThumbs[selectedRecord.id] ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="lf-possession-photo" src={photoPreviews[selectedRecord.id]} alt={selectedRecord.title ? `Photo of ${selectedRecord.title}` : "Photo of the item"} />
+          ) : null}
           <div className="lf-v52-record-page-heading">
             <ProviderBadge provider={findProviderByKey(selectedRecord.provider_key, catalog) ?? detectProvider(selectedRecord.provider_name ?? selectedRecord.title ?? "", catalog)} fallbackLabel={selectedRecord.provider_name ?? selectedRecord.title ?? "Record"} categoryKey={categoryKey} />
             <div><h1>{selectedRecord.title || "Untitled record"}</h1><p>{selectedRecord.provider_name || title} · Updated {formatDate(selectedRecord.updated_at)}</p>{selectedBankNickname ? <p className="lf-v52-record-nickname">Account nickname: <strong>{selectedBankNickname}</strong></p> : null}</div>
@@ -5074,12 +5084,26 @@ export default function UniversalRecordWorkspace({
         )}
 
         {showInlineDocumentUpload ? (
+          isPossessions ? (
+            // Owner, 30 Nov 2026: a possession needs its details and a picture; the picture is its icon and helps
+            // people recognise it. Receipts or valuations can be added too; the first photo is the icon.
+            <InlineDocumentUploadField
+              files={pendingDocumentFiles}
+              onFilesSelected={stageDocumentFiles}
+              onRemoveFile={removePendingDocumentFile}
+              disabled={saving}
+              label="Photo of the item"
+              showPreviews
+              helpText="Take a photo or choose one. It becomes the item's picture so it's easy to recognise. You can add a receipt or valuation too."
+            />
+          ) : (
           <InlineDocumentUploadField
             files={pendingDocumentFiles}
             onFilesSelected={stageDocumentFiles}
             onRemoveFile={removePendingDocumentFile}
             disabled={saving}
           />
+          )
         ) : null}
 
         {formVisible ? (
@@ -5254,6 +5278,8 @@ function InlineDocumentUploadField({
   disabled,
   accept = DOCUMENT_UPLOAD_ACCEPT,
   helpText = "Drop a file here or choose one. Photos, PDFs and documents up to 15 MB.",
+  label,
+  showPreviews = false,
 }: {
   files: File[];
   onFilesSelected: (files: File[] | FileList) => void;
@@ -5261,7 +5287,14 @@ function InlineDocumentUploadField({
   disabled: boolean;
   accept?: string;
   helpText?: string;
+  label?: string;
+  showPreviews?: boolean;
 }) {
+  const previews = useMemo(
+    () => (showPreviews ? files.map((file) => (file.type.startsWith("image/") ? URL.createObjectURL(file) : "")) : []),
+    [files, showPreviews],
+  );
+  useEffect(() => () => { previews.forEach((url) => { if (url) URL.revokeObjectURL(url); }); }, [previews]);
   return (
     <label
       className="lf-will-upload-field lf-shared-document-upload-field"
@@ -5271,7 +5304,12 @@ function InlineDocumentUploadField({
         onFilesSelected(event.dataTransfer.files);
       }}
     >
-      <span style={labelStyle}>{files.length ? `${files.length} document${files.length === 1 ? "" : "s"} or photos selected` : "Add documents or photos"}</span>
+      <span style={labelStyle}>{label ?? (files.length ? `${files.length} document${files.length === 1 ? "" : "s"} or photos selected` : "Add documents or photos")}</span>
+      {previews.some(Boolean) ? (
+        <span className="lf-possession-photo-previews">
+          {previews.map((url, index) => (url ? <img key={url} src={url} alt={`Selected photo ${index + 1}`} /> : null))}
+        </span>
+      ) : null}
       <span className="lf-will-upload-control lf-shared-document-upload-control">
         <span className="lf-will-upload-icon">
           <Icon name="note_add" size={24} />

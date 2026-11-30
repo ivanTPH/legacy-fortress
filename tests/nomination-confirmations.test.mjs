@@ -47,3 +47,11 @@ test("free plan: 6 means every record; people, to-dos, help and restores are not
   assert.doesNotMatch(sql, /\bDELETE\b|\bUPDATE public\./);
   assert.match(read("components/sections/SectionWorkspace.tsx"), /planLimitReason\(result\.error\)[\s\S]{0,300}showPremiumSheet/);
 });
+
+test("possessions: a photo of the item is asked for, previewed, and used as its icon and on its page", () => {
+  const ui = read("components/records/UniversalRecordWorkspace.tsx");
+  assert.match(ui, /label="Photo of the item"/);
+  assert.match(ui, /showPreviews/);
+  assert.match(ui, /isPossessions && previewUrl && !thumbFailed \?[\s\S]{0,200}lf-possession-thumb/);
+  assert.match(ui, /className="lf-possession-photo"/);
+});
