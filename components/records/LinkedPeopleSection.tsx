@@ -13,6 +13,7 @@ import { DOCUMENT_EXTRACTION_EVENT, type DocumentExtractionEventDetail } from ".
 import { loadLinkedPersonSuggestions, reviewLinkedPersonSuggestion, type LinkedPersonSuggestion } from "../../lib/linkedPeople/suggestions";
 import { supabase } from "../../lib/supabaseClient";
 import { matchOwnerContact } from "../../lib/documents/extraction/personMatching";
+import { NAMED_ONLY_EXPLANATION, mayReceiveLink } from "../../lib/contacts/peopleGroups";
 
 export default function LinkedPeopleSection({ ownerUserId, recordId, recordType, recordTitle, sectionKey, categoryKey, canManage, autoOpen = false, onAutoOpened, onPeopleChanged, client = supabase }: {
   ownerUserId: string;
@@ -37,7 +38,7 @@ export default function LinkedPeopleSection({ ownerUserId, recordId, recordType,
   const [otherRecordCounts, setOtherRecordCounts] = useState<Record<string, number>>({});
   const [toldMessage, setToldMessage] = useState("");
   const [inviteSentTo, setInviteSentTo] = useState<{ name: string; email: string; accepted: boolean } | null>(null);
-  const [mode, setMode] = useState<"closed" | "choose" | "existing" | "new" | "saved" | "inviteSent" | "viewContact" | "confirmInvite" | "reviewSuggestion" | "editRole" | "confirmUnlink" | "discard">("closed");
+  const [mode, setMode] = useState<"closed" | "choose" | "existing" | "new" | "saved" | "inviteSent" | "viewContact" | "reviewSuggestion" | "editRole" | "confirmUnlink" | "discard">("closed");
   const [discardReturnMode, setDiscardReturnMode] = useState<"existing" | "new">("new");
   const [online, setOnline] = useState(true);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -145,6 +146,14 @@ export default function LinkedPeopleSection({ ownerUserId, recordId, recordType,
   }, []);
 
   const saved = contacts.find((contact) => contact.id === savedPersonId);
+  // Only executors, advisers, attorneys and people with access get a link; anyone only named here doesn't
+  // (owner, 30 Nov 2026: their executor tells them).
+  const savedLinkRole = links.find((item) => item.person_id === savedPersonId);
+  const savedMayGetLink = saved ? mayReceiveLink({
+    contact_role: (saved as { contact_role?: string | null }).contact_role ?? null,
+    relationship: saved.relationship ?? null,
+    linked_context: savedLinkRole ? [{ role: savedLinkRole.role === "Other" ? savedLinkRole.role_other_text : savedLinkRole.role }] : [],
+  }, { sharedRecordCount: 0, isAttorney: false, isNominee: false }) : false;
   const activeIds = new Set(links.map((link) => link.person_id));
   const availableContacts = contacts.filter((contact) => !activeIds.has(contact.id));
   const addAction = links.length ? (config?.action ?? "Add person").replace(/^Add person$/, "Add another person") : (config?.action ?? "Add person").replace("another ", "");
@@ -178,7 +187,6 @@ export default function LinkedPeopleSection({ ownerUserId, recordId, recordType,
   const requestClose = () => {
     if (busy) return;
     if (mode === "discard") { setMode(discardReturnMode); return; }
-    if (mode === "confirmInvite") { setMode("saved"); return; }
     if (mode === "viewContact") { setMode("saved"); return; }
     if (mode === "saved") { resetForm(); return; }
     if ((mode === "new" || mode === "existing") && (name.trim() || email.trim() || phone.trim() || relationship.trim() || otherRole.trim())) {
@@ -474,8 +482,8 @@ export default function LinkedPeopleSection({ ownerUserId, recordId, recordType,
     </div> : null}
     {canManage && mode === "closed" ? <button type="button" className="lf-linked-people-action lf-linked-people-add-row" disabled={loading} onClick={(event) => { returnFocusRef.current = event.currentTarget; setError(""); setNotice(""); setMode("choose"); }}><span className="lf-linked-people-add-icon" aria-hidden="true"><Icon name="add" size={20} /></span>{links.length ? (config.heading === "Executors" ? "Add another executor" : "Add another person") : addAction}</button> : null}
     {canManage && mode !== "closed" ? createPortal(<div className="lf-linked-people-overlay" onClick={(event) => { if (event.target === event.currentTarget) requestClose(); }}>
-      <div ref={dialogRef} className={`lf-linked-people-dialog ${["saved", "inviteSent", "viewContact", "confirmInvite", "confirmUnlink", "discard"].includes(mode) ? "is-offer" : "is-entry"} ${["existing", "new", "reviewSuggestion"].includes(mode) ? "is-full-mobile" : ""}`} role="dialog" aria-modal="true" aria-labelledby={`${formId}-title`}>
-        <div className="lf-linked-people-dialog-header"><div className="lf-linked-people-drag-handle" aria-hidden="true" /><h3 id={`${formId}-title`}>{mode === "choose" ? (config.heading === "Executors" ? "Add an executor" : "Add a person") : mode === "existing" ? "Choose a person" : mode === "new" ? (config.heading === "Executors" ? "New executor" : "New person") : mode === "inviteSent" ? "Invitation sent" : mode === "saved" ? `${saved?.full_name ?? "Person"} added` : mode === "viewContact" ? `${saved?.full_name ?? "Person"} in People` : mode === "confirmInvite" ? `Invite ${saved?.full_name ?? "this person"}` : mode === "editRole" ? "Change role on this record" : mode === "confirmUnlink" ? "Remove from this record?" : mode === "discard" ? "Discard these details?" : "Review suggested person"}</h3><button type="button" className="lf-linked-people-dialog-close" onClick={requestClose} aria-label="Close linked people dialog">×</button></div>
+      <div ref={dialogRef} className={`lf-linked-people-dialog ${["saved", "inviteSent", "viewContact", "confirmUnlink", "discard"].includes(mode) ? "is-offer" : "is-entry"} ${["existing", "new", "reviewSuggestion"].includes(mode) ? "is-full-mobile" : ""}`} role="dialog" aria-modal="true" aria-labelledby={`${formId}-title`}>
+        <div className="lf-linked-people-dialog-header"><div className="lf-linked-people-drag-handle" aria-hidden="true" /><h3 id={`${formId}-title`}>{mode === "choose" ? (config.heading === "Executors" ? "Add an executor" : "Add a person") : mode === "existing" ? "Choose a person" : mode === "new" ? (config.heading === "Executors" ? "New executor" : "New person") : mode === "inviteSent" ? "Invitation sent" : mode === "saved" ? `${saved?.full_name ?? "Person"} added` : mode === "viewContact" ? `${saved?.full_name ?? "Person"} in People` : mode === "editRole" ? "Change role on this record" : mode === "confirmUnlink" ? "Remove from this record?" : mode === "discard" ? "Discard these details?" : "Review suggested person"}</h3><button type="button" className="lf-linked-people-dialog-close" onClick={requestClose} aria-label="Close linked people dialog">×</button></div>
         <div className="lf-linked-people-dialog-body">
     {mode === "choose" ? <div className="lf-linked-people-choose"><p>{links.length ? "People already linked remain saved while you add another." : "Choose someone already in your People, or add a new person."}</p><button type="button" disabled={!availableContacts.length} onClick={() => setMode("existing")}><strong>Choose from People</strong><small>{availableContacts.length} available in your Vault</small></button><button type="button" onClick={() => setMode("new")}><strong>Add someone new</strong><small>Name and contact details, if you have them</small></button></div> : null}
     {(mode === "existing" || mode === "new") ? <div className="lf-linked-people-form" id={formId}>
@@ -534,14 +542,17 @@ export default function LinkedPeopleSection({ ownerUserId, recordId, recordType,
       <p>They’re now listed on {recordLabel}. This doesn’t let them see it.</p>
       {saved?.invite_status === "accepted" ? (toldMessage ? <p role="status"><strong>{toldMessage}</strong></p> : <p><strong>Tell {firstNameOf(saved.full_name)}?</strong> {firstNameOf(saved.full_name)} has joined Legacy Fortress. We can let them know you’ve added them to a record, by email and in the app. The message doesn’t say which record or share anything.</p>)
         : saved?.invite_status === "invite_sent" ? <p><strong>{firstNameOf(saved.full_name)} was invited before</strong> and hasn’t joined yet. You can send the invitation again.</p>
+        : !savedMayGetLink ? <p>{NAMED_ONLY_EXPLANATION}</p>
         : saved?.email ? <p><strong>Invite {firstNameOf(saved.full_name)} to join?</strong> The invitation doesn’t mention this document or share anything.</p>
         : <p>Add {firstNameOf(saved?.full_name ?? "their")}’s email if you’d like to invite them later.</p>}
       <div className="lf-linked-people-actions lf-linked-people-confirm-actions">
-        {saved?.email && saved.invite_status !== "accepted" ? <button type="button" className="is-primary" onClick={() => { setError(""); setMode("confirmInvite"); }}>{saved.invite_status === "not_invited" ? "Send invitation" : "Resend invitation"}</button>
+        {saved && saved.invite_status === "not_invited" && !savedMayGetLink ? <button type="button" className="is-primary" onClick={() => resetForm()}>Done</button>
+          // Sends straight away: the text above already says what the invitation does (one ask, 30 Nov 2026).
+          : saved?.email && saved.invite_status !== "accepted" ? <button type="button" className="is-primary" disabled={busy} onClick={() => { setError(""); void sendInvitation(); }}>{busy ? "Sending…" : saved.invite_status === "not_invited" ? "Send invitation" : "Resend invitation"}</button>
           : !saved?.email ? <Link className="is-primary" href={buildContactsWorkspaceHref(savedPersonId)}>Add their email</Link>
           : toldMessage ? <button type="button" className="is-primary" onClick={() => { setToldMessage(""); resetForm(); }}>Done</button>
           : <button type="button" className="is-primary" disabled={busy} onClick={() => void tellPerson()}>{busy ? "Telling…" : `Tell ${firstNameOf(saved?.full_name ?? "them")}`}</button>}
-        {saved?.invite_status === "accepted" ? (toldMessage ? null : <button type="button" onClick={() => { resetForm(); setNotice(`${saved?.full_name ?? "Person"} added. They weren’t told.`); }}>Not now</button>) : <button type="button" onClick={() => { resetForm(); setNotice(`${saved?.full_name ?? "Person"} added. Not invited yet. You can invite them from the ⋮ menu.`); }}>Not now</button>}
+        {saved && saved.invite_status === "not_invited" && !savedMayGetLink ? null : saved?.invite_status === "accepted" ? (toldMessage ? null : <button type="button" onClick={() => { resetForm(); setNotice(`${saved?.full_name ?? "Person"} added. They weren’t told.`); }}>Not now</button>) : <button type="button" onClick={() => { resetForm(); setNotice(`${saved?.full_name ?? "Person"} added. Not invited yet. You can invite them from the ⋮ menu.`); }}>Not now</button>}
       </div>
     </div> : null}
     {canManage && mode === "viewContact" && saved ? <div className="lf-linked-people-form" role="group" aria-label="Contact details">
@@ -558,12 +569,6 @@ export default function LinkedPeopleSection({ ownerUserId, recordId, recordType,
       <p>{inviteSentTo.email ? <>We’ve emailed <strong>{inviteSentTo.email}</strong>. </> : null}It asks them to join Legacy Fortress. It doesn’t mention this document or share anything.</p>
       <p>You’ll see “Invite sent” on their row, and a notification under the bell when they join.</p>
       <div className="lf-linked-people-actions lf-linked-people-confirm-actions"><button type="button" className="is-primary" onClick={() => { setInviteSentTo(null); resetForm(); }}>Done</button></div>
-    </div> : null}
-    {canManage && mode === "confirmInvite" ? <div className="lf-linked-people-form" role="group" aria-label="Confirm invitation">
-      <h3>{saved && saved.invite_status !== "not_invited" ? "Resend invitation to" : "Invite"} {saved?.full_name ?? "this person"}</h3>
-      <p>Email: <strong>{saved?.email}</strong></p>
-      <p>They will receive a request to create an account and connect with you. They will not receive this record, its documents, or access to your Vault. Access must be shared separately.</p>
-      <div className="lf-linked-people-actions"><button type="button" disabled={busy} onClick={() => { setError(""); setMode("saved"); }}>Back</button><button type="button" disabled={busy || !saved?.email} onClick={() => void sendInvitation()}>{busy ? "Submitting…" : "Send invitation"}</button></div>
     </div> : null}
     {canManage && mode === "reviewSuggestion" && selectedSuggestion ? <div className="lf-linked-people-form" role="group" aria-label="Review suggested person">
       <h3>Review {selectedSuggestion.extracted_name}</h3>

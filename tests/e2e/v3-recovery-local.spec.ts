@@ -265,14 +265,7 @@ test.describe("V3 recovery local owner journey", () => {
     await page.screenshot({ path: `/private/tmp/lf-v4-request-review-${isMobile ? "mobile" : "desktop"}.png` });
     const before = await grantPermissions();
     await review.getByRole("button", { name: "Approve request" }).click();
-    const confirmation = page.getByRole("dialog", { name: "Approve this request?" });
-    await expect(confirmation).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(confirmation).toBeHidden();
-    await expect(review).toBeVisible();
-    await review.getByRole("button", { name: "Approve request" }).click();
-    await expect(confirmation).toBeVisible();
-    await confirmation.getByRole("button", { name: "Confirm approval" }).click();
+    // Approving asks once: the review already says it shares nothing (owner, 30 Nov 2026).
     await expect(review.getByText("Request approved; record sharing is unchanged.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Requests", exact: true })).toBeVisible();
     await expect.poll(async () => (await admin.from("verification_requests").select("request_status").eq("id", ids.request!).single()).data?.request_status).toBe("approved");

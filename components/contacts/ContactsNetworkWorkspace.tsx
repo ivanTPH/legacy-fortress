@@ -1250,7 +1250,9 @@ function PersonDetailDrawer({
               {contact.contact_role ? <div className="lf-pp-row"><span>Type</span><span className="lf-pp-value">{humanizeContactTerm(contact.contact_role)}</span></div> : null}
               <div className="lf-pp-row"><span>Email</span>{contact.email ? <span className="lf-pp-value">{contact.email}</span> : !readOnly ? <button type="button" className="lf-pp-link" onClick={() => setManagementView("edit")}>Add email</button> : <span className="lf-pp-value">Not recorded</span>}</div>
               {contact.phone ? <div className="lf-pp-row"><span>Phone</span><span className="lf-pp-value">{contact.phone}</span></div> : null}
-              {!readOnly && contact.email && ["invite_sent", "not_invited", "failed", "not_delivered", "expired"].includes(contact.invite_status) ? <div className="lf-pp-row-action"><button type="button" className="lf-pp-secondary" onClick={() => setManagementView("invitation")}>{contact.invite_status === "not_invited" ? "Send invitation" : "Manage invitation"}</button></div> : null}
+              {/* Send invitation sends; it doesn't open a page with a second Send button (owner, 30 Nov 2026). */}
+              {!readOnly && contact.email && contact.invite_status === "not_invited" && !namedOnly ? <div className="lf-pp-row-action"><button type="button" className="lf-pp-secondary" disabled={inviting} onClick={() => void onInvite()}>{inviting ? "Sending…" : "Send invitation"}</button></div> : null}
+              {!readOnly && contact.email && ["invite_sent", "failed", "not_delivered", "expired"].includes(contact.invite_status) ? <div className="lf-pp-row-action"><button type="button" className="lf-pp-secondary" onClick={() => setManagementView("invitation")}>Manage invitation</button></div> : null}
               {/* Accepted but forgotten how to get in: a sign-in reminder, not a second invitation (27 Nov 2026). */}
               {!readOnly && contact.linked_user_id ? <SignInReminderButton contactId={contact.id} /> : null}
             </section>
