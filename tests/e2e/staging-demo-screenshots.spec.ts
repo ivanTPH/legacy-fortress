@@ -1532,6 +1532,10 @@ test("property add diag: possession photo (phone)", async ({ browser }) => {
   test.setTimeout(240_000);
   const startedAt = new Date().toISOString();
   const asideIds = await setAsideForStarterLimit("personal");
+  // Every record now counts towards the free 6, so set the synthetic account's other records aside for this test too.
+  const otherRecords = await admin.from("records").select("id,status").eq("owner_user_id", userId).is("archived_at", null);
+  const asideRecords = ((otherRecords.data ?? []) as Array<{ id: string; status: string }>);
+  if (asideRecords.length) await admin.from("records").update({ archived_at: new Date().toISOString(), status: "archived" }).in("id", asideRecords.map((row) => row.id));
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   // A small synthetic picture (a 1x1 terracotta pixel), never a real photo.
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mPcEWT3HwAEtwJFsdgLvAAAAABJRU5ErkJggg==", "base64");
@@ -1588,6 +1592,7 @@ test("property add diag: possession photo (phone)", async ({ browser }) => {
       await admin.from("records").delete().eq("owner_user_id", userId).in("id", ids);
     }
     if (asideIds.length) await admin.from("assets").update({ deleted_at: null }).in("id", asideIds);
+    for (const row of asideRecords) await admin.from("records").update({ archived_at: null, status: row.status }).eq("id", row.id);
     await context.close();
   }
 });
