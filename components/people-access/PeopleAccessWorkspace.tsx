@@ -13,7 +13,7 @@ import Icon from "../ui/Icon";
 import { PageHeader } from "../ui/V3Primitives";
 
 const VIEW_DESCRIPTION: Record<string, string> = {
-  people: "The people in your circle, and whether they’ve joined.",
+  people: "Everyone in your circle, grouped by what they can see.",
   shared: "Who can see your records today.",
   sharing: "Who can see each record today.",
   after: "Who gets access after your death, and to what.",

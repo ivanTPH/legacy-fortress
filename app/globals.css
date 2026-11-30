@@ -8362,3 +8362,6 @@ a.lf-pp-item:hover { background: var(--lf-interaction-hover, #F6EFEA); }
 @media (hover: none), (max-width: 820px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
 }
+
+/* People in four groups (owner, 30 Nov 2026): one plain line under each group says what it means. */
+.lf-pa-group-description { margin: -4px 0 10px; font-size: 13px; line-height: 1.4; color: var(--lf-text-secondary); }
