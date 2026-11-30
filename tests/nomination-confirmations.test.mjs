@@ -34,3 +34,16 @@ test("owner's Inbox confirms their own nominations, from what is really saved", 
   assert.match(inbox, /hasn't joined yet, so hasn't been told/);
   assert.match(inbox, /You ended \$\{first\}'s nomination/);
 });
+
+test("free plan: 6 means every record; people, to-dos, help and restores are not counted; executor/attorney links are free", () => {
+  const sql = read("supabase/migrations/20261130110000_free_plan_counts_every_record.sql");
+  assert.match(sql, /FROM public\.records r[\s\S]{0,80}archived_at IS NULL/);
+  assert.match(sql, /FROM public\.section_entries s[\s\S]{0,80}section_key <> 'support'/);
+  assert.match(sql, /NOT IN \('beneficiaries', 'executors', 'tasks'\)/);
+  assert.match(sql, /CREATE TRIGGER records_enforce_record_limit BEFORE INSERT ON public\.records/);
+  assert.match(sql, /CREATE TRIGGER section_entries_enforce_record_limit BEFORE INSERT ON public\.section_entries/);
+  assert.match(sql, /d\.item_id = NEW\.id\) THEN RETURN NEW/);
+  assert.match(sql, /IN \('executor', 'power_of_attorney'\) THEN RETURN NEW/);
+  assert.doesNotMatch(sql, /\bDELETE\b|\bUPDATE public\./);
+  assert.match(read("components/sections/SectionWorkspace.tsx"), /planLimitReason\(result\.error\)[\s\S]{0,300}showPremiumSheet/);
+});

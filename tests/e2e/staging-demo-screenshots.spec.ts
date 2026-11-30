@@ -1286,7 +1286,12 @@ test("property add diag: will delete (phone)", async ({ browser }) => {
 async function setAsideForStarterLimit(keepSection: string) {
   const live = await admin.from("assets").select("id,section_key").eq("owner_user_id", userId).is("deleted_at", null).order("created_at", { ascending: false });
   const rows = (live.data ?? []) as Array<{ id: string; section_key: string }>;
-  const extra = Math.max(0, rows.length - 4);
+  // Every record counts towards the free 6 (30 Nov 2026), not just assets.
+  const [others, entries] = await Promise.all([
+    admin.from("records").select("id", { count: "exact", head: true }).eq("owner_user_id", userId).is("archived_at", null),
+    admin.from("section_entries").select("id", { count: "exact", head: true }).eq("user_id", userId).neq("section_key", "support"),
+  ]);
+  const extra = Math.max(0, rows.length + (others.count ?? 0) + (entries.count ?? 0) - 4);
   const ids = rows.filter((row) => row.section_key !== keepSection).slice(0, extra).map((row) => row.id);
   if (ids.length) await admin.from("assets").update({ deleted_at: new Date().toISOString() }).in("id", ids);
   console.log(`Diag: ${rows.length} live records; set ${ids.length} aside for this test`);
