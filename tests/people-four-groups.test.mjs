@@ -37,3 +37,10 @@ test("People screen uses the four groups and hides Invite for people only named 
   assert.match(ui, /label: "Named on records"/);
   assert.doesNotMatch(read("lib/contacts/peopleGroups.ts"), /supabase|insert|update/);
 });
+
+test("Remove person asks once: no extra page before the confirmation", () => {
+  const ui = read("components/contacts/ContactsNetworkWorkspace.tsx");
+  assert.doesNotMatch(ui, /handled by the canonical contact service/);
+  assert.match(ui, /if \(view !== "remove" \|\| removeAsked\.current\) return;[\s\S]{0,80}void removePerson\(\)/);
+  assert.match(ui, /confirmLabel: "Remove", tone: "danger" \}\)\)\) \{ onBack\(\); return; \}/);
+});
