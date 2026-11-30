@@ -29,7 +29,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ cas
   const { caseId } = await params;
   const probateCase = await getProbateCase(admin.adminClient, caseId);
   try {
-    const result = await releaseNominations(admin.adminClient, { ownerUserId: probateCase.ownerUserId, reviewerUserId: admin.access.user.id, probateCaseId: caseId });
+    // With the grant of probate the Will is added; without it, the death-confirmed stage runs again (people
+    // whose ID was verified since), still holding back the Will (owner, 30 Nov 2026).
+    const hasGrantOfProbate = probateCase.evidence.some((item) => item.evidenceType === "probate_grant");
+    const result = await releaseNominations(admin.adminClient, { ownerUserId: probateCase.ownerUserId, reviewerUserId: admin.access.user.id, probateCaseId: hasGrantOfProbate ? caseId : null });
     // The reporters' fresh ID photos were for this decision; delete them now it's made.
     const reports = await admin.adminClient.from("death_reports").select("id").eq("owner_user_id", probateCase.ownerUserId);
     await closeCaseChecks(admin.adminClient, "death_report", (reports.data ?? []).map((row) => String(row.id)), true).catch(() => null);
@@ -41,7 +44,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cas
       resourceId: caseId,
       resourceLabel: probateCase.ownerName,
       route: "/api/internal/admin/probate-cases/[caseId]/release",
-      metadata: { case_id: caseId, owner_user_id: probateCase.ownerUserId, released: result.released, waiting_for_id: result.waitingForId, not_joined: result.notJoined, decision_reason_present: true },
+      metadata: { case_id: caseId, owner_user_id: probateCase.ownerUserId, stage: hasGrantOfProbate ? "probate" : "death_confirmed", released: result.released, waiting_for_id: result.waitingForId, not_joined: result.notJoined, decision_reason_present: true },
     });
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {

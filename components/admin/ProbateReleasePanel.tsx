@@ -5,8 +5,9 @@ import { supabase } from "@/lib/supabaseClient";
 import DeathReportEvidence from "@/components/admin/DeathReportEvidence";
 
 /**
- * Probate case › Release to nominees (step 4 of the release). Available once the case is
- * approved with the grant of probate. Only ID-verified nominees are released; the rest wait.
+ * Probate case › Release to nominees. Nominees and executors were released when the death was confirmed
+ * (Will held back); this step, once the case is approved with the grant of probate, adds the Will for nominees
+ * and releases anyone still waiting. Only ID-verified people are released; the rest wait.
  */
 type Readiness = { activeNominations: number; releasedNominations: number; idVerified: number; notJoined: number };
 
@@ -60,15 +61,15 @@ export default function ProbateReleasePanel({ caseId, canDecide }: { caseId: str
         <div><dt>Ready (ID verified)</dt><dd>{readiness.idVerified}</dd></div>
         <div><dt>Not joined yet</dt><dd>{readiness.notJoined}</dd></div>
       </dl>
-      {!hasGrant ? <p className="lf-admin-muted">Release waits for the grant of probate. Add it to this case’s evidence first.</p> : null}
+      {!hasGrant ? <p className="lf-admin-muted">Nominees already see their records (not the Will) since the death was confirmed. Adding the Will waits for the grant of probate: add it to this case’s evidence first.</p> : null}
       {message ? <p className="lf-admin-muted" role="status">{message}</p> : null}
-      {canDecide && hasGrant && readiness.activeNominations > 0 ? <>
+      {canDecide && (readiness.activeNominations > 0 || (hasGrant && readiness.releasedNominations > 0)) ? <>
         <label className="lf-admin-field">Decision notes (required)
           <textarea rows={3} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="What you checked before releasing" />
         </label>
-        <label className="lf-admin-field lf-admin-check"><input type="checkbox" checked={evidenceChecked} onChange={(event) => setEvidenceChecked(event.target.checked)} />I’ve looked at the death certificate, the grant of probate and the reporter’s ID check, and I’m satisfied</label>
-        <button type="button" className="lf-admin-primary-button" disabled={busy || !reason.trim() || !evidenceChecked || readiness.idVerified === 0} onClick={() => void release()}>
-          {busy ? "Releasing…" : `Release to ${readiness.idVerified} nominee${readiness.idVerified === 1 ? "" : "s"}`}
+        <label className="lf-admin-field lf-admin-check"><input type="checkbox" checked={evidenceChecked} onChange={(event) => setEvidenceChecked(event.target.checked)} />{hasGrant ? "I’ve looked at the death certificate, the grant of probate and the reporter’s ID check, and I’m satisfied" : "I’ve looked at the death certificate and the reporter’s ID check, and I’m satisfied"}</label>
+        <button type="button" className="lf-admin-primary-button" disabled={busy || !reason.trim() || !evidenceChecked || (readiness.idVerified === 0 && !(hasGrant && readiness.releasedNominations > 0))} onClick={() => void release()}>
+          {busy ? "Releasing…" : hasGrant ? "Release, including the Will" : `Release to ${readiness.idVerified} nominee${readiness.idVerified === 1 ? "" : "s"} (Will held until probate)`}
         </button>
         {readiness.idVerified < readiness.activeNominations ? <p className="lf-admin-muted">Nominees without a verified ID stay locked. Run the release again once they’ve verified.</p> : null}
       </> : null}
