@@ -2922,6 +2922,7 @@ export default function UniversalRecordWorkspace({
       // A plan limit opens the Premium sheet in place (never a redirect; Not now keeps the form as it was).
       if (getPlanLimitRedirectHref(error) || isPlanLimitError(error)) {
         setSubmitError("You've reached the free plan's record limit. Your other records are safe.");
+        setStatus("You've reached the free plan's record limit. Your other records are safe.");
         showPremiumSheet(isTypeLimitError(error) ? "type" : "records");
       }
       pushBankSubmitTrace(`createAsset error: ${message}`);

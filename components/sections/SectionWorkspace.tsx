@@ -20,6 +20,7 @@ import Icon from "../ui/Icon";
 import { canEditRecordForViewer } from "../../lib/access-control/viewerAccess";
 import InfoTip from "../ui/InfoTip";
 import { getWorkspaceHelpMessage } from "../../lib/workspaceHelp";
+import { planLimitReason, showPremiumSheet } from "../../lib/billing/client";
 
 type SectionEntry = {
   id: string;
@@ -265,6 +266,10 @@ export default function SectionWorkspace({
         setTableUnavailable(true);
         trackClientEvent("schema.drift.detected", { relation: "section_entries", source: "workspace.save" });
         setStatus("Cannot save right now because this section table is unavailable.");
+      } else if (planLimitReason(result.error)) {
+        // Free plan: every record counts towards the 6 (owner, 30 Nov 2026). Offer Premium in place.
+        setStatus("You've reached the free plan's record limit. Your other records are safe.");
+        showPremiumSheet(planLimitReason(result.error) === "type" ? "type" : "records");
       } else {
         setStatus(`❌ Save failed: ${toSafeSupabaseMessage(result.error, "Unknown error")}`);
       }
