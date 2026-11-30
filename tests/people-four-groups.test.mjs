@@ -44,3 +44,14 @@ test("Remove person asks once: no extra page before the confirmation", () => {
   assert.match(ui, /if \(view !== "remove" \|\| removeAsked\.current\) return;[\s\S]{0,80}void removePerson\(\)/);
   assert.match(ui, /confirmLabel: "Remove", tone: "danger" \}\)\)\) \{ onBack\(\); return; \}/);
 });
+
+test("no double asks: invitations send from the button that says Send; approving a request is one tap", () => {
+  const people = read("components/contacts/ContactsNetworkWorkspace.tsx");
+  assert.match(people, /contact\.invite_status === "not_invited" && !namedOnly \? <div className="lf-pp-row-action"><button[^>]*onClick=\{\(\) => void onInvite\(\)\}/);
+  const linked = read("components/records/LinkedPeopleSection.tsx");
+  assert.doesNotMatch(linked, /confirmInvite/);
+  assert.match(linked, /void sendInvitation\(\); \}\}>\{busy \? "Sending…"/);
+  assert.match(linked, /!savedMayGetLink \? <p>\{NAMED_ONLY_EXPLANATION\}<\/p>/);
+  const requests = read("components/access-requests/AccessRequestsWorkspace.tsx");
+  assert.match(requests, /void decideOwnerRequest\(selectedRequest, "approved"\); \}\}>Approve request/);
+});
