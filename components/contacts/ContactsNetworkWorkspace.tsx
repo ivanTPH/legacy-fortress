@@ -1223,7 +1223,11 @@ function PersonDetailDrawer({
         </div>
 
         <div className="lf-person-drawer-content">
-          {managementView && managementView !== "access" ? (
+          {managementView === "remove" ? (
+            // Removing asks once, over the person's page (owner, 30 Nov 2026).
+            <PersonManagementPanel contact={contact} view="remove" ownerUserId={ownerUserId} onInvite={onInvite} inviting={inviting} onBack={() => setManagementView(null)} onNavigate={setManagementView} onSaved={onSaved} readOnly={readOnly} />
+          ) : null}
+          {managementView && managementView !== "access" && managementView !== "remove" ? (
             <PersonManagementPanel
               contact={contact}
               view={managementView}
@@ -1584,7 +1588,8 @@ function PersonManagementPanel({
   async function removePerson() {
     if (readOnly) return;
     const { ownerId } = await resolveOwner();
-    if (!ownerId || !(await confirmDialog({ title: `Remove ${contact.full_name || "this person"}?`, body: "They’re removed from People and lose anything you shared with them. A record of past activity is kept.", confirmLabel: "Remove", tone: "danger" }))) return;
+    // One question, not a page and then a question (owner, 30 Nov 2026). Cancel goes straight back.
+    if (!ownerId || !(await confirmDialog({ title: `Remove ${contact.full_name || "this person"}?`, body: "They’re removed from People and lose anything you shared with them. A record of past activity is kept.", confirmLabel: "Remove", tone: "danger" }))) { onBack(); return; }
     setSaving(true);
     try {
       await removePeopleContact(supabase, { ownerUserId: ownerId, contactId: contact.id });
@@ -1597,11 +1602,19 @@ function PersonManagementPanel({
     }
   }
 
+  const removeAsked = useRef(false);
+  useEffect(() => {
+    if (view !== "remove" || removeAsked.current) return;
+    removeAsked.current = true;
+    void removePerson();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+
   const title = view === "edit" ? `Edit ${contact.full_name || "person"}` : view === "relationship" ? `Edit ${contact.full_name || "person"}'s relationship` : view === "invitation" ? `${contact.full_name || "Person"}'s invitation` : view === "access" ? `${contact.full_name || "Person"}'s Vault access` : `Remove ${contact.full_name || "person"}`;
 
   return (
     <section className="lf-person-management-panel" aria-label={title}>
-      {view !== "access" ? <><button type="button" className="lf-person-back-button" onClick={onBack}>← Back to {contact.full_name || "person"}</button><h3 style={{ margin: 0, fontSize: 18 }}>{title}</h3></> : null}
+      {view !== "access" && view !== "remove" ? <><button type="button" className="lf-person-back-button" onClick={onBack}>← Back to {contact.full_name || "person"}</button><h3 style={{ margin: 0, fontSize: 18 }}>{title}</h3></> : null}
       {view === "edit" ? (
         <div className="lf-person-edit-form">
           <label><span>Name</span><input value={name} onChange={(event) => setName(event.target.value)} /></label>
@@ -1662,12 +1675,6 @@ function PersonManagementPanel({
             </div> : null}
             {revokeRequested && savedAccessKeys.length > 0 ? <div className="lf-pa-revoke-confirmation" role="alertdialog" aria-label="Revoke all record access" aria-modal="false"><strong>Revoke all record access?</strong><p>{contact.full_name || "This person"} will no longer see any selected records. Their contact and invitation remain.</p><div><Button variant="secondary" onClick={() => onRevokeRequestedChange(false)}>Keep access</Button><Button variant="secondary" disabled={saving || !accessCanConfigure} onClick={() => void saveAccess([])}>Confirm revoke</Button></div></div> : null}
           </>}
-        </div>
-      ) : null}
-      {view === "remove" ? (
-        <div className="lf-person-focused-panel">
-          <p style={drawerExplanationStyle}>This removes the person from People I Trust. Existing audit history is retained. Any invitation or access relationship is handled by the canonical contact service.</p>
-          <button type="button" className="lf-person-danger-button" disabled={saving} onClick={() => void removePerson()}>Remove person</button>
         </div>
       ) : null}
       {status ? <span role="status" style={drawerExplanationStyle}>{status}</span> : null}
