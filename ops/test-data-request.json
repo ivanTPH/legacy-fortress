@@ -1,7 +1,5 @@
 {
-  "requestedBy": "Ivan (owner), 29 Nov 2026 22:41: drop Bob Smith from the old executor list on 'My Will' (he isn't named on it; Jacqui Yardley and Mary Placeholder are)",
-  "mode": "drop-legacy-named",
-  "title": "My Will",
-  "names": ["Bob Smith"],
-  "run": 6
+  "requestedBy": "Ivan (owner), 30 Nov 2026 08:42: read-only check that Inbox and notifications reflect the owner's real actions (nominating Jacqui, Bob Smith's invitation)",
+  "mode": "owner-activity-audit",
+  "run": 7
 }
