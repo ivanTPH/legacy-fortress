@@ -53,7 +53,7 @@ function NominationCard({ item, onAsk }: { item: MyNomination; onAsk: () => void
         <h2>{item.ownerName}’s Vault</h2>
         <div className="lf-va-nominee-chips"><span className="lf-va-chip is-ok"><Icon name="lock_open" size={16} />Released · view only</span></div>
       </header>
-      <p>The release has been approved. Choose {item.ownerName}’s Vault in the Vault switcher to see what {name} chose to share with you. You can view, not change or delete.</p>
+      <p>The release has been approved. Choose {item.ownerName}’s Vault in the Vault switcher to see what {name} chose to share with you. You can view, not change or delete. A Will is shown once the grant of probate is confirmed, when it becomes a public document.</p>
     </article>;
   }
   if (item.releaseStage === "in_progress") {
@@ -64,7 +64,7 @@ function NominationCard({ item, onAsk }: { item: MyNomination; onAsk: () => void
       </header>
       <ol className="lf-va-release-steps" aria-label="Release steps">
         <li className="is-done"><span aria-hidden="true"><Icon name="check" size={16} /></span><div><strong>Death reported</strong></div></li>
-        <li className="is-current"><span aria-hidden="true"><Icon name="hourglass_top" size={16} /></span><div><strong>Evidence being reviewed</strong><small>Our team checks the death certificate and the grant of probate.</small></div></li>
+        <li className="is-current"><span aria-hidden="true"><Icon name="hourglass_top" size={16} /></span><div><strong>Evidence being reviewed</strong><small>Our team checks the death certificate.</small></div></li>
         <li><span aria-hidden="true">3</span><div><strong>Death verified</strong></div></li>
         <li><span aria-hidden="true">4</span><div><strong>Release approved</strong></div></li>
       </ol>

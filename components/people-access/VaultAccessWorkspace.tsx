@@ -137,7 +137,7 @@ export default function VaultAccessWorkspace({ mode = "now" }: { mode?: "now" | 
       if (nomination.status === "active") {
         out.push({
           key: `nom-${nomination.id}`, group: "later", person: who, covers, nomination,
-          kind: "After your death", condition: "After the death is verified and the grant of probate is confirmed",
+          kind: "After your death", condition: "After the death is confirmed from a death certificate",
           chips: [{ tone: "neutral", icon: "bookmark", label: "Nominated" }, identityChip(who), { tone: "neutral", icon: "lock", label: "No access now" }],
         });
       } else {
@@ -204,7 +204,7 @@ export default function VaultAccessWorkspace({ mode = "now" }: { mode?: "now" | 
       {visibleRows.length === 0 ? (
         mode === "now"
           ? <div className="lf-va-empty"><Icon name="visibility_off" size={22} /><div><strong>No one can see your records yet</strong><p>When you’re ready, choose a person and the exact records they can see. New records are never shared automatically.</p></div></div>
-          : <div className="lf-va-empty"><Icon name="bookmark" size={22} /><div><strong>No one is nominated yet</strong><p>Choose who should see your Vault after your death, and what they get. Nominating never gives access straight away: it opens only after the death is verified and probate is confirmed.</p></div></div>
+          : <div className="lf-va-empty"><Icon name="bookmark" size={22} /><div><strong>No one is nominated yet</strong><p>Choose who should see your Vault after your death, and what they get. Nominating never gives access straight away: it opens only after the death is confirmed from a death certificate. Your Will opens to them only once the grant of probate is confirmed, when it becomes public.</p></div></div>
       ) : (
         <div className="lf-va-card" role="table" aria-label={mode === "now" ? "Shared now" : "After I die"}>
           <div className="lf-va-head" role="row"><span role="columnheader">Person</span><span role="columnheader">Covers</span><span role="columnheader">Kind and condition</span><span role="columnheader">Status</span><span aria-hidden="true" /></div>
@@ -274,7 +274,7 @@ function PersonAccess({ row, snapshot, ownerId, onCancel, onWithdraw, onChanged 
           <dl>
             <div><dt>Kind</dt><dd>After your death</dd></div>
             <div><dt>Covers</dt><dd>{later.scope === "whole_vault" ? `Whole Vault${later.exceptionCount ? `, except ${later.exceptionCount} record${later.exceptionCount === 1 ? "" : "s"}` : ""}` : `${later.includeCount} selected record${later.includeCount === 1 ? "" : "s"}`}</dd></div>
-            <div><dt>Released when</dt><dd>The death is verified, the grant of probate is confirmed and the release is approved</dd></div>
+            <div><dt>Released when</dt><dd>The death is confirmed from a death certificate and their ID is checked. Your Will is held back until the grant of probate.</dd></div>
             <div><dt>{name} can</dt><dd>View only</dd></div>
             <div><dt>Told about it</dt><dd>{later.notifyPerson ? "Yes, with no record details" : "No"}</dd></div>
           </dl>
@@ -371,7 +371,7 @@ function SetupDialog({ snapshot, ownerId, onClose, onSaved, onAttorney, initialP
       ) : null}
       {step === 2 ? (
         <div className="lf-va-choice-list" role="radiogroup" aria-label="Kind of Vault access">
-          <Choice name="va-kind" checked={kind === "later"} onChange={() => setKind("later")} title="After my death" detail="Your whole Vault or selected records, released only after the death is verified and the grant of probate is confirmed." />
+          <Choice name="va-kind" checked={kind === "later"} onChange={() => setKind("later")} title="After my death" detail="Your whole Vault or selected records, view only, released once the death is confirmed from a death certificate. Your Will follows at probate." />
           <Choice name="va-kind" checked={kind === "now"} onChange={() => setKind("now")} title="Now, while I’m alive" detail="Share selected records with them now. You choose the records in Give access." />
           <Choice name="va-kind" checked={kind === "attorney"} onChange={() => setKind("attorney")} title="Under a Power of Attorney" detail="Record their legal authority. Three separate checks happen before it takes effect." />
           <Choice name="va-kind" checked={kind === "contact"} onChange={() => setKind("contact")} title="Contact only" detail="Keep them in People with no access." />
@@ -402,7 +402,7 @@ function SetupDialog({ snapshot, ownerId, onClose, onSaved, onAttorney, initialP
             <div><dt>Person</dt><dd>{person.name}{person.relationship ? ` · ${person.relationship}` : ""}</dd></div>
             <div><dt>Kind</dt><dd>After your death</dd></div>
             <div><dt>Covers</dt><dd>{scope === "whole_vault" ? `Whole Vault${chosen.length ? `, except ${chosen.length} record${chosen.length === 1 ? "" : "s"}` : ""}` : `${chosen.length} selected record${chosen.length === 1 ? "" : "s"}`}<button type="button" className="lf-va-link" onClick={() => setStep(3)}>Change</button></dd></div>
-            <div><dt>Released when</dt><dd>The death is verified, the grant of probate is confirmed and the release is approved</dd></div>
+            <div><dt>Released when</dt><dd>The death is confirmed from a death certificate and their ID is checked. Your Will is held back until the grant of probate.</dd></div>
             <div><dt>{name} can</dt><dd>View only</dd></div>
           </dl>
           <p className="lf-va-access-now"><Icon name="lock" size={18} /><span><strong>Access now: none.</strong> Confirming doesn’t let {name} see anything today.</span></p>

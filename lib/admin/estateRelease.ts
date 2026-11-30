@@ -25,7 +25,12 @@ export class EstateReleaseError extends Error {
   constructor(message: string, status = 409) { super(message); this.name = "EstateReleaseError"; this.status = status; }
 }
 
-export async function releaseNominations(client: SupabaseClient, input: { ownerUserId: string; reviewerUserId: string; probateCaseId: string }) {
+/**
+ * Two stages (owner, 30 Nov 2026): with no probate case, on a confirmed death with a death certificate,
+ * nominees get their records except the Will and executors named on the Will get the Will; with an approved
+ * probate case and the grant, nominees whose scope includes the Will get it too. The database re-checks both.
+ */
+export async function releaseNominations(client: SupabaseClient, input: { ownerUserId: string; reviewerUserId: string; probateCaseId: string | null }) {
   const { data, error } = await client.rpc("lf_release_vault_nominations", {
     p_owner_user_id: input.ownerUserId,
     p_reviewer_user_id: input.reviewerUserId,
