@@ -48,6 +48,7 @@ import { firstName, grantIsOpen, loadVaultAccess, type VaultAccessSnapshot } fro
 import { ROLE_RULES, type CollaboratorRole, type SectionKey } from "../../lib/access-control/roles";
 import { cancelWaitingInvitation, resendWaitingInvitation, toAccessActivationStatus, toCollaboratorRole } from "../../lib/contacts/invitationActions";
 import PersonAvatar, { usePeoplePhotos } from "../ui/PersonAvatar";
+import { NAMED_ONLY_EXPLANATION, PEOPLE_GROUPS, mayReceiveLink, peopleGroupsOf, type PeopleGroupFacts, type PeopleGroupKey } from "../../lib/contacts/peopleGroups";
 
 type ContactRow = {
   id: string;
@@ -126,6 +127,8 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
   const [sharingError, setSharingError] = useState(false);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
+  // Power of attorney and after-death nominations, for the four People groups (owner, 30 Nov 2026).
+  const [arrangements, setArrangements] = useState<{ attorneys: Set<string>; nominees: Set<string> }>({ attorneys: new Set(), nominees: new Set() });
   const peopleFilterRef = useRef<HTMLDetailsElement | null>(null);
   const [validationSourceText, setValidationSourceText] = useState<Record<string, string>>({});
   const [, setConfirmingValidationKey] = useState("");
@@ -171,14 +174,20 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
       if (!isMounted()) return;
       try {
         const ownerUserId = viewer.targetOwnerUserId || user.id;
-        const [loaded, invitations, grantResult] = await Promise.all([
+        const [loaded, invitations, grantResult, authorityResult, nominationResult] = await Promise.all([
           loadCanonicalContactsForOwner(supabase, ownerUserId),
           loadCanonicalContactInvitationsForOwner(supabase, ownerUserId),
           supabase.from("account_access_grants")
             .select("contact_id,linked_user_id,activation_status,permissions_override")
             .eq("owner_user_id", ownerUserId),
+          supabase.from("legal_authorities").select("person_id,status").eq("owner_user_id", ownerUserId),
+          supabase.from("vault_nominations").select("person_id,status").eq("owner_user_id", ownerUserId).eq("status", "active"),
         ]);
         if (!isMounted()) return;
+        setArrangements({
+          attorneys: new Set(((authorityResult.data ?? []) as Array<{ person_id: string; status: string }>).filter((row) => !["withdrawn", "rejected", "ended"].includes(row.status)).map((row) => row.person_id)),
+          nominees: new Set(((nominationResult.data ?? []) as Array<{ person_id: string }>).map((row) => row.person_id)),
+        });
         setContacts(mergeContactsWithInvitations(loaded as ContactRow[], invitations));
         if (grantResult.error) {
           setAccessByContact(null);
@@ -456,20 +465,25 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
     };
   }, [contacts, viewer.targetOwnerUserId]);
 
+  const factsFor = useCallback((contact: ContactRow): PeopleGroupFacts => {
+    const summary = accessByContact?.[contact.id] ?? (contact.linked_user_id ? accessByContact?.[contact.linked_user_id] : undefined);
+    return { sharedRecordCount: summary?.count ?? 0, isAttorney: arrangements.attorneys.has(contact.id), isNominee: arrangements.nominees.has(contact.id) };
+  }, [accessByContact, arrangements]);
+  // Four groups: Access now, If I can't manage, After I die, Linked only. Someone can be in more than one.
   const groupedContacts = useMemo(() => {
-    const map = new Map<string, ContactRow[]>();
-    const seenContactIds = new Set<string>();
+    const map = new Map<PeopleGroupKey, ContactRow[]>();
     const query = search.trim().toLowerCase();
-    for (const group of GROUPS) map.set(group.key, []);
+    for (const group of PEOPLE_GROUPS) map.set(group.key, []);
     for (const contact of contacts) {
-      if (seenContactIds.has(contact.id)) continue;
       if (query && !buildContactSearchText(contact).includes(query)) continue;
-      if (roleFilter === "not_invited" ? contact.invite_status !== "not_invited" : roleFilter !== "all" && resolveContactGroupKey(contact) !== roleFilter) continue;
-      seenContactIds.add(contact.id);
-      map.get(resolveContactGroupKey(contact))?.push(contact);
+      if (roleFilter === "not_invited" && (contact.invite_status !== "not_invited" || !mayReceiveLink(contact, factsFor(contact)))) continue;
+      for (const group of peopleGroupsOf(contact, factsFor(contact))) {
+        if (roleFilter !== "all" && roleFilter !== "not_invited" && roleFilter !== group) continue;
+        map.get(group)?.push(contact);
+      }
     }
     return map;
-  }, [contacts, roleFilter, search]);
+  }, [contacts, factsFor, roleFilter, search]);
   const sharingPeople = useMemo(() => {
     if (!accessByContact || !sharingResources) return [];
     const knownResources = new Set(sharingResources.map((resource) => resource.key));
@@ -696,7 +710,7 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
           {embedded ? <details ref={peopleFilterRef} className="lf-v51-people-filter">
             <summary aria-label="Filter people by role"><Icon name="tune" size={20} /><span className="lf-v51-people-tool-label">Filter</span></summary>
             <div role="group" aria-label="Filter people by role">
-              {[["all", "All"], ["executors", "Executors"], ["family", "Family"], ["advisors", "Advisers"], ["not_invited", "Not invited"]].map(([key, label]) => <button key={key} type="button" aria-pressed={roleFilter === key} onClick={() => { setRoleFilter(key); if (peopleFilterRef.current) peopleFilterRef.current.open = false; }}>{label}</button>)}
+              {[["all", "All"], ["access_now", "Access now"], ["attorney", "If I can't manage"], ["after_death", "After I die"], ["linked_only", "Linked only"], ["not_invited", "Not invited yet"]].map(([key, label]) => <button key={key} type="button" aria-pressed={roleFilter === key} onClick={() => { setRoleFilter(key); if (peopleFilterRef.current) peopleFilterRef.current.open = false; }}>{label}</button>)}
             </div>
           </details> : null}
           {embedded && !viewer.readOnly ? <Link className="lf-v51-people-add" href={`${basePath}?view=people&group=trusted_contacts&add=1`}><Icon name="person_add" size={20} /><span className="lf-v51-people-tool-label">Add person</span></Link> : null}
@@ -715,7 +729,7 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
         </div>
       </section> : null}
       {embedded && !addContactGroupKey && !sharingView ? <div className="lf-pa-role-filters lf-v51-desktop-role-filters" role="group" aria-label="Filter people by role">
-        {[["all", "All"], ["executors", "Executors"], ["family", "Family"], ["advisors", "Advisers"], ["not_invited", "Not invited"]].map(([key, label]) => <button key={key} type="button" aria-pressed={roleFilter === key} onClick={() => setRoleFilter(key)}>{label}</button>)}
+        {[["all", "All"], ["access_now", "Access now"], ["attorney", "If I can't manage"], ["after_death", "After I die"], ["linked_only", "Linked only"], ["not_invited", "Not invited yet"]].map(([key, label]) => <button key={key} type="button" aria-pressed={roleFilter === key} onClick={() => setRoleFilter(key)}>{label}</button>)}
       </div> : null}
 
       {!viewer.readOnly && addContactGroupKey ? (
@@ -763,13 +777,14 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
       {!loading && !addContactGroupKey && !sharingView ? (
         <div style={{ display: "grid", gap: 18 }}>
           {Array.from(groupedContacts.entries()).filter(([, rows]) => rows.length > 0).map(([groupKey, rows]) => {
-            const group = GROUPS.find((item) => item.key === groupKey) ?? GROUPS[0];
+            const group = PEOPLE_GROUPS.find((item) => item.key === groupKey) ?? PEOPLE_GROUPS[3];
             return (
               <section key={groupKey} aria-labelledby={`people-group-${groupKey}`}>
                 <div className="lf-pa-group-heading" style={embedded ? undefined : simpleGroupHeadingStyle}>
                   <h2 id={`people-group-${groupKey}`} style={{ margin: 0, fontSize: 16 }}>{group.label}</h2>
                   <span className="lf-pa-group-count" style={embedded ? undefined : groupCountStyle}>{rows.length}</span>
                 </div>
+                <p className="lf-pa-group-description">{group.description}</p>
                 <div style={{ display: "grid", gap: 8 }}>
                   {rows.map((contact) => {
                     const invitation = getInvitationDisplay(contact);
@@ -789,7 +804,7 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
                           return eligibility === "eligible" ? `${summary.readOnly ? "View" : "Can edit"} ${summary.count} ${summary.count === 1 ? "record" : "records"}` : "No active access";
                         })();
                     return (
-                      <article key={contact.id} className="lf-contact-row lf-contact-summary-row lf-pa-person-row" data-selected={selectedContactId === contact.id}>
+                      <article key={`${groupKey}:${contact.id}`} className="lf-contact-row lf-contact-summary-row lf-pa-person-row" data-selected={selectedContactId === contact.id}>
                         <button type="button" className="lf-pa-person-open" onClick={(event) => openContact(contact.id, groupKey, event.currentTarget)} aria-label={`Open ${contact.full_name || "person"}`}>
                           <span className="lf-contact-summary-person">
                             <PersonAvatar className="lf-contact-avatar lf-v3-person-avatar" name={contact.full_name || "LF"} photoUrl={peoplePhotos[contact.id]} />
@@ -805,6 +820,7 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
                               const status = sharing ? { tone: "success", icon: "visibility", label: access.replace(/^View /, "Can see ") }
                                 : contact.linked_user_id ? { tone: "success", icon: "check_circle", label: "Joined" }
                                 : contact.invite_status === "invite_sent" ? { tone: invitation.tone, icon: invitation.icon, label: "Invited, not joined yet" }
+                                : contact.invite_status === "not_invited" && !mayReceiveLink(contact, factsFor(contact)) ? { tone: "neutral", icon: "link", label: "Named on records" }
                                 : { tone: invitation.tone, icon: invitation.icon, label: invitation.label };
                               return <span className="lf-people-status-chip lf-pa-one-status" data-tone={status.tone}><Icon name={status.icon} size={14} />{status.label}</span>;
                             })()}
@@ -812,7 +828,7 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
                           <Icon name="chevron_right" size={18} className="lf-pa-row-chevron" />
                         </button>
                         <div className="lf-contact-summary-action">
-                          {contact.invite_status === "not_invited" && contact.email && !viewer.readOnly ? (
+                          {contact.invite_status === "not_invited" && contact.email && !viewer.readOnly && mayReceiveLink(contact, factsFor(contact)) ? (
                             <button
                               type="button"
                               className="lf-contact-invite-button"
@@ -869,6 +885,7 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
           ownerUserId={viewer.targetOwnerUserId || null}
           onInvite={() => sendExistingContactInvite(selectedContactRow)}
           inviting={sendingInviteId === selectedContactRow.id}
+          namedOnly={!mayReceiveLink(selectedContactRow, factsFor(selectedContactRow))}
           onSaved={() => { window.dispatchEvent(new CustomEvent("lf:contacts-updated")); void loadContacts(); }}
           pendingRequestId={pendingByContact[selectedContactRow.id] ?? null}
           unified={embedded}
@@ -1149,7 +1166,9 @@ function PersonDetailDrawer({
   unified,
   initialAccess,
   onClose,
+  namedOnly = false,
 }: {
+  namedOnly?: boolean;
   contact: ContactRow;
   readOnly: boolean;
   ownerUserId: string | null;
@@ -1209,6 +1228,7 @@ function PersonDetailDrawer({
               contact={contact}
               view={managementView}
               ownerUserId={ownerUserId}
+              namedOnly={namedOnly}
               onInvite={onInvite}
               inviting={inviting}
               onBack={() => setManagementView(null)}
@@ -1258,7 +1278,9 @@ function PersonManagementPanel({
   onSaved,
   revokeRequested = false,
   onRevokeRequestedChange = () => {},
+  namedOnly = false,
 }: {
+  namedOnly?: boolean;
   contact: ContactRow;
   view: "edit" | "relationship" | "invitation" | "access" | "remove";
   ownerUserId: string | null;
@@ -1598,9 +1620,10 @@ function PersonManagementPanel({
       ) : null}
       {view === "invitation" ? (
         <div className="lf-person-focused-panel">
+          {namedOnly && contact.invite_status === "not_invited" ? <span style={drawerExplanationStyle}>{NAMED_ONLY_EXPLANATION} To give them access now, use Share; to name them for after your death, use After I die.</span> : null}
           <span style={drawerExplanationStyle}>{contact.invite_status === "invite_sent" ? "Status: Awaiting response" : ["failed", "not_delivered"].includes(contact.invite_status) ? "The invitation was not delivered. You can retry using the existing invitation." : contact.invite_status === "expired" ? "The invitation expired. You can send a new request using the existing invitation." : "This person is recorded but has not been invited."}</span>
           {contact.email ? <span style={drawerContactLineStyle}>{contact.email}</span> : <span style={drawerExplanationStyle}>Add an email address in Edit details before sending an invitation.</span>}
-          {contact.invite_status === "not_invited" && contact.email ? <button type="button" style={rowPrimaryActionStyle} disabled={readOnly || inviting} onClick={() => void onInvite()}>{inviting ? "Sending…" : "Send invitation"}</button> : null}
+          {contact.invite_status === "not_invited" && contact.email && !namedOnly ? <button type="button" style={rowPrimaryActionStyle} disabled={readOnly || inviting} onClick={() => void onInvite()}>{inviting ? "Sending…" : "Send invitation"}</button> : null}
           {(["invite_sent", "failed", "not_delivered", "expired"].includes(contact.invite_status)) ? <button type="button" style={rowPrimaryActionStyle} disabled={saving || !contact.email} onClick={() => void resendInvitation()}>Resend invitation</button> : null}
           {contact.invite_status === "invite_sent" ? <button type="button" style={rowSecondaryActionStyle} disabled={saving} onClick={() => void updateInvitation("revoked")}>Cancel invitation</button> : null}
         </div>

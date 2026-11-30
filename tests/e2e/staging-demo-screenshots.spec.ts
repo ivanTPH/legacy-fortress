@@ -1596,3 +1596,33 @@ test("property add diag: possession photo (phone)", async ({ browser }) => {
     await context.close();
   }
 });
+
+// Owner request (30 Nov 2026): People in four groups; only executors, advisers, attorneys, nominees and people
+// with access now are offered a link. Read only.
+test("property add diag: people four groups (phone)", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    page.on("pageerror", (error) => console.log(`People diag pageerror: ${String(error).slice(0, 300)}`));
+    await signIn(page);
+    await page.goto(`${BASE_URL}/people-access?view=people`, { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(3000);
+    const headings = (await page.locator("main section h2").allInnerTexts()).map((text) => text.trim());
+    const rows = await page.locator(".lf-pa-person-row").evaluateAll((items) => items.map((item) => ({
+      name: item.querySelector("strong")?.textContent?.trim() ?? "",
+      status: item.querySelector(".lf-pa-one-status")?.textContent?.trim() ?? "",
+      invite: Boolean(item.querySelector(".lf-contact-invite-button")),
+    })));
+    console.log(`People diag groups: ${JSON.stringify(headings)}`);
+    console.log(`People diag rows: ${JSON.stringify(rows).slice(0, 1500)}`);
+    await shoot(page, "people-diag-1-groups");
+    await page.mouse.wheel(0, 900);
+    await page.waitForTimeout(500);
+    await shoot(page, "people-diag-2-groups-more");
+    expect(headings.some((text) => /Access now|If I can't manage|After I die|Linked only/i.test(text)), "the four groups should show").toBeTruthy();
+  } finally {
+    await context.close();
+  }
+});
