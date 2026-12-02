@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { closeCaseChecks, findCaseCheck } from "../identity-verification/service.ts";
+import { loadUseRequestsForReview, type UseRequestForReview } from "../attorney/useRequests.ts";
 
 /**
  * Power of Attorney review (Platform Admin, server only; admin client = service role).
@@ -35,6 +36,10 @@ export type LegalAuthorityReviewItem = {
   reviews: Array<{ action: string; messageToOwner: string | null; createdAt: string }>;
   /** The attorney's fresh ID check for this authority (owner decision 31 Oct 2026). */
   freshCheck: { id: string; status: string; createdAt: string } | null;
+  /** The attorney's requests to act, with evidence of need (2 Dec 2026). */
+  useRequests: UseRequestForReview[];
+  /** Records the attorney opened in the owner's Vault: dates only, never record names (2 Dec 2026). */
+  views: { count: number; recent: string[] };
 };
 
 export class LegalAuthorityActionError extends Error {
@@ -81,6 +86,7 @@ export async function loadLegalAuthorities(client: AnySupabaseClient, options: {
   const documentIds = rows.filter((row) => row.document_type === "document").map((row) => row.document_id);
   const attachmentIds = rows.filter((row) => row.document_type === "attachment").map((row) => row.document_id);
 
+  const useRequests = await loadUseRequestsForReview(client, ids).catch(() => new Map<string, UseRequestForReview[]>());
   const [profiles, contacts, privateRows, reviews, documents, attachments] = await Promise.all([
     client.from("user_profiles").select("user_id,display_name").in("user_id", ownerIds),
     client.from("contacts").select("id,full_name,linked_user_id").in("id", personIds),
@@ -90,6 +96,9 @@ export async function loadLegalAuthorities(client: AnySupabaseClient, options: {
     attachmentIds.length ? client.from("attachments").select("id,file_name").in("id", attachmentIds) : Promise.resolve({ data: [], error: null }),
   ]);
   const linkedIds = [...new Set((contacts.data ?? []).map((row) => row.linked_user_id).filter(Boolean))] as string[];
+  const viewRows = linkedIds.length
+    ? await client.from("linked_record_views").select("owner_user_id,viewer_user_id,viewed_at").in("viewer_user_id", linkedIds).in("owner_user_id", ownerIds).order("viewed_at", { ascending: false }).limit(2000)
+    : { data: [] as Array<{ owner_user_id: string; viewer_user_id: string; viewed_at: string }> };
   const identity = linkedIds.length
     ? await client.from("identity_assurance_states").select("user_id,identity_level,expires_at").in("user_id", linkedIds)
     : { data: [] as Array<{ user_id: string; identity_level: number; expires_at: string | null }>, error: null };
@@ -130,6 +139,12 @@ export async function loadLegalAuthorities(client: AnySupabaseClient, options: {
       reviews: (reviews.data ?? []).filter((review) => review.authority_id === row.id)
         .map((review) => ({ action: review.action, messageToOwner: review.message_to_owner, createdAt: review.created_at })),
       freshCheck: null,
+      useRequests: useRequests.get(row.id) ?? [],
+      views: (() => {
+        const mine = ((viewRows.data ?? []) as Array<{ owner_user_id: string; viewer_user_id: string; viewed_at: string }>)
+          .filter((view) => view.owner_user_id === row.owner_user_id && view.viewer_user_id === person?.linked_user_id);
+        return { count: mine.length, recent: mine.slice(0, 10).map((view) => view.viewed_at) };
+      })(),
     } satisfies LegalAuthorityReviewItem;
   });
 }

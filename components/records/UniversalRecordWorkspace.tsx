@@ -1395,6 +1395,13 @@ export default function UniversalRecordWorkspace({
     return items;
   }, [categoryFilter, isPossessions, recordStatusFilter, records, search, sortBy]);
   const selectedRecord = selectedWorkspaceRecordId ? records.find((row) => row.id === selectedWorkspaceRecordId) ?? null : null;
+  // Someone viewing your Vault (attorney, adviser, released nominee): log the record they opened (2 Dec 2026).
+  // The database logs only records their active access covers; the owner sees the log in Vault access.
+  const viewedOwnerId = viewer.mode === "linked" ? (viewer as { targetOwnerUserId?: string | null }).targetOwnerUserId ?? null : null;
+  useEffect(() => {
+    if (!viewedOwnerId || !selectedRecord?.id) return;
+    void supabase.rpc("lf_log_linked_view", { p_owner_user_id: viewedOwnerId, p_kind: usesCanonicalAssets ? "asset" : "record", p_record_id: selectedRecord.id }).then(() => undefined, () => undefined);
+  }, [viewedOwnerId, selectedRecord?.id, usesCanonicalAssets]);
   const selectedBankNickname = isBankCategory && selectedRecord
     ? normalizeBankAssetRow({
         title: selectedRecord.title,

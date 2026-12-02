@@ -8365,3 +8365,19 @@ a.lf-pp-item:hover { background: var(--lf-interaction-hover, #F6EFEA); }
 
 /* People in four groups (owner, 30 Nov 2026): one plain line under each group says what it means. */
 .lf-pa-group-description { margin: -4px 0 10px; font-size: 13px; line-height: 1.4; color: var(--lf-text-secondary); }
+
+/* Attorney requests (2 Dec 2026): attorney asks to act with evidence; owner can object. */
+.lf-va-nominee .lf-va-card { padding: 14px 16px; display: grid; gap: 10px; }
+.lf-va-nominee .lf-va-card > header { display: flex; gap: 12px; align-items: flex-start; }
+.lf-va-nominee .lf-va-card > header small { display: block; color: var(--lf-text-secondary); }
+.lf-va-nominee .lf-va-card > p { margin: 0; }
+.lf-va-field { display: grid; gap: 6px; margin: 0 0 14px; font-weight: var(--lf-weight-semibold); }
+.lf-va-field textarea, .lf-va-field input[type="file"] { font: inherit; font-size: 16px; font-weight: normal; }
+.lf-va-field textarea { padding: 10px 12px; border: 1px solid var(--lf-border-control, var(--lf-border)); border-radius: 10px; }
+.lf-va-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.lf-admin-poa-requests { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.lf-admin-poa-requests li { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--lf-border); }
+.lf-admin-poa-requests li:first-child { border-top: 0; }
+.lf-admin-poa-requests p { margin: 0; white-space: pre-wrap; }
+.lf-va-subrecords { display: grid; gap: 6px; margin: -2px 0 4px 28px; }
+.lf-va-record.is-sub { padding-top: 8px; padding-bottom: 8px; }

@@ -83,6 +83,8 @@ export default function WorkspaceSwitcher({
   const [session, setSession] = useState<WorkspaceSession | null>(null);
   const [linkedFortresses, setLinkedFortresses] = useState<LinkedFortressSummary[]>([]);
   const [nominations, setNominations] = useState<MyNomination[]>([]);
+  // Powers of Attorney naming this person that aren't in effect yet (2 Dec 2026). Opens nothing; leads to /attorney.
+  const [attorneyFor, setAttorneyFor] = useState<string[]>([]);
   const [suggestionOwners, setSuggestionOwners] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLElement | null>(null);
@@ -142,6 +144,14 @@ export default function WorkspaceSwitcher({
       // Nominations for later open nothing; the switcher only shows that they exist (va-r5).
       const nominated = user ? await loadMyNominations(supabase) : [];
       if (mounted) setNominations(nominated.filter((item) => item.status === "active"));
+      try {
+        const token = user ? (await supabase.auth.getSession()).data.session?.access_token : null;
+        const res = token ? await fetch("/api/attorney/authorities", { headers: { Authorization: `Bearer ${token}` } }) : null;
+        const json = res?.ok ? ((await res.json()) as { authorities?: Array<{ ownerName: string; active: boolean }> }) : null;
+        if (mounted) setAttorneyFor((json?.authorities ?? []).filter((item) => !item.active).map((item) => item.ownerName));
+      } catch {
+        if (mounted) setAttorneyFor([]);
+      }
       // Owners who let this person suggest documents (V5.2 7a). Opens nothing of theirs.
       const [targets, mine] = user ? await Promise.all([loadSuggestionTargets(supabase), loadMySuggestions(supabase, user.id)]) : [[], []];
       const owners = new Map<string, string>();
@@ -179,8 +189,9 @@ export default function WorkspaceSwitcher({
     : null;
   const hasMultipleContexts = workspaces.length > 1;
   const nominatedOnly = customerOnly ? nominations : [];
+  const attorneyOnly = customerOnly ? attorneyFor : [];
   const suggestionEntry = customerOnly && suggestionOwners.length > 0;
-  const singleCustomerContext = customerOnly && !hasMultipleContexts && linkedFortresses.length === 0 && nominatedOnly.length === 0;
+  const singleCustomerContext = customerOnly && !hasMultipleContexts && linkedFortresses.length === 0 && nominatedOnly.length === 0 && attorneyOnly.length === 0;
   const plainCurrentContext = singleCustomerContext && !founderTestLauncherAvailable && !mobileContextOnly;
   const activeRole = activeWorkspace?.roleContext ?? primaryRole;
 
@@ -292,7 +303,7 @@ export default function WorkspaceSwitcher({
     window.location.assign(href);
   }
 
-  if ((!session && !alwaysShow) || (session && !hasMultipleContexts && linkedFortresses.length === 0 && nominatedOnly.length === 0 && !alwaysShow)) return null;
+  if ((!session && !alwaysShow) || (session && !hasMultipleContexts && linkedFortresses.length === 0 && nominatedOnly.length === 0 && attorneyOnly.length === 0 && !alwaysShow)) return null;
 
   const currentContent = <>
     {mobileContextOnly ? null : branded ? <BrandGlyph /> : <span className="lf-workspace-icon" aria-hidden="true"><Icon name={iconForWorkspace(activeWorkspace?.id ?? "application")} size={16} /></span>}
@@ -331,7 +342,7 @@ export default function WorkspaceSwitcher({
             {mobileContextOnly ? <div className="lf-workspace-mobile-back"><button type="button" onClick={() => { setOpen(false); triggerRef.current?.focus(); }}><Icon name="chevron_left" size={20} /> {drawerEntry ? "Menu" : "My Vault"}</button></div> : null}
             <div className="lf-workspace-menu-heading">
               <span>{customerOnly ? "Switch Vault" : "Switch context"}</span>
-              <small>{customerOnly ? `${linkedFortresses.length + nominatedOnly.length} linked` : `${workspaces.length + linkedFortresses.length} available`}</small>
+              <small>{customerOnly ? `${linkedFortresses.length + nominatedOnly.length + attorneyOnly.length} linked` : `${workspaces.length + linkedFortresses.length} available`}</small>
             </div>
             {!customerOnly ? <div className="lf-workspace-session-summary">
               <span>Signed in as <strong>{session.displayName}</strong></span>
@@ -344,7 +355,7 @@ export default function WorkspaceSwitcher({
                 <span><strong>My Vault</strong><small>Owner</small></span>
                 {!activeLinkedFortress ? <Icon name="check_circle" size={20} /> : null}
               </Link> : null}
-              {linkedFortresses.length || nominatedOnly.length ? <div className="lf-workspace-menu-heading"><span>Fortresses you&apos;re linked to</span></div> : null}
+              {linkedFortresses.length || nominatedOnly.length || attorneyOnly.length ? <div className="lf-workspace-menu-heading"><span>Fortresses you&apos;re linked to</span></div> : null}
               {linkedFortresses.map((linked) => (
                 <Link key={linked.grantId} href={`/contact-wallet?grant=${encodeURIComponent(linked.grantId)}`} className={activeLinkedFortress?.grantId === linked.grantId ? "is-active" : ""} aria-current={activeLinkedFortress?.grantId === linked.grantId ? "page" : undefined} onClick={() => { setStoredLinkedGrantId(linked.grantId); closeAfterSelection(); }}>
                   <Icon name={linked.accessState === "estate_locked" ? "lock" : linked.accessState === "released" ? "lock_open" : "verified_user"} size={20} />
@@ -356,6 +367,12 @@ export default function WorkspaceSwitcher({
                 <Link key={`nominated-${index}`} href="/vault-nominations" className="lf-workspace-nominated" onClick={closeAfterSelection}>
                   <Icon name="lock" size={20} />
                   <span><strong>{item.ownerName}</strong><small>You&apos;re nominated · Locked until release</small></span>
+                </Link>
+              ))}
+              {attorneyOnly.map((ownerName, index) => (
+                <Link key={`attorney-${index}`} href="/attorney" className="lf-workspace-nominated" onClick={closeAfterSelection}>
+                  <Icon name="gavel" size={20} />
+                  <span><strong>{ownerName}</strong><small>You&apos;re their attorney · Not in effect</small></span>
                 </Link>
               ))}
               {suggestionEntry ? <Link href="/suggestions" className="lf-workspace-nominated" onClick={closeAfterSelection}>

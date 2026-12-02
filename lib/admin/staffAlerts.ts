@@ -55,7 +55,13 @@ export async function countWaiting(client: SupabaseClient, kind: StaffAlertKind)
   const head = { count: "exact" as const, head: true };
   const n = async (query: PromiseLike<{ count: number | null; error: unknown }>) => { try { const r = await query; return r.error ? 0 : r.count ?? 0; } catch { return 0; } };
   if (kind === "id_check") return n(client.from("identity_verification_requests").select("id", head).eq("status", "review_required"));
-  if (kind === "poa_check") return n(client.from("legal_authorities").select("id", head).in("status", ["pending_check", "needs_attention"]));
+  if (kind === "poa_check") {
+    const [checks, requests] = await Promise.all([
+      n(client.from("legal_authorities").select("id", head).in("status", ["pending_check", "needs_attention"])),
+      n(client.from("legal_authority_use_requests").select("id", head).eq("status", "submitted")),
+    ]);
+    return checks + requests;
+  }
   if (kind === "death_report") {
     const [reports, cases] = await Promise.all([
       n(client.from("death_reports").select("id", head).eq("status", "submitted")),

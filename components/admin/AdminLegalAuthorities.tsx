@@ -32,6 +32,8 @@ type Authority = {
   document: { type: string; id: string; fileName: string } | null;
   reviews: Array<{ action: string; messageToOwner: string | null; createdAt: string }>;
   freshCheck?: { id: string; status: string; createdAt: string } | null;
+  views?: { count: number; recent: string[] };
+  useRequests?: Array<{ id: string; status: string; statement: string; createdAt: string; ownerObjectedAt: string | null; reviewNote: string | null; evidence: Array<{ id: string; fileName: string }> }>;
 };
 
 type Action = "confirm" | "needs_attention" | "reject" | "activate" | "end";
@@ -166,6 +168,34 @@ export default function AdminLegalAuthorities({ authFetch, resourceId, capabilit
     await load();
   }
 
+  // Attorney's request to act with evidence of need (2 Dec 2026). Approving switches the authority on in the same
+  // step; the database re-checks the ID check, registration and areas.
+  async function decideRequest(item: Authority, requestId: string, decision: "approve" | "decline") {
+    if (!reason.trim()) { setNotice("Add decision notes first."); return; }
+    setBusy(`request-${decision}`);
+    setNotice("");
+    const res = await authFetch(`/api/internal/admin/legal-authorities/${encodeURIComponent(item.id)}/use-requests/${encodeURIComponent(requestId)}`, {
+      method: "POST",
+      body: JSON.stringify({ decision, reason, messageToAttorney: messageToOwner }),
+    });
+    const json = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; activation?: { ok: boolean; message?: string } | null };
+    setBusy("");
+    if (!res.ok || !json.ok) { setNotice(json.message || "That didn’t save. Try again."); return; }
+    setReason("");
+    setMessageToOwner("");
+    setNotice(decision === "decline" ? "Declined. The attorney has been told." : json.activation?.ok ? "Approved and switched on. The attorney can now see the chosen areas, view only." : `Approved. Not switched on yet: ${json.activation?.message ?? "check the steps above"}.`);
+    await load();
+  }
+
+  async function openEvidence(item: Authority, requestId: string, evidenceId: string) {
+    setBusy("evidence");
+    const res = await authFetch(`/api/internal/admin/legal-authorities/${encodeURIComponent(item.id)}/use-requests/${encodeURIComponent(requestId)}/evidence/${encodeURIComponent(evidenceId)}`);
+    const json = (await res.json().catch(() => ({}))) as { ok?: boolean; signedUrl?: string; message?: string };
+    setBusy("");
+    if (!res.ok || !json.ok || !json.signedUrl) { setNotice(json.message || "The file couldn’t be opened."); return; }
+    window.open(json.signedUrl, "_blank", "noopener,noreferrer");
+  }
+
   async function openDocument(item: Authority) {
     setBusy("document");
     const res = await authFetch(`/api/internal/admin/legal-authorities/${encodeURIComponent(item.id)}/document`);
@@ -182,7 +212,7 @@ export default function AdminLegalAuthorities({ authFetch, resourceId, capabilit
     const checks = [
       { title: "The attorney proves who they are", ok: item.attorneyIdVerified && Boolean(item.freshCheck), detail: !item.attorneyJoined ? "Not joined yet" : !item.attorneyIdVerified ? "Joined · ID not verified yet" : item.freshCheck ? "ID verified · fresh check ready to look at below" : item.activatedAt ? "ID verified" : "ID verified · waiting for their fresh check for this authority" },
       { title: "We check the authority", ok: item.status === "confirmed", detail: item.status === "confirmed" ? "Confirmed" : stage.label },
-      { title: "It can be used now", ok: Boolean(item.activatedAt), detail: item.activatedAt ? `Active since ${formatDate(item.activatedAt)}` : item.usableWhen === "lacks_capacity_only" ? "Only if the owner lacks mental capacity: confirm capacity evidence before activating" : "With the owner’s agreement: confirm with the owner before activating" },
+      { title: "It can be used now", ok: Boolean(item.activatedAt), detail: item.activatedAt ? `Active since ${formatDate(item.activatedAt)}` : item.usableWhen === "lacks_capacity_only" ? ((item.useRequests ?? []).some((r) => r.status === "approved") ? "Evidence of need approved" : (item.useRequests ?? []).some((r) => r.status === "submitted") ? "The attorney has asked to act: look at their evidence below" : "Only if the owner lacks mental capacity: waiting for the attorney to ask, with evidence") : "With the owner’s agreement: confirm with the owner before activating" },
     ];
     return <div className="lf-admin-detail">
       <header className="lf-admin-detail-head">
@@ -203,6 +233,23 @@ export default function AdminLegalAuthorities({ authFetch, resourceId, capabilit
               </li>)}
             </ol>
           </section>
+          {(item.useRequests ?? []).length ? <section className="lf-admin-table-card" aria-labelledby="poa-requests-title">
+            <h2 id="poa-requests-title">Requests to act</h2>
+            <ol className="lf-admin-poa-requests">
+              {(item.useRequests ?? []).map((request) => <li key={request.id}>
+                <div><strong>{request.status === "submitted" ? "Waiting for a decision" : request.status === "objected" ? "The owner objected" : request.status === "approved" ? "Approved" : request.status === "declined" ? "Declined" : "Withdrawn"}</strong><small>{formatDate(request.createdAt)}{request.ownerObjectedAt ? ` · owner objected ${formatDate(request.ownerObjectedAt)}` : ""}</small></div>
+                <p>{request.statement}</p>
+                <div className="lf-admin-row-actions">
+                  {request.evidence.map((file) => <button key={file.id} type="button" className="lf-admin-row-button" disabled={busy === "evidence" || !canReview} onClick={() => void openEvidence(item, request.id, file.id)}>Open {file.fileName}</button>)}
+                  {request.status === "submitted" && canDecide ? <>
+                    <button type="button" className="lf-admin-primary-button" disabled={Boolean(busy) || !reason.trim()} title={reason.trim() ? undefined : "Add decision notes in the Decision panel first"} onClick={() => void decideRequest(item, request.id, "approve")}>{busy === "request-approve" ? "Approving…" : "Approve and switch on"}</button>
+                    <button type="button" className="lf-admin-row-button" disabled={Boolean(busy) || !reason.trim()} onClick={() => void decideRequest(item, request.id, "decline")}>{busy === "request-decline" ? "Declining…" : "Decline"}</button>
+                  </> : null}
+                </div>
+              </li>)}
+            </ol>
+            <p className="lf-admin-muted">The owner was told when the request arrived and can object. Approving switches the authority on: view only, the areas above, never the Will.</p>
+          </section> : null}
           {item.freshCheck && item.freshCheck.status === "review_required" ? <IdentityReviewCompare requestId={item.freshCheck.id} canDecide={canDecide} title="Attorney’s fresh ID check" /> : null}
           <section className="lf-admin-table-card" aria-labelledby="poa-details-title">
             <h2 id="poa-details-title">Authority</h2>
@@ -215,6 +262,11 @@ export default function AdminLegalAuthorities({ authFetch, resourceId, capabilit
               {item.withdrawnAt ? <div><dt>Withdrawn</dt><dd>{formatDate(item.withdrawnAt)}<small>{item.withdrawnReason ?? ""}</small></dd></div> : null}
             </dl>
           </section>
+          {item.views && item.views.count ? <section className="lf-admin-table-card" aria-labelledby="poa-views-title">
+            <h2 id="poa-views-title">Records opened by the attorney</h2>
+            <p className="lf-admin-muted">{item.views.count} record view{item.views.count === 1 ? "" : "s"}. The owner sees which records in their Vault; here only the times are shown.</p>
+            <ol className="lf-admin-poa-requests">{item.views.recent.map((at, index) => <li key={index}><small>{formatDate(at)}</small></li>)}</ol>
+          </section> : null}
           <details className="lf-admin-table-card lf-admin-history">
             <summary><h2>Review history</h2><span>{item.reviews.length} event{item.reviews.length === 1 ? "" : "s"}</span></summary>
             <ol>
