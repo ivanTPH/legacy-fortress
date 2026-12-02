@@ -1682,3 +1682,35 @@ test("property add diag: ask once (phone)", async ({ browser }) => {
     await context.close();
   }
 });
+
+// Owner request (2 Dec 2026): attorney pages load on a phone. Read only, synthetic account.
+test("property add diag: attorney pages (phone)", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(String(error).slice(0, 200)));
+    await signIn(page);
+    for (const [path, name] of [["/attorney", "attorney-1-acting"], ["/authority-requests", "attorney-2-requests"], ["/people-access?view=shared", "attorney-3-vault-access"]] as const) {
+      await page.goto(`${BASE_URL}${path}`, { waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+      await page.waitForTimeout(2500);
+      console.log(`Attorney diag ${path}: heading=${JSON.stringify((await page.locator("main h1").allInnerTexts()).slice(0, 1))} text=${JSON.stringify((await page.locator("main").innerText()).slice(0, 220))}`);
+      await shoot(page, name);
+    }
+    const api = await page.evaluate(async () => {
+      const raw = Object.keys(localStorage).find((key) => key.includes("auth-token"));
+      const token = raw ? JSON.parse(localStorage.getItem(raw) ?? "{}").access_token : "";
+      const res = await fetch("/api/attorney/authorities", { headers: { Authorization: `Bearer ${token}` } });
+      return { status: res.status, body: (await res.text()).slice(0, 200) };
+    });
+    console.log(`Attorney diag api: ${JSON.stringify(api)} pageerrors=${JSON.stringify(errors)}`);
+    const views = await admin.from("linked_record_views").select("id", { count: "exact", head: true });
+    const requests = await admin.from("legal_authority_use_requests").select("id", { count: "exact", head: true });
+    console.log(`Attorney diag tables: views=${views.error ? views.error.message : "ok"} requests=${requests.error ? requests.error.message : "ok"}`);
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
