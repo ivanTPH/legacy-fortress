@@ -377,7 +377,7 @@ export default function WorkspaceSwitcher({
               ))}
               {suggestionEntry ? <Link href="/suggestions" className="lf-workspace-nominated" onClick={closeAfterSelection}>
                   <Icon name="edit_note" size={20} />
-                  <span><strong>Suggested documents</strong><small>{suggestionOwners.filter(Boolean).length === 1 ? `For ${suggestionOwners.filter(Boolean)[0]}’s records` : "Documents you’ve sent for approval"}</small></span>
+                  <span><strong>Suggestions</strong><small>{suggestionOwners.filter(Boolean).length === 1 ? `For ${suggestionOwners.filter(Boolean)[0]}’s records` : "Documents you’ve sent for approval"}</small></span>
                 </Link> : null}
               <p className="lf-workspace-customer-note">Partner and Admin never appear here. They&apos;re separate sign-ins.</p>
             </div> : workspaces.map((workspace) => (
