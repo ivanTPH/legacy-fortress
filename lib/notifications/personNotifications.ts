@@ -37,6 +37,8 @@ export function describePersonNotification(kind: string, ownerName: string | nul
     case "early_access_answered": return { title: "Your request was answered", detail: `${first} has answered your request.`, icon: "mark_email_read", group: "people" };
     case "more_evidence_requested": return { title: "We need a little more evidence", detail: `Our team needs something else before going further with ${first}’s Vault. Open the report to add it.`, icon: "upload_file", group: "people" };
     case "attorney_check_requested": return { title: "Confirm it’s you", detail: `To act under ${first}’s Power of Attorney, take a fresh photo of your ID and a live selfie.`, icon: "badge", group: "security" };
+    case "authority_use_requested": return { title: `${who} asked to act under your Power of Attorney`, detail: "They sent evidence that you can’t manage your affairs. Nothing opens unless our team approves it. If you can still manage, you can object.", icon: "gavel", group: "people" };
+    case "authority_use_answered": return { title: "Your request to act was answered", detail: `Open it to see the decision about ${first}’s Power of Attorney.`, icon: "mark_email_read", group: "people" };
     case "identity_approved": return { title: "Your ID is verified", detail: "Our team checked your photos. Your check lasts a year.", icon: "verified_user", group: "security" };
     case "record_link_added": return { title: `${first} added you to a record`, detail: `Nothing new is shared with you. You’ll be told if ${first} shares something.`, icon: "link", group: "people" };
     case "suggestion_pending": return { title: `${who} suggested a document`, detail: "It needs your approval. Open your Inbox to review it.", icon: "edit_note", group: "records" };

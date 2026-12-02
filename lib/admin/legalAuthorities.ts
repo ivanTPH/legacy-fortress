@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { closeCaseChecks, findCaseCheck } from "../identity-verification/service.ts";
+import { loadUseRequestsForReview, type UseRequestForReview } from "../attorney/useRequests.ts";
 
 /**
  * Power of Attorney review (Platform Admin, server only; admin client = service role).
@@ -35,6 +36,8 @@ export type LegalAuthorityReviewItem = {
   reviews: Array<{ action: string; messageToOwner: string | null; createdAt: string }>;
   /** The attorney's fresh ID check for this authority (owner decision 31 Oct 2026). */
   freshCheck: { id: string; status: string; createdAt: string } | null;
+  /** The attorney's requests to act, with evidence of need (2 Dec 2026). */
+  useRequests: UseRequestForReview[];
 };
 
 export class LegalAuthorityActionError extends Error {
@@ -81,6 +84,7 @@ export async function loadLegalAuthorities(client: AnySupabaseClient, options: {
   const documentIds = rows.filter((row) => row.document_type === "document").map((row) => row.document_id);
   const attachmentIds = rows.filter((row) => row.document_type === "attachment").map((row) => row.document_id);
 
+  const useRequests = await loadUseRequestsForReview(client, ids).catch(() => new Map<string, UseRequestForReview[]>());
   const [profiles, contacts, privateRows, reviews, documents, attachments] = await Promise.all([
     client.from("user_profiles").select("user_id,display_name").in("user_id", ownerIds),
     client.from("contacts").select("id,full_name,linked_user_id").in("id", personIds),
@@ -130,6 +134,7 @@ export async function loadLegalAuthorities(client: AnySupabaseClient, options: {
       reviews: (reviews.data ?? []).filter((review) => review.authority_id === row.id)
         .map((review) => ({ action: review.action, messageToOwner: review.message_to_owner, createdAt: review.created_at })),
       freshCheck: null,
+      useRequests: useRequests.get(row.id) ?? [],
     } satisfies LegalAuthorityReviewItem;
   });
 }

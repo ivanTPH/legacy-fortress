@@ -125,7 +125,11 @@ export async function loadAdminInbox(client: AnyClient, options: { days?: number
       waiting("identity_verification_requests", "user_id", "status", ["review_required"]),
       waiting("verification_requests", "owner_user_id", "request_status", ["pending", "submitted"]),
     ]).then(([current, older]) => current + older),
-    waiting("legal_authorities", "owner_user_id", "status", ["pending_check", "needs_attention"]),
+    // Attorneys asking to act with evidence of need wait here too (2 Dec 2026).
+    Promise.all([
+      waiting("legal_authorities", "owner_user_id", "status", ["pending_check", "needs_attention"]),
+      waiting("legal_authority_use_requests", "owner_user_id", "status", ["submitted"]),
+    ]).then(([checks, requests]) => checks + requests),
     // Death reports waiting for review count here too (23 Nov 2026).
     Promise.all([
       waiting("probate_cases", "owner_user_id", "status", ["submitted", "needs_information", "under_review"]),
@@ -136,7 +140,7 @@ export async function loadAdminInbox(client: AnyClient, options: { days?: number
   const stamp = new Date(now).toISOString();
   const needs: Array<[number, string, string, string, string]> = [
     [queues[0], "verification", "person waiting for a verification review", "people waiting for a verification review", "/admin/verification"],
-    [queues[1], "authorities", "Power of Attorney waiting for a check", "Powers of Attorney waiting for a check", "/admin/authorities"],
+    [queues[1], "authorities", "Power of Attorney waiting for a check or decision", "Powers of Attorney waiting for a check or decision", "/admin/authorities"],
     [queues[2], "probate", "death report or estate case waiting for review", "death reports or estate cases waiting for review", "/admin/probate"],
     [queues[3], "support", "open support request", "open support requests", "/admin/support"],
   ];
