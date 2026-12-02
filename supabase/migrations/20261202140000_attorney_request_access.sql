@@ -1,5 +1,7 @@
 -- Attorneys ask for access with evidence of need (owner, 30 Nov and 2 Dec 2026: "the attorney can do this and gain
--- access to only records outlined in the attorney document such as finances however they can not edit it").
+-- access to only records outlined in the attorney document such as finances however they can not edit it";
+-- 2 Dec 13:36 approved: Finances by default with categories the owner can leave out, Property only if ticked,
+-- the Power of Attorney document itself visible, and every view logged for the owner and the review team).
 --
 --   * An attorney whose Power of Attorney is "only if I lack capacity" sends a request with evidence (for example
 --     a doctor's letter). It goes to the review team. The owner is told at once and can object.
@@ -7,8 +9,14 @@
 --     authority, view only. Wills are never included (unchanged).
 --   * A lasting or enduring power of attorney recorded as not registered with the Office of the Public Guardian
 --     can't be used (it must be registered before use).
---   * A health and welfare LPA is not about money or property, so it never opens financial, property, business,
---     digital or possessions records.
+--   * What an attorney sees (live, view only, gone the moment the authority ends):
+--       - property and financial affairs (and enduring/general/other): every Finances record except categories the
+--         owner left out; Property records only if the owner ticked Property; never business, digital, possessions,
+--         personal or legal records, and never the Will;
+--       - health and welfare: no records at all;
+--       - always the Power of Attorney document itself (and only that record from Legal).
+--   * Each record an attorney or other linked person opens is logged; the owner can see the log, and so can the
+--     review team.
 --
 -- Requests and evidence are written only by the server (service role). The owner and the attorney can read their
 -- own requests; evidence files are seen only by the review team.
@@ -90,7 +98,116 @@ REVOKE ALL ON FUNCTION lf_vault_access_private.notify_authority_use_request() FR
 CREATE TRIGGER legal_authority_use_requests_notify AFTER INSERT OR UPDATE OF status ON public.legal_authority_use_requests
   FOR EACH ROW EXECUTE FUNCTION lf_vault_access_private.notify_authority_use_request();
 
--- 3. Activation follows the authority's own terms.
+-- 3. What an authority covers. Finances by default (minus categories the owner left out), Property only if ticked,
+--    nothing for health and welfare, plus the record holding the Power of Attorney document.
+ALTER TABLE public.legal_authorities ADD COLUMN excluded_categories text[] NOT NULL DEFAULT '{}'::text[]
+  CHECK (cardinality(excluded_categories) <= 30);
+
+CREATE FUNCTION lf_vault_access_private.authority_allows(p_type text, p_areas text[], p_excluded text[], p_section text, p_category text)
+RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
+  SELECT p_type <> 'lpa_health_welfare' AND (
+       (COALESCE(p_section, '') = 'finances' AND 'finances' = ANY(p_areas) AND NOT (COALESCE(p_category, '') = ANY(COALESCE(p_excluded, '{}'::text[]))))
+    OR (COALESCE(p_section, '') = 'property' AND 'property' = ANY(p_areas))
+  );
+$$;
+
+-- The asset or record that holds the Power of Attorney document ('asset'|'record', id).
+CREATE FUNCTION lf_vault_access_private.authority_document_parent(p_authority_id uuid)
+RETURNS TABLE (kind text, id uuid) LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT 'asset', d.asset_id FROM public.legal_authorities la JOIN public.documents d ON d.id = la.document_id AND d.owner_user_id = la.owner_user_id
+    WHERE la.id = p_authority_id AND la.document_type = 'document' AND d.asset_id IS NOT NULL
+  UNION ALL
+  SELECT 'record', t.record_id FROM public.legal_authorities la JOIN public.attachments t ON t.id = la.document_id AND t.owner_user_id = la.owner_user_id
+    WHERE la.id = p_authority_id AND la.document_type = 'attachment';
+$$;
+REVOKE ALL ON FUNCTION lf_vault_access_private.authority_document_parent(uuid) FROM PUBLIC, anon, authenticated;
+
+CREATE FUNCTION lf_vault_access_private.authority_scope(p_authority_id uuid)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  WITH la AS (SELECT * FROM public.legal_authorities WHERE id = p_authority_id),
+  parent AS (SELECT * FROM lf_vault_access_private.authority_document_parent(p_authority_id))
+  SELECT jsonb_build_object(
+    'asset_ids', COALESCE((SELECT jsonb_agg(DISTINCT x) FROM (
+        SELECT a.id::text AS x FROM public.assets a, la WHERE a.owner_user_id = la.owner_user_id AND a.deleted_at IS NULL
+          AND lf_vault_access_private.authority_allows(la.authority_type, la.scope_areas, la.excluded_categories, a.section_key, a.category_key)
+        UNION SELECT p.id::text FROM parent p WHERE p.kind = 'asset') s), '[]'::jsonb),
+    'record_ids', COALESCE((SELECT jsonb_agg(DISTINCT x) FROM (
+        SELECT r.id::text AS x FROM public.records r, la WHERE r.owner_user_id = la.owner_user_id AND r.archived_at IS NULL
+          AND lf_vault_access_private.authority_allows(la.authority_type, la.scope_areas, la.excluded_categories, r.section_key, r.category_key)
+        UNION SELECT p.id::text FROM parent p WHERE p.kind = 'record') s), '[]'::jsonb)
+  );
+$$;
+REVOKE ALL ON FUNCTION lf_vault_access_private.authority_scope(uuid) FROM PUBLIC, anon, authenticated;
+
+-- Categories left out can only be added to (scope only ever narrows), like the areas.
+CREATE FUNCTION lf_vault_access_private.guard_authority_exclusions()
+RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+  IF NOT (NEW.excluded_categories @> OLD.excluded_categories) THEN
+    RAISE EXCEPTION 'Categories left out can only be added to' USING ERRCODE = '22023';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER legal_authorities_guard_exclusions BEFORE UPDATE OF excluded_categories ON public.legal_authorities
+  FOR EACH ROW EXECUTE FUNCTION lf_vault_access_private.guard_authority_exclusions();
+
+-- New or changed records keep active attorney grants in step (replaces the area-based version).
+CREATE OR REPLACE FUNCTION lf_vault_access_private.sync_authority_record()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_key text := CASE WHEN TG_TABLE_NAME = 'assets' THEN 'asset_ids' ELSE 'record_ids' END;
+  v_kind text := CASE WHEN TG_TABLE_NAME = 'assets' THEN 'asset' ELSE 'record' END;
+  v_removed boolean := (to_jsonb(NEW) ->> CASE WHEN TG_TABLE_NAME = 'assets' THEN 'deleted_at' ELSE 'archived_at' END) IS NOT NULL;
+  g record;
+  v_ids jsonb;
+BEGIN
+  FOR g IN
+    SELECT gr.id, gr.permissions_override, la.id AS authority_id, la.authority_type, la.scope_areas, la.excluded_categories
+    FROM public.account_access_grants gr
+    JOIN public.legal_authorities la ON la.id = gr.source_id AND la.owner_user_id = gr.owner_user_id
+    WHERE gr.source = 'legal_authority' AND gr.owner_user_id = NEW.owner_user_id AND gr.activation_status = 'active'
+      AND la.status = 'confirmed' AND la.activated_at IS NOT NULL
+  LOOP
+    v_ids := COALESCE(g.permissions_override -> v_key, '[]'::jsonb) - NEW.id::text;
+    IF NOT v_removed AND (
+         lf_vault_access_private.authority_allows(g.authority_type, g.scope_areas, g.excluded_categories, NEW.section_key, NEW.category_key)
+      OR EXISTS (SELECT 1 FROM lf_vault_access_private.authority_document_parent(g.authority_id) p WHERE p.kind = v_kind AND p.id = NEW.id)
+      OR COALESCE(g.permissions_override -> 'previous_grant' -> 'override' -> v_key, '[]'::jsonb) ? NEW.id::text) THEN
+      v_ids := v_ids || to_jsonb(NEW.id::text);
+    END IF;
+    IF v_ids IS DISTINCT FROM COALESCE(g.permissions_override -> v_key, '[]'::jsonb) THEN
+      UPDATE public.account_access_grants SET permissions_override = jsonb_set(permissions_override, ARRAY[v_key], v_ids), updated_at = timezone('utc', now())
+        WHERE id = g.id;
+    END IF;
+  END LOOP;
+  RETURN NULL;
+END;
+$$;
+
+-- Narrowing an active authority (areas or categories) narrows the grant at once.
+CREATE FUNCTION lf_vault_access_private.sync_authority_scope_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_scope jsonb;
+BEGIN
+  IF NEW.status = 'confirmed' AND NEW.activated_at IS NOT NULL
+     AND (NEW.scope_areas, NEW.excluded_categories) IS DISTINCT FROM (OLD.scope_areas, OLD.excluded_categories) THEN
+    v_scope := lf_vault_access_private.authority_scope(NEW.id);
+    UPDATE public.account_access_grants
+      SET permissions_override = lf_vault_access_private.merge_previous_ids(permissions_override || jsonb_build_object(
+            'asset_ids', v_scope -> 'asset_ids', 'record_ids', v_scope -> 'record_ids')),
+          updated_at = timezone('utc', now())
+      WHERE source = 'legal_authority' AND source_id = NEW.id AND owner_user_id = NEW.owner_user_id AND activation_status = 'active';
+  END IF;
+  RETURN NULL;
+END;
+$$;
+REVOKE ALL ON FUNCTION lf_vault_access_private.sync_authority_scope_change() FROM PUBLIC, anon, authenticated;
+-- Runs after the existing sync (alphabetical order), so its ids are the final ones.
+CREATE TRIGGER legal_authorities_sync_scope_v2 AFTER UPDATE OF scope_areas, excluded_categories ON public.legal_authorities
+  FOR EACH ROW EXECUTE FUNCTION lf_vault_access_private.sync_authority_scope_change();
+
+-- 4. Activation follows the authority's own terms.
 CREATE OR REPLACE FUNCTION public.lf_activate_legal_authority(p_authority_id uuid, p_reviewer_user_id uuid)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
@@ -132,16 +249,16 @@ BEGIN
   IF public.lf_vault_lifecycle_state(v_auth.owner_user_id) <> 'OWNER_ACTIVE' THEN
     RAISE EXCEPTION 'A Power of Attorney cannot start after a death has been reported' USING ERRCODE = '22023';
   END IF;
-  v_areas := array_remove(v_auth.scope_areas, 'legal');
-  -- Health and welfare is not about money or property: only the profile area can open.
-  IF v_auth.authority_type = 'lpa_health_welfare' THEN
-    v_areas := ARRAY(SELECT a FROM unnest(v_areas) a WHERE a = 'profile');
+  v_areas := ARRAY(SELECT a FROM unnest(v_auth.scope_areas) a WHERE a IN ('finances', 'property'));
+  IF v_auth.authority_type = 'lpa_health_welfare' THEN v_areas := '{}'::text[]; END IF;
+  v_scope := lf_vault_access_private.authority_scope(v_auth.id);
+  IF jsonb_array_length(v_scope -> 'asset_ids') + jsonb_array_length(v_scope -> 'record_ids') = 0 THEN
+    RAISE EXCEPTION 'The authority covers no records and has no document' USING ERRCODE = '22023';
   END IF;
-  IF COALESCE(array_length(v_areas, 1), 0) = 0 THEN RAISE EXCEPTION 'The authority covers no areas' USING ERRCODE = '22023'; END IF;
-  v_scope := lf_vault_access_private.authority_scope_ids(v_auth.owner_user_id, v_areas);
 
   v_override := jsonb_build_object('scope', 'legal_authority', 'authority_id', v_auth.id, 'areas', to_jsonb(v_areas),
-      'allowed_sections', to_jsonb(v_areas), 'read_only', true, 'no_billing', true, 'no_owner_settings', true,
+      'allowed_sections', to_jsonb(v_areas || CASE WHEN EXISTS (SELECT 1 FROM lf_vault_access_private.authority_document_parent(v_auth.id)) THEN ARRAY['legal'] ELSE '{}'::text[] END),
+      'read_only', true, 'no_billing', true, 'no_owner_settings', true,
       'asset_ids', v_scope -> 'asset_ids', 'record_ids', v_scope -> 'record_ids', 'activated_at', v_now);
   SELECT * INTO v_existing FROM public.account_access_grants
     WHERE owner_user_id = v_auth.owner_user_id AND linked_user_id = v_linked AND assigned_role = 'power_of_attorney'
@@ -178,3 +295,43 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.lf_activate_legal_authority(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.lf_activate_legal_authority(uuid, uuid) TO service_role;
+
+-- 5. Who opened what: every record a linked person (attorney, adviser, nominee after release) opens is logged.
+CREATE TABLE public.linked_record_views (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  viewer_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  grant_id uuid REFERENCES public.account_access_grants(id) ON DELETE SET NULL,
+  grant_source text,
+  record_kind text NOT NULL CHECK (record_kind IN ('asset', 'record')),
+  record_id uuid NOT NULL,
+  viewed_at timestamptz NOT NULL DEFAULT timezone('utc', now())
+);
+CREATE INDEX linked_record_views_owner_idx ON public.linked_record_views (owner_user_id, viewed_at DESC);
+CREATE INDEX linked_record_views_viewer_idx ON public.linked_record_views (viewer_user_id, viewed_at DESC);
+ALTER TABLE public.linked_record_views ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.linked_record_views FROM anon, authenticated;
+GRANT SELECT ON public.linked_record_views TO authenticated;
+CREATE POLICY linked_record_views_owner_select ON public.linked_record_views
+  FOR SELECT TO authenticated USING (owner_user_id = auth.uid());
+
+-- Called by the viewer's app when they open a record. Logs only a record their active grant actually covers.
+CREATE FUNCTION public.lf_log_linked_view(p_owner_user_id uuid, p_kind text, p_record_id uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE v_grant public.account_access_grants%ROWTYPE;
+BEGIN
+  IF auth.uid() IS NULL OR auth.uid() = p_owner_user_id OR p_kind NOT IN ('asset', 'record') THEN RETURN; END IF;
+  SELECT * INTO v_grant FROM public.account_access_grants g
+    WHERE g.owner_user_id = p_owner_user_id AND g.linked_user_id = auth.uid() AND g.activation_status = 'active'
+      AND COALESCE(g.permissions_override -> (p_kind || '_ids'), '[]'::jsonb) ? p_record_id::text
+    ORDER BY g.updated_at DESC LIMIT 1;
+  IF NOT FOUND THEN RETURN; END IF;
+  -- One line per record per viewer per 10 minutes, so browsing back and forth doesn't flood the log.
+  IF EXISTS (SELECT 1 FROM public.linked_record_views v WHERE v.viewer_user_id = auth.uid() AND v.record_id = p_record_id
+             AND v.viewed_at > timezone('utc', now()) - interval '10 minutes') THEN RETURN; END IF;
+  INSERT INTO public.linked_record_views (owner_user_id, viewer_user_id, grant_id, grant_source, record_kind, record_id)
+    VALUES (p_owner_user_id, auth.uid(), v_grant.id, v_grant.source, p_kind, p_record_id);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.lf_log_linked_view(uuid, text, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.lf_log_linked_view(uuid, text, uuid) TO authenticated;

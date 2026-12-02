@@ -202,14 +202,27 @@ export const AUTHORITY_CHOICES: Array<{ value: AuthorityType; title: string; det
 ];
 
 /** What each type could ever cover. Owners can only narrow this. Wills are never included (owner decision 5). */
+// What an attorney can be shown (owner, 2 Dec 2026): Finances by default (categories can be left out), Property only
+// if ticked, nothing else. Health and welfare shows only the Power of Attorney document. The database enforces this.
 export const AUTHORITY_AREAS: Record<AuthorityType, string[]> = {
-  lpa_property_finance: ["finances", "property", "business"],
-  enduring_poa: ["finances", "property", "business"],
-  general_poa: ["finances", "property", "business"],
-  // Owner decision 8 is open: health and welfare covers profile details only until it's decided.
-  lpa_health_welfare: ["profile"],
-  other: ["finances", "property", "business", "digital", "possessions"],
+  lpa_property_finance: ["finances", "property"],
+  enduring_poa: ["finances", "property"],
+  general_poa: ["finances", "property"],
+  lpa_health_welfare: [],
+  other: ["finances", "property"],
 };
+export const AUTHORITY_DEFAULT_AREAS: Record<AuthorityType, string[]> = {
+  lpa_property_finance: ["finances"], enduring_poa: ["finances"], general_poa: ["finances"], lpa_health_welfare: [], other: ["finances"],
+};
+export const FINANCE_CATEGORIES: ReadonlyArray<{ key: string; label: string }> = [
+  { key: "bank", label: "Bank accounts" },
+  { key: "investments", label: "Investments and ISAs" },
+  { key: "pensions", label: "Pensions" },
+  { key: "insurance", label: "Insurance" },
+  { key: "debts", label: "Loans, mortgages and debts" },
+  { key: "cards", label: "Cards" },
+  { key: "direct-debits", label: "Direct debits" },
+];
 
 export const AREA_LABEL: Record<string, string> = { profile: "Profile", finances: "Finances", legal: "Legal", property: "Property", business: "Business", digital: "Digital", possessions: "Possessions" };
 
@@ -230,7 +243,7 @@ export async function loadAuthorityDocuments(client: SupabaseClient, ownerUserId
 
 export async function recordLegalAuthority(client: SupabaseClient, ownerUserId: string, input: {
   personId: string; authorityType: AuthorityType; registered: "yes" | "no" | "unknown"; registrationRef: string;
-  usableWhen: "with_consent" | "lacks_capacity_only"; document: AuthorityDocument; areas: string[];
+  usableWhen: "with_consent" | "lacks_capacity_only"; document: AuthorityDocument; areas: string[]; excludedCategories?: string[];
 }) {
   const vault = await client.from("wallets").select("id").eq("owner_user_id", ownerUserId).eq("status", "active").order("created_at").limit(1).maybeSingle();
   if (vault.error || !vault.data) throw new Error("Your Vault isn’t ready yet.");
@@ -245,6 +258,7 @@ export async function recordLegalAuthority(client: SupabaseClient, ownerUserId: 
     document_type: input.document.type,
     document_id: input.document.id,
     scope_areas: input.areas.filter((area) => allowed.includes(area)),
+    excluded_categories: (input.excludedCategories ?? []).filter((key) => FINANCE_CATEGORIES.some((item) => item.key === key)),
     created_by: ownerUserId,
   }).select("id").single();
   if (inserted.error) throw new Error(inserted.error.message);

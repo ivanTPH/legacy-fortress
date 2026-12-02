@@ -32,6 +32,7 @@ type Authority = {
   document: { type: string; id: string; fileName: string } | null;
   reviews: Array<{ action: string; messageToOwner: string | null; createdAt: string }>;
   freshCheck?: { id: string; status: string; createdAt: string } | null;
+  views?: { count: number; recent: string[] };
   useRequests?: Array<{ id: string; status: string; statement: string; createdAt: string; ownerObjectedAt: string | null; reviewNote: string | null; evidence: Array<{ id: string; fileName: string }> }>;
 };
 
@@ -261,6 +262,11 @@ export default function AdminLegalAuthorities({ authFetch, resourceId, capabilit
               {item.withdrawnAt ? <div><dt>Withdrawn</dt><dd>{formatDate(item.withdrawnAt)}<small>{item.withdrawnReason ?? ""}</small></dd></div> : null}
             </dl>
           </section>
+          {item.views && item.views.count ? <section className="lf-admin-table-card" aria-labelledby="poa-views-title">
+            <h2 id="poa-views-title">Records opened by the attorney</h2>
+            <p className="lf-admin-muted">{item.views.count} record view{item.views.count === 1 ? "" : "s"}. The owner sees which records in their Vault; here only the times are shown.</p>
+            <ol className="lf-admin-poa-requests">{item.views.recent.map((at, index) => <li key={index}><small>{formatDate(at)}</small></li>)}</ol>
+          </section> : null}
           <details className="lf-admin-table-card lf-admin-history">
             <summary><h2>Review history</h2><span>{item.reviews.length} event{item.reviews.length === 1 ? "" : "s"}</span></summary>
             <ol>

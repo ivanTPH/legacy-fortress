@@ -8379,3 +8379,5 @@ a.lf-pp-item:hover { background: var(--lf-interaction-hover, #F6EFEA); }
 .lf-admin-poa-requests li { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--lf-border); }
 .lf-admin-poa-requests li:first-child { border-top: 0; }
 .lf-admin-poa-requests p { margin: 0; white-space: pre-wrap; }
+.lf-va-subrecords { display: grid; gap: 6px; margin: -2px 0 4px 28px; }
+.lf-va-record.is-sub { padding-top: 8px; padding-bottom: 8px; }

@@ -11,7 +11,8 @@ import { supabase } from "../../lib/supabaseClient";
 import { planLimitReason, showPremiumSheet } from "../../lib/billing/client";
 import {
   AREA_LABEL,
-  AUTHORITY_AREAS,
+  AUTHORITY_DEFAULT_AREAS,
+  FINANCE_CATEGORIES,
   AUTHORITY_CHOICES,
   AUTHORITY_LABEL,
   loadAuthorityDocuments,
@@ -286,7 +287,7 @@ function PersonAccess({ row, snapshot, ownerId, onCancel, onWithdraw, onChanged 
           <p>{AUTHORITY_LABEL[authority.authorityType] ?? "Legal authority"} · {authority.usableWhen === "lacks_capacity_only" ? "only if you lack mental capacity" : "with your agreement"}</p>
           <div className="lf-va-fact-row"><span>{name}’s identity</span><Chip {...identityChip(person)} /></div>
           <div className="lf-va-fact-row"><span>The authority</span><Chip tone={authority.status === "confirmed" ? "ok" : "wait"} icon={authority.status === "confirmed" ? "check_circle" : "hourglass_top"} label={authority.status === "confirmed" ? "Confirmed" : authority.status === "needs_attention" ? "Needs attention" : "Being checked"} /></div>
-          <div className="lf-va-fact-row"><span>Could see</span><span>{authority.scopeAreas.map((area) => AREA_LABEL[area] ?? area).join(", ") || "No areas"}</span></div>
+          <div className="lf-va-fact-row"><span>Could see</span><span>{authority.authorityType === "lpa_health_welfare" ? "The Power of Attorney document only" : `${authority.scopeAreas.filter((area) => area === "finances" || area === "property").map((area) => AREA_LABEL[area] ?? area).join(", ") || "No records"}, and the Power of Attorney document`}</span></div>
           {authority.reviewMessage ? <p className="lf-va-review-message"><Icon name="support_agent" size={18} /><span><strong>From our review team</strong>{authority.reviewMessage}</span></p> : null}
           {authority.activatedAt ? <p className="lf-va-muted">{name} can see these areas now, view only. Withdrawing stops it at once.</p> : null}
           {withdrawing ? (
@@ -303,6 +304,7 @@ function PersonAccess({ row, snapshot, ownerId, onCancel, onWithdraw, onChanged 
         <div className="lf-va-fact-row"><span>Identity</span><Chip {...identityChip(person)} /></div>
       </section>
       {person ? <AccessHistory personId={person.id} revision={snapshot} /> : null}
+      {person ? <ViewLog personId={person.id} ownerId={ownerId} name={name} /> : null}
       <p className="lf-va-note"><Icon name="info" size={18} />Nominations, invitations and ID checks never give access. Access opens only when you share records, or after an approved release.</p>
       <div className="lf-va-panel-footer">
         {person ? <Link className="lf-va-secondary" href={`/people-access?view=people&contact=${encodeURIComponent(person.id)}`}>Open person</Link> : <span />}
@@ -440,19 +442,19 @@ function AttorneyDialog({ snapshot, ownerId, personId, onClose, onSaved }: { sna
   const [reference, setReference] = useState("");
   const [usableWhen, setUsableWhen] = useState<"with_consent" | "lacks_capacity_only" | "">("");
   const [areas, setAreas] = useState<string[]>([]);
+  const [excluded, setExcluded] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => { if (step === 2 && documents === null) void loadAuthorityDocuments(supabase, ownerId).then(setDocuments).catch(() => setDocuments([])); }, [step, documents, ownerId]);
-  const allowed = type ? AUTHORITY_AREAS[type] : [];
   const document = (documents ?? []).find((item) => `${item.type}:${item.id}` === documentKey);
   const healthWelfare = type === "lpa_health_welfare";
-  const chooseType = (value: AuthorityType) => { setType(value); setAreas(AUTHORITY_AREAS[value]); if (value === "lpa_health_welfare") setUsableWhen("lacks_capacity_only"); };
+  const chooseType = (value: AuthorityType) => { setType(value); setAreas(AUTHORITY_DEFAULT_AREAS[value]); setExcluded([]); if (value === "lpa_health_welfare") setUsableWhen("lacks_capacity_only"); };
 
   async function save() {
     if (!type || !document || !registered || !(usableWhen || healthWelfare)) return;
     setSaving(true); setError("");
     try {
-      await recordLegalAuthority(supabase, ownerId, { personId, authorityType: type, registered, registrationRef: reference, usableWhen: (usableWhen || "lacks_capacity_only") as "with_consent" | "lacks_capacity_only", document, areas });
+      await recordLegalAuthority(supabase, ownerId, { personId, authorityType: type, registered, registrationRef: reference, usableWhen: (usableWhen || "lacks_capacity_only") as "with_consent" | "lacks_capacity_only", document, areas, excludedCategories: excluded });
       void tellStaff("poa_check"); // staff who check authorities are told one is waiting (23 Nov 2026)
       await onSaved(`${name}’s authority is recorded. It isn’t in effect yet.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Couldn’t record the authority."); }
@@ -491,14 +493,17 @@ function AttorneyDialog({ snapshot, ownerId, personId, onClose, onSaved }: { sna
       ) : null}
       {step === 3 ? (
         <div className="lf-va-step">
-          <p className="lf-va-muted">Ticked to match this authority. You can untick areas. You can’t add areas it doesn’t cover.</p>
-          <div className="lf-va-records">
-            {Object.keys(AREA_LABEL).filter((area) => area !== "legal").map((area) => {
-              const covered = allowed.includes(area);
-              return <label key={area} className={`lf-va-record${covered ? "" : " is-disabled"}`}><input type="checkbox" disabled={!covered} checked={covered && areas.includes(area)} onChange={() => setAreas((current) => current.includes(area) ? current.filter((item) => item !== area) : [...current, area])} /><span><strong>{AREA_LABEL[area]}</strong><small>{covered ? "Covered by this authority" : "Not covered by this authority"}</small></span></label>;
-            })}
-          </div>
-          <p className="lf-va-note"><Icon name="info" size={18} />An attorney can’t make or change your Will, so Wills are never included.</p>
+          {healthWelfare ? <p className="lf-va-note"><Icon name="info" size={18} />A health and welfare authority isn’t about money or property, so {name} won’t see any of your records. They can open the Power of Attorney document itself.</p> : <>
+            <p className="lf-va-muted">{name} sees these live, view only, so they can deal with banks and others using the Power of Attorney. Untick anything you’d rather keep out.</p>
+            <div className="lf-va-records">
+              <label className="lf-va-record"><input type="checkbox" checked={areas.includes("finances")} onChange={() => setAreas((current) => current.includes("finances") ? current.filter((item) => item !== "finances") : [...current, "finances"])} /><span><strong>Finances</strong><small>Included by default</small></span></label>
+              {areas.includes("finances") ? <div className="lf-va-subrecords">{FINANCE_CATEGORIES.map((item) => (
+                <label key={item.key} className="lf-va-record is-sub"><input type="checkbox" checked={!excluded.includes(item.key)} onChange={() => setExcluded((current) => current.includes(item.key) ? current.filter((key) => key !== item.key) : [...current, item.key])} /><span><strong>{item.label}</strong></span></label>
+              ))}</div> : null}
+              <label className="lf-va-record"><input type="checkbox" checked={areas.includes("property")} onChange={() => setAreas((current) => current.includes("property") ? current.filter((item) => item !== "property") : [...current, "property"])} /><span><strong>Property</strong><small>Tick to include, for example if your home may need to be sold or let</small></span></label>
+            </div>
+          </>}
+          <p className="lf-va-note"><Icon name="info" size={18} />Never included: business, digital accounts, possessions, personal records and your Will. {name} can always open the Power of Attorney document itself.</p>
         </div>
       ) : null}
       {step === 4 ? (
@@ -514,7 +519,7 @@ function AttorneyDialog({ snapshot, ownerId, personId, onClose, onSaved }: { sna
             <div><dt>Attorney</dt><dd>{person?.name}{person?.relationship ? ` · ${person.relationship}` : ""}</dd></div>
             <div><dt>Authority</dt><dd>{AUTHORITY_LABEL[type]}{registered === "yes" ? " · registered" : registered === "no" ? " · not registered yet" : ""}</dd></div>
             <div><dt>Can be used</dt><dd>{usableWhen === "with_consent" && !healthWelfare ? "With your agreement" : "Only if you lack mental capacity"}</dd></div>
-            <div><dt>Could see</dt><dd>{areas.map((area) => AREA_LABEL[area]).join(", ") || "No areas"} · view only<button type="button" className="lf-va-link" onClick={() => setStep(3)}>Change</button></dd></div>
+            <div><dt>Could see</dt><dd>{healthWelfare ? "The Power of Attorney document only" : `${[areas.includes("finances") ? `Finances${excluded.length ? ` (not ${FINANCE_CATEGORIES.filter((item) => excluded.includes(item.key)).map((item) => item.label.toLowerCase()).join(", ")})` : ""}` : "", areas.includes("property") ? "Property" : ""].filter(Boolean).join(", ") || "No records"}, and the Power of Attorney document`} · view only<button type="button" className="lf-va-link" onClick={() => setStep(3)}>Change</button></dd></div>
           </dl>
           <p className="lf-va-access-now"><Icon name="lock" size={18} /><span><strong>Access now: none.</strong> Recording the authority doesn’t let {name} see anything. It starts only after the checks.</span></p>
           {error ? <p className="lf-va-error" role="alert">{error}</p> : null}
@@ -524,7 +529,7 @@ function AttorneyDialog({ snapshot, ownerId, personId, onClose, onSaved }: { sna
         {step > 1 ? <button type="button" className="lf-va-secondary" onClick={() => setStep(step - 1)}>Back</button> : <span />}
         {step === 1 ? <button type="button" className="lf-va-primary" disabled={!type} onClick={() => setStep(2)}>Continue</button> : null}
         {step === 2 ? <button type="button" className="lf-va-primary" disabled={!document || !registered || !(usableWhen || healthWelfare)} onClick={() => setStep(3)}>Continue</button> : null}
-        {step === 3 ? <button type="button" className="lf-va-primary" disabled={areas.length === 0} onClick={() => setStep(4)}>Continue</button> : null}
+        {step === 3 ? <button type="button" className="lf-va-primary" onClick={() => setStep(4)}>Continue</button> : null}
         {step === 4 ? <button type="button" className="lf-va-primary" onClick={() => setStep(5)}>Continue</button> : null}
         {step === 5 ? <button type="button" className="lf-va-primary" disabled={saving} onClick={() => void save()}>{saving ? "Recording…" : "Record authority"}</button> : null}
       </div>
@@ -703,6 +708,37 @@ function AccessHistory({ personId, revision }: { personId: string; revision: unk
   </details>;
 }
 
+/** What this person has opened in your Vault (2 Dec 2026): every record view by an attorney or other linked person. */
+function ViewLog({ personId, ownerId, name }: { personId: string; ownerId: string; name: string }) {
+  const [items, setItems] = useState<Array<{ title: string; at: string }> | null>(null);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const contact = await supabase.from("contacts").select("linked_user_id").eq("id", personId).eq("owner_user_id", ownerId).maybeSingle();
+      const viewer = (contact.data as { linked_user_id?: string | null } | null)?.linked_user_id;
+      if (!viewer) { if (active) setItems([]); return; }
+      const views = await supabase.from("linked_record_views").select("record_kind,record_id,viewed_at").eq("owner_user_id", ownerId).eq("viewer_user_id", viewer).order("viewed_at", { ascending: false }).limit(50);
+      const rows = (views.data ?? []) as Array<{ record_kind: "asset" | "record"; record_id: string; viewed_at: string }>;
+      const assetIds = rows.filter((row) => row.record_kind === "asset").map((row) => row.record_id);
+      const recordIds = rows.filter((row) => row.record_kind === "record").map((row) => row.record_id);
+      const [assets, records] = await Promise.all([
+        assetIds.length ? supabase.from("assets").select("id,title").in("id", assetIds) : Promise.resolve({ data: [] }),
+        recordIds.length ? supabase.from("records").select("id,title").in("id", recordIds) : Promise.resolve({ data: [] }),
+      ]);
+      const titles = new Map<string, string>([...((assets.data ?? []) as Array<{ id: string; title: string | null }>), ...((records.data ?? []) as Array<{ id: string; title: string | null }>)].map((row) => [row.id, row.title || "A record"]));
+      if (active) setItems(rows.map((row) => ({ title: titles.get(row.record_id) ?? "A record you’ve since removed", at: row.viewed_at })));
+    })();
+    return () => { active = false; };
+  }, [personId, ownerId]);
+  if (!items || !items.length) return null;
+  return <details className="lf-va-fact lf-va-history">
+    <summary><strong>What {name} has opened</strong><small>{items.length} view{items.length === 1 ? "" : "s"}</small></summary>
+    <ol>{items.map((item, index) => <li key={index}>
+      <Icon name="visibility" size={18} />
+      <span><strong>{item.title}</strong><small>{new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(item.at))}</small></span>
+    </li>)}</ol>
+  </details>;
+}
 
 function EarlyAccessDialog({ request, snapshot, ownerId, onClose, onAnswered }: { request: EarlyAccessRequest; snapshot: VaultAccessSnapshot; ownerId: string; onClose: () => void; onAnswered: (message: string) => Promise<void> }) {
   const person = snapshot.people.find((item) => item.id === request.personId);
