@@ -9,7 +9,7 @@ import DeathReportEvidence from "@/components/admin/DeathReportEvidence";
  * (Will held back); this step, once the case is approved with the grant of probate, adds the Will for nominees
  * and releases anyone still waiting. Only ID-verified people are released; the rest wait.
  */
-type Readiness = { activeNominations: number; releasedNominations: number; idVerified: number; notJoined: number };
+type Readiness = { activeNominations: number; releasedNominations: number; idVerified: number; notJoined: number; executors?: { named: number; joined: number; idVerified: number; released: number } };
 
 export default function ProbateReleasePanel({ caseId, canDecide }: { caseId: string; canDecide: boolean }) {
   const [readiness, setReadiness] = useState<Readiness | null>(null);
@@ -50,11 +50,18 @@ export default function ProbateReleasePanel({ caseId, canDecide }: { caseId: str
 
   if (!readiness) return null;
   const total = readiness.activeNominations + readiness.releasedNominations;
+  const executors = readiness.executors ?? { named: 0, joined: 0, idVerified: 0, released: 0 };
   return <section className="lf-admin-table-card lf-admin-form-card" aria-label="Release to nominees">
     <h2>Release to nominees</h2>
     <p className="lf-admin-muted">Only a person can release a Vault. Look at the death certificate and the reporter’s fresh ID check first. If anything worries you, ask for more evidence; nothing unlocks until you release.</p>
     {deathReports.length ? <div className="lf-admin-death-reports">{deathReports.map((report) => <DeathReportEvidence key={report.id} report={report} canDecide={canDecide} />)}</div> : <p className="lf-admin-muted">No death report has been made for this Vault yet.</p>}
-    {total === 0 ? <p className="lf-admin-muted">The owner didn’t nominate anyone for later.</p> : <>
+    {executors.named ? <dl className="lf-admin-keyvalues" aria-label="Executors named on the Will">
+      <div><dt>Executors on the Will</dt><dd>{executors.named}</dd></div>
+      <div><dt>Joined</dt><dd>{executors.joined}</dd></div>
+      <div><dt>ID verified</dt><dd>{executors.idVerified}</dd></div>
+      <div><dt>Can see the Will</dt><dd>{executors.released}</dd></div>
+    </dl> : null}
+    {total === 0 ? <p className="lf-admin-muted">{executors.named ? "The owner didn’t nominate anyone for later. Executors get the Will once the death is confirmed and their ID is checked." : "The owner didn’t nominate anyone for later."}</p> : <>
       <dl className="lf-admin-keyvalues">
         <div><dt>Nominated</dt><dd>{total}</dd></div>
         <div><dt>Released</dt><dd>{readiness.releasedNominations}</dd></div>
