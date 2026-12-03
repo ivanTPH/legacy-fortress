@@ -14,6 +14,7 @@ import { loadLinkedPersonSuggestions, reviewLinkedPersonSuggestion, type LinkedP
 import { supabase } from "../../lib/supabaseClient";
 import { matchOwnerContact } from "../../lib/documents/extraction/personMatching";
 import { NAMED_ONLY_EXPLANATION, mayReceiveLink } from "../../lib/contacts/peopleGroups";
+import { isJointRole, loadOffersForAsset, offerJointCopy, withdrawJointCopy, type JointCopyOffer } from "../../lib/jointCopies/client";
 
 export default function LinkedPeopleSection({ ownerUserId, recordId, recordType, recordTitle, sectionKey, categoryKey, canManage, autoOpen = false, onAutoOpened, onPeopleChanged, client = supabase }: {
   ownerUserId: string;
@@ -228,6 +229,15 @@ export default function LinkedPeopleSection({ ownerUserId, recordId, recordType,
     return () => { document.body.style.overflow = previousOverflow; document.removeEventListener("keydown", onKeyDown); };
   }, [mode]);
 
+  // Joint assets: send the joint holder a copy of this one record (2 Dec 2026). Bank accounts, property, business.
+  const copyable = recordType === "asset" && ((sectionKey === "finances" && categoryKey === "bank") || sectionKey === "property" || sectionKey === "business");
+  const [jointOffers, setJointOffers] = useState<JointCopyOffer[]>([]);
+  useEffect(() => {
+    if (!copyable || !canManage) return;
+    let active = true;
+    void loadOffersForAsset(client, ownerUserId, recordId).then((rows) => { if (active) setJointOffers(rows); });
+    return () => { active = false; };
+  }, [client, ownerUserId, recordId, copyable, canManage]);
   if (!config) return null;
   const refreshLinks = async () => {
     const data = await loadRecordLinkedPeople(client, ownerUserId, recordType, recordId);
@@ -410,11 +420,35 @@ export default function LinkedPeopleSection({ ownerUserId, recordId, recordType,
   };
 
   const closeRowActions = () => setRowActionLinkId("");
+  const offerFor = (personId: string) => jointOffers.find((offer) => offer.person_id === personId && (offer.status === "offered" || offer.status === "accepted")) ?? null;
+  async function sendCopy(link: LinkedPerson, contact: PeopleContactEntity) {
+    setBusy(true); setError(""); setNotice("");
+    const result = await offerJointCopy(client, recordId, link.person_id);
+    setBusy(false);
+    if (!result.ok) { setError(result.message); return; }
+    setNotice(result.joined ? `Copy offered. ${firstNameOf(contact.full_name)} has been told and can add it to their own Vault.` : `Copy offered. Invite ${firstNameOf(contact.full_name)} so they can sign in and add it to their own Vault.`);
+    setJointOffers(await loadOffersForAsset(client, ownerUserId, recordId));
+  }
+  async function withdrawCopy(offer: JointCopyOffer) {
+    setBusy(true); setError("");
+    const problem = await withdrawJointCopy(client, offer.id);
+    setBusy(false);
+    if (problem) { setError(problem); return; }
+    setNotice("Offer withdrawn.");
+    setJointOffers(await loadOffersForAsset(client, ownerUserId, recordId));
+  }
+
   const renderRowActions = (link: LinkedPerson, contact: PeopleContactEntity, mobile: boolean) => <>
     <Link href={buildContactsWorkspaceHref(contact.id)} onClick={mobile ? closeRowActions : undefined}>View / Edit contact</Link>
     {canManage ? <>
       <button type="button" disabled={busy || mode !== "closed"} onClick={(event) => { returnFocusRef.current = mobile ? rowActionTriggerRef.current : event.currentTarget; if (mobile) closeRowActions(); setManagedLinkId(link.id); setRole(link.role); setOtherRole(link.role_other_text ?? ""); setNotice(""); setError(""); setMode("editRole"); }}>Change role on this record</button>
       <Link href={buildContactsWorkspaceHref(contact.id, true)} onClick={mobile ? closeRowActions : undefined}>Manage access</Link>
+      {copyable && isJointRole(link.role) ? (() => {
+        const offer = offerFor(link.person_id);
+        if (offer?.status === "accepted") return <span className="lf-linked-people-note">They added a copy to their own Vault</span>;
+        if (offer?.status === "offered") return <button type="button" disabled={busy} onClick={() => { if (mobile) closeRowActions(); void withdrawCopy(offer); }}>Withdraw copy offer</button>;
+        return <button type="button" disabled={busy || mode !== "closed"} onClick={() => { if (mobile) closeRowActions(); void sendCopy(link, contact); }}>Send them a copy</button>;
+      })() : null}
       {contact.email && contact.invite_status !== "accepted" ? <button type="button" disabled={busy || mode !== "closed"} onClick={(event) => { returnFocusRef.current = mobile ? rowActionTriggerRef.current : event.currentTarget; if (mobile) closeRowActions(); setSavedPersonId(contact.id); setError(""); setMode("saved"); }}>{contact.invite_status === "not_invited" ? "Invite to connect" : "Resend invitation"}</button> : null}
       {!contact.email ? <Link href={buildContactsWorkspaceHref(contact.id)} onClick={mobile ? closeRowActions : undefined}>Add email to invite</Link> : null}
       <button type="button" disabled={busy || mode !== "closed"} onClick={(event) => { returnFocusRef.current = mobile ? rowActionTriggerRef.current : event.currentTarget; if (mobile) closeRowActions(); setManagedLinkId(link.id); setNotice(""); setError(""); setMode("confirmUnlink"); }}>Remove from this record</button>

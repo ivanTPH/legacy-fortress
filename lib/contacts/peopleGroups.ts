@@ -54,6 +54,11 @@ export function isAdviser(person: PersonRoleTerms) {
   return /\b(professional advisor|advisor|adviser|accountant|financial advisor|lawyer|solicitor)\b/.test(terms(person));
 }
 
+/** Joint owner or account holder: they can be sent a copy of the joint record (2 Dec 2026). */
+export function isJointHolder(person: PersonRoleTerms) {
+  return /\bjoint (owner|holder|account holder|borrower)\b/.test(terms(person));
+}
+
 export function isAttorneyRole(person: PersonRoleTerms) {
   return /\b(power of attorney|attorney)\b/.test(terms(person));
 }
@@ -69,7 +74,7 @@ export function peopleGroupsOf(person: PersonRoleTerms, facts: PeopleGroupFacts)
 
 /** Whether this person should ever be sent a link to sign in. */
 export function mayReceiveLink(person: PersonRoleTerms, facts: PeopleGroupFacts) {
-  return isExecutor(person) || isAdviser(person) || peopleGroupsOf(person, facts).some((group) => group !== "linked_only");
+  return isExecutor(person) || isAdviser(person) || isJointHolder(person) || peopleGroupsOf(person, facts).some((group) => group !== "linked_only");
 }
 
 export const NAMED_ONLY_EXPLANATION = "Named on your records only. They don't get a link and can't see anything; your executor tells them.";
