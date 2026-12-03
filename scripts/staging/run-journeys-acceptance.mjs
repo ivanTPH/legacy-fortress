@@ -232,6 +232,8 @@ async function main() {
     const asset = (await must(admin.from("assets").insert({ organisation_id: org.id, wallet_id: wallet.id, owner_user_id: owner.id, section_key: "finances", category_key: "bank", title: `${run} account`, metadata_json: { account_type: "current_account", estimated_value: "1000", account_holder: "Synthetic" } }).select("id").single(), "c_asset")).id;
     const link = await invite(owner, adviser, run, "c-adviser");
     await must(admin.from("identity_assurance_states").upsert({ user_id: adviser.id, identity_level: 2, provider_key: "synthetic_acceptance" }, { onConflict: "user_id" }), "c_identity");
+    // What the completed ID check does to the link (verified, no records); suggesting still needs the owner's permission below.
+    await must(admin.from("account_access_grants").update({ activation_status: "verified" }).eq("id", link.grantId), "c_verified");
     const before = await api(adviser, "/api/suggestions/change", { assetId: asset, changes: { estimated_value: "2500" } });
     assert.equal(before.status, 403, "suggested without permission");
     await must(admin.from("record_suggestion_permissions").insert({ owner_user_id: owner.id, grant_id: link.grantId, asset_id: asset }), "c_permission");
