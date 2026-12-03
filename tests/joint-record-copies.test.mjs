@@ -31,3 +31,11 @@ test("property ownership and joint accounts explain how they pass", () => {
   assert.match(fields, /Tenants in common \(your share passes under your will\)/);
   assert.match(fields, /A joint account normally passes straight to the other holder, outside your will\./);
 });
+
+test("adding a joint holder: role choice comes into view, the button says what's missing, the copy is offered, the Inbox confirms", () => {
+  const ui = read("components/records/LinkedPeopleSection.tsx");
+  assert.match(ui, /scrollIntoView\(\{ behavior: "smooth", block: "center" \}\)/);
+  assert.match(ui, /!personId \? "Choose a person first" : !role \? "Choose their role above"/);
+  assert.match(ui, /Send \$\{firstNameOf\(saved\.full_name\)\} a copy/);
+  assert.match(read("lib/notifications/inboxUpdates.ts"), /You sent \$\{first\} a copy of \$\{record\}/);
+});

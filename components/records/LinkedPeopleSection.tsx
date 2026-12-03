@@ -531,7 +531,7 @@ export default function LinkedPeopleSection({ ownerUserId, recordId, recordType,
       {mode === "existing" ? <>
         <label>Search your People<input id={`${formId}-person`} type="search" value={contactSearch} onChange={(event) => { setContactSearch(event.target.value); setPersonId(""); setError(""); }} aria-invalid={Boolean(issueFor("person"))} aria-describedby={issueFor("person") ? `${formId}-person-error` : undefined} placeholder="Name, email or telephone" />{issueFor("person") ? <small id={`${formId}-person-error`} className="lf-linked-people-field-error">{issueFor("person")}</small> : null}</label>
         <div className="lf-linked-people-picker" role="group" aria-label="Matching people">
-          {matchingContacts.map((contact) => <button key={contact.id} type="button" aria-pressed={personId === contact.id} onClick={() => { setPersonId(contact.id); setError(""); }}>
+          {matchingContacts.map((contact) => <button key={contact.id} type="button" aria-pressed={personId === contact.id} onClick={() => { setPersonId(contact.id); setError(""); if (!role) window.setTimeout(() => document.getElementById(`${formId}-roles`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); }}>
             <strong>{contact.full_name}</strong><span>{[contact.relationship, contact.email, contact.phone].filter(Boolean).join(" · ") || "No contact details recorded"}</span><small>{otherRecordCounts[contact.id] ? `Also on ${otherRecordCounts[contact.id]} other ${otherRecordCounts[contact.id] === 1 ? "record" : "records"} · ` : ""}{personId === contact.id ? "Selected" : "Select person"}</small>
           </button>)}
         </div>
@@ -549,12 +549,12 @@ export default function LinkedPeopleSection({ ownerUserId, recordId, recordType,
           <label>Notes for you<textarea name="lp_notes" value={personNotes} onChange={(event) => setPersonNotes(event.target.value)} maxLength={1000} rows={3} /><small>Only you can see these. They are never shown to this person.</small></label>
         </details> : null}
       </div>}
-      <fieldset className="lf-linked-people-role-choices"><legend>Their role on {recordLabel}</legend>{showValidationIssues && validationIssues.some((issue) => issue.field === "role") ? <small className="lf-linked-people-field-error">Choose their role on {recordLabel}.</small> : null}{config.roles.map((option, index) => <button key={option} id={index === 0 ? `${formId}-role` : undefined} type="button" aria-pressed={role === option} onClick={() => { setRole(option); setError(""); }}>{option}</button>)}</fieldset>
+      <fieldset id={`${formId}-roles`} className="lf-linked-people-role-choices"><legend>Their role on {recordLabel}</legend>{showValidationIssues && validationIssues.some((issue) => issue.field === "role") ? <small className="lf-linked-people-field-error">Choose their role on {recordLabel}.</small> : null}{config.roles.map((option, index) => <button key={option} id={index === 0 ? `${formId}-role` : undefined} type="button" aria-pressed={role === option} onClick={() => { setRole(option); setError(""); }}>{option}</button>)}</fieldset>
       {role === "Other" ? <label>Describe role<input id={`${formId}-other`} value={otherRole} onChange={(event) => { setOtherRole(event.target.value); setError(""); }} aria-invalid={Boolean(issueFor("other"))} aria-describedby={issueFor("other") ? `${formId}-other-error` : undefined} required maxLength={60} />{issueFor("other") ? <small id={`${formId}-other-error`} className="lf-linked-people-field-error">{issueFor("other")}</small> : null}</label> : null}
       <p>The People relationship describes how you know them. Their role applies only to this record. Linking does not grant access.</p>
       {recoveryPersonId ? <p role="status">The person is saved in People. Retry the link without creating them again.</p> : null}
       {!online ? <p className="lf-linked-people-offline" role="status">You are offline. Your details remain here; save when your connection returns.</p> : null}
-      <div className="lf-linked-people-actions lf-linked-people-sticky-actions"><button type="button" onClick={requestClose}>Cancel</button><button type="button" className="is-primary" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : recoveryPersonId ? "Retry" : mode === "existing" ? `Add as ${role === "Other" ? (otherRole || "Other") : role || "…"}` : "Save person"}</button></div>
+      <div className="lf-linked-people-actions lf-linked-people-sticky-actions"><button type="button" onClick={requestClose}>Cancel</button><button type="button" className="is-primary" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : recoveryPersonId ? "Retry" : mode === "existing" ? (!personId ? "Choose a person first" : !role ? "Choose their role above" : `Add as ${role === "Other" ? (otherRole || "Other") : role}`) : "Save person"}</button></div>
     </div> : null}
     {canManage && mode === "editRole" && managedLink ? <div className="lf-linked-people-form" role="group" aria-label="Edit record role">
       <h3>Edit {managedContact?.full_name ?? "person"}&apos;s role</h3>
@@ -579,6 +579,11 @@ export default function LinkedPeopleSection({ ownerUserId, recordId, recordType,
         : !savedMayGetLink ? <p>{NAMED_ONLY_EXPLANATION}</p>
         : saved?.email ? <p><strong>Invite {firstNameOf(saved.full_name)} to join?</strong> The invitation doesn’t mention this document or share anything.</p>
         : <p>Add {firstNameOf(saved?.full_name ?? "their")}’s email if you’d like to invite them later.</p>}
+      {/* Joint holder on a bank account, property or business: offer the copy right here (owner, 3 Dec 2026). */}
+      {copyable && saved && savedLinkRole && isJointRole(savedLinkRole.role) ? (offerFor(saved.id)
+        ? <p role="status"><strong>{offerFor(saved.id)?.status === "accepted" ? `${firstNameOf(saved.full_name)} has added a copy to their own Vault.` : `Copy sent to ${firstNameOf(saved.full_name)}.`}</strong> {saved.invite_status === "accepted" ? "They’ve been told in the app and by email." : "They’ll see it once they’ve joined and checked their ID."}</p>
+        : <div className="lf-linked-people-joint-offer"><p><strong>Send {firstNameOf(saved.full_name)} a copy?</strong> They can add {recordLabel} to their own Vault as their own record. Account numbers aren’t copied and nothing else is shared.</p>
+          <button type="button" className="is-primary" disabled={busy} onClick={() => { const link = links.find((item) => item.person_id === saved.id); if (link) void sendCopy(link, saved); }}>{busy ? "Sending…" : `Send ${firstNameOf(saved.full_name)} a copy`}</button></div>) : null}
       <div className="lf-linked-people-actions lf-linked-people-confirm-actions">
         {saved && saved.invite_status === "not_invited" && !savedMayGetLink ? <button type="button" className="is-primary" onClick={() => resetForm()}>Done</button>
           // Sends straight away: the text above already says what the invitation does (one ask, 30 Nov 2026).
