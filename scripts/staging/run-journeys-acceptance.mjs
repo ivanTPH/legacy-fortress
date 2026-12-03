@@ -138,8 +138,8 @@ async function main() {
     created.owners.push(owner.id);
     const org = await must(admin.from("organisations").insert({ owner_user_id: owner.id, name: `${run} a org` }).select("id").single(), "a_org");
     const wallet = await must(admin.from("wallets").insert({ organisation_id: org.id, owner_user_id: owner.id }).select("id").single(), "a_wallet");
-    const record = async (section, category, title) => (await must(admin.from("records").insert({ owner_user_id: owner.id, section_key: section, category_key: category, title }).select("id").single(), `a_${title}`)).id;
-    const pension = await record("finances", "pensions", `${run} pension`);
+    const record = async (section, category, title, metadata = {}) => (await must(admin.from("records").insert({ owner_user_id: owner.id, section_key: section, category_key: category, title, metadata }).select("id").single(), `a_${category}`)).id;
+    const pension = await record("finances", "pensions", `${run} pension`, { pension_type: "workplace_pension" });
     const will = await record("legal", "wills", `${run} will`);
     const nomineeLink = await invite(owner, nominee, run, "a-nominee");
     const executorLink = await invite(owner, executor, run, "a-executor");
@@ -175,9 +175,9 @@ async function main() {
     created.owners.push(owner.id);
     const org = await must(admin.from("organisations").insert({ owner_user_id: owner.id, name: `${run} b org` }).select("id").single(), "b_org");
     const wallet = await must(admin.from("wallets").insert({ organisation_id: org.id, owner_user_id: owner.id }).select("id").single(), "b_wallet");
-    const record = async (section, category, title) => (await must(admin.from("records").insert({ owner_user_id: owner.id, section_key: section, category_key: category, title }).select("id").single(), `b_${title}`)).id;
-    const pension = await record("finances", "pensions", `${run} pension`);
-    const insurance = await record("finances", "insurance", `${run} insurance`);
+    const record = async (section, category, title, metadata = {}) => (await must(admin.from("records").insert({ owner_user_id: owner.id, section_key: section, category_key: category, title, metadata }).select("id").single(), `b_${category}`)).id;
+    const pension = await record("finances", "pensions", `${run} pension`, { pension_type: "workplace_pension" });
+    const insurance = await record("finances", "insurance", `${run} insurance`, { policy_type: "life_insurance" });
     const will = await record("legal", "wills", `${run} will`);
     const house = (await must(admin.from("assets").insert({ organisation_id: org.id, wallet_id: wallet.id, owner_user_id: owner.id, section_key: "property", category_key: "property", title: `${run} house` }).select("id").single(), "b_house")).id;
     const link = await invite(owner, attorney, run, "attorney");
@@ -228,7 +228,7 @@ async function main() {
     created.owners.push(owner.id);
     const org = await must(admin.from("organisations").insert({ owner_user_id: owner.id, name: `${run} c org` }).select("id").single(), "c_org");
     const wallet = await must(admin.from("wallets").insert({ organisation_id: org.id, owner_user_id: owner.id }).select("id").single(), "c_wallet");
-    const asset = (await must(admin.from("assets").insert({ organisation_id: org.id, wallet_id: wallet.id, owner_user_id: owner.id, section_key: "finances", category_key: "bank", title: `${run} account`, metadata_json: { estimated_value: "1000", account_holder: "Synthetic" } }).select("id").single(), "c_asset")).id;
+    const asset = (await must(admin.from("assets").insert({ organisation_id: org.id, wallet_id: wallet.id, owner_user_id: owner.id, section_key: "finances", category_key: "bank", title: `${run} account`, metadata_json: { account_type: "current_account", estimated_value: "1000", account_holder: "Synthetic" } }).select("id").single(), "c_asset")).id;
     const link = await invite(owner, adviser, run, "c-adviser");
     await must(admin.from("identity_assurance_states").upsert({ user_id: adviser.id, identity_level: 2, provider_key: "synthetic_acceptance" }, { onConflict: "user_id" }), "c_identity");
     const before = await api(adviser, "/api/suggestions/change", { assetId: asset, changes: { estimated_value: "2500" } });
