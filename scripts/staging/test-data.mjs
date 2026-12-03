@@ -169,6 +169,32 @@ if (request.mode === "inventory") {
     const grants = await admin.from("account_access_grants").select("activation_status").eq("owner_user_id", owner.id).eq("contact_id", row.id);
     console.log(`TestData: Bob Smith contact invite_status=${row.invite_status} invitations=${JSON.stringify((inv.data ?? []).map((x) => ({ status: x.invitation_status, created: x.created_at, sent: x.sent_at, email_domain: String(x.contact_email ?? "").split("@")[1] ?? "" })))} roles=${JSON.stringify((links.data ?? []).map((x) => ({ role: x.role, active: !x.removed_at })))} access=${JSON.stringify((grants.data ?? []).map((x) => x.activation_status))}`);
   }
+} else if (request.mode === "tidy-demo-blank-contacts") {
+  // Owner request (3 Dec 2026, "Do all please"): remove the blank "Contact" people left by earlier phone checks on the
+  // synthetic screenshot account only. Only rows named exactly "Contact" with no email, phone, linked user,
+  // invitation, access, nomination, authority or active role on a record.
+  const demo = users.find((user) => String(user.email ?? "").toLowerCase() === "staging-demo-shots@example.test");
+  if (!demo) throw new Error("synthetic screenshot account not found");
+  const rows = await admin.from("contacts").select("id,full_name,email,phone,linked_user_id").eq("owner_user_id", demo.id).eq("full_name", "Contact");
+  if (rows.error) throw new Error(rows.error.message);
+  let removed = 0; let kept = 0;
+  for (const row of rows.data ?? []) {
+    if (row.email || row.phone || row.linked_user_id) { kept += 1; continue; }
+    const [inv, grants, noms, auths, links] = await Promise.all([
+      admin.from("contact_invitations").select("id", { count: "exact", head: true }).eq("owner_user_id", demo.id).eq("contact_id", row.id),
+      admin.from("account_access_grants").select("id", { count: "exact", head: true }).eq("owner_user_id", demo.id).eq("contact_id", row.id),
+      admin.from("vault_nominations").select("id", { count: "exact", head: true }).eq("owner_user_id", demo.id).eq("person_id", row.id),
+      admin.from("legal_authorities").select("id", { count: "exact", head: true }).eq("owner_user_id", demo.id).eq("person_id", row.id),
+      admin.from("record_links").select("id", { count: "exact", head: true }).eq("owner_user_id", demo.id).eq("person_id", row.id).is("removed_at", null),
+    ]);
+    if ((inv.count ?? 0) + (grants.count ?? 0) + (noms.count ?? 0) + (auths.count ?? 0) + (links.count ?? 0) > 0) { kept += 1; continue; }
+    const unlink = await admin.from("record_contacts").update({ contact_id: null }).eq("owner_user_id", demo.id).eq("contact_id", row.id);
+    if (unlink.error) { kept += 1; continue; }
+    const gone = await admin.from("contacts").delete().eq("owner_user_id", demo.id).eq("id", row.id);
+    if (gone.error) { console.log(`TestData: kept one (${gone.error.message.slice(0, 80)})`); kept += 1; continue; }
+    removed += 1;
+  }
+  console.log(`TestData: blank "Contact" people on the synthetic account: found=${(rows.data ?? []).length} removed=${removed} kept=${kept}`);
 } else if (request.mode === "remove-owner-contact") {
   // Owner request (30 Nov 2026 10:43, "Yes remove bob"): remove one leftover test person from the owner's People,
   // exactly as People › Remove person does (lib/contacts/canonicalContacts.ts deleteCanonicalContact). Refuses unless
