@@ -132,8 +132,10 @@ function runAcceptance(expectedSha) {
       else reject(new Error(`staging_acceptance_failed:${script}:${code ?? signal}`));
     });
   });
-  // Identity verification first, then the Vault access journeys (synthetic users only).
-  return runScript("staging:acceptance:idv").then(() => runScript("staging:acceptance:vault-access"));
+  // Identity verification first, then the Vault access journeys, then the end-to-end journeys (synthetic users only).
+  return runScript("staging:acceptance:idv")
+    .then(() => runScript("staging:acceptance:vault-access"))
+    .then(() => runScript("staging:acceptance:journeys"));
 }
 
 async function main() {
