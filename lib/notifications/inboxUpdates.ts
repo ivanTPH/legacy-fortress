@@ -166,10 +166,11 @@ export function useInboxUpdates(enabled: boolean, reads: ReturnType<typeof useIn
     void (async () => {
       const user = await waitForActiveUser(supabase, { attempts: 3, delayMs: 100 });
       if (!user) { if (!cancelled) setLoading(false); return; }
-      const [result, personal, nominationUpdates] = await Promise.all([
+      const [result, personal, nominationUpdates, jointUpdates] = await Promise.all([
         supabase.from("invitation_events").select("id,event_type,created_at,payload,contact_invitations(contact_name)").eq("owner_user_id", user.id).order("created_at", { ascending: false }).limit(50),
         loadPersonNotifications(supabase),
         loadOwnNominationUpdates(user.id).catch(() => [] as Omit<InboxUpdate, "read">[]),
+        loadOwnJointCopyUpdates(user.id).catch(() => [] as Omit<InboxUpdate, "read">[]),
       ]);
       const labels = await loadSuggestionRecordLabels(supabase, personal.map((item) => ({ kind: item.kind, link: item.link }))).catch(() => ({} as Record<string, string>));
       if (cancelled) return;
@@ -185,7 +186,7 @@ export function useInboxUpdates(enabled: boolean, reads: ReturnType<typeof useIn
       // Person notifications already carry their own read mark; fold those in so every device agrees.
       const alreadyRead = personal.filter((item) => item.readAt).map((item) => item.id);
       if (alreadyRead.length) markReadKeys(alreadyRead);
-      setUpdates([...invitationUpdates, ...personUpdates, ...nominationUpdates].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+      setUpdates([...invitationUpdates, ...personUpdates, ...nominationUpdates, ...jointUpdates].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
       setLoading(false);
     })();
     return () => { cancelled = true; };
@@ -390,6 +391,28 @@ export async function publishNeedsYouCountForCurrentUser(count: number) {
  * Confirmations of what the owner did for someone later (owner, 30 Nov 2026: "I nominated Jacqui... it didn't show
  * in my notifications"). Built from the owner's own nominations, so it always matches what is really saved.
  */
+/** Owner's confirmation of joint-record copies they sent (owner, 3 Dec 2026). */
+async function loadOwnJointCopyUpdates(ownerUserId: string): Promise<Omit<InboxUpdate, "read">[]> {
+  const offers = await supabase.from("joint_record_copies").select("id,asset_id,person_id,status,created_at,decided_at,snapshot")
+    .eq("owner_user_id", ownerUserId).order("created_at", { ascending: false }).limit(30);
+  if (offers.error || !offers.data?.length) return [];
+  type Row = { id: string; asset_id: string; person_id: string; status: string; created_at: string; decided_at: string | null; snapshot: { title?: string } | null };
+  const rows = offers.data as Row[];
+  const people = await supabase.from("contacts").select("id,full_name,linked_user_id").eq("owner_user_id", ownerUserId).in("id", [...new Set(rows.map((row) => row.person_id))]);
+  const byId = new Map(((people.data ?? []) as Array<{ id: string; full_name: string | null; linked_user_id: string | null }>).map((person) => [person.id, person]));
+  const updates: Omit<InboxUpdate, "read">[] = [];
+  for (const row of rows) {
+    const person = byId.get(row.person_id);
+    const name = String(person?.full_name ?? "").trim() || "Someone";
+    const first = name.split(/\s+/)[0];
+    const record = String(row.snapshot?.title ?? "").trim() || "a joint record";
+    updates.push({ id: `joint-copy:${row.id}`, title: `You sent ${first} a copy of ${record}`, detail: person?.linked_user_id ? `${first} has been told and can add it to their own Vault. Nothing else is shared.` : `${first} hasn't joined yet. Invite them so they can add it to their own Vault.`, href: "/people-access?view=people", createdAt: row.created_at, person: name });
+    if (row.status === "accepted" && row.decided_at) updates.push({ id: `joint-copy-added:${row.id}`, title: `${first} added ${record} to their Vault`, detail: "It's their own record now. Your record is unchanged.", href: "/people-access?view=people", createdAt: row.decided_at, person: name });
+    if (row.status === "withdrawn" && row.decided_at) updates.push({ id: `joint-copy-withdrawn:${row.id}`, title: `You withdrew the copy of ${record}`, detail: `${first} can no longer add it.`, href: "/people-access?view=people", createdAt: row.decided_at, person: name });
+  }
+  return updates;
+}
+
 async function loadOwnNominationUpdates(ownerUserId: string): Promise<Omit<InboxUpdate, "read">[]> {
   const nominations = await supabase.from("vault_nominations").select("id,person_id,scope,status,notify_person,created_at,cancelled_at")
     .eq("owner_user_id", ownerUserId).order("created_at", { ascending: false }).limit(30);

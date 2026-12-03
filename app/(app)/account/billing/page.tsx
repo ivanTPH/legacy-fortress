@@ -115,7 +115,7 @@ function BillingPageContent() {
           <ul className="lf-billing-list">
             <li>Unlimited records and 100 documents, with more available</li>
             <li>Share chosen records with people now, and nominate as many as you like</li>
-            <li>Advisers can suggest documents for you to approve</li>
+            <li>Advisers can suggest documents and changes for you to approve</li>
             <li>Full record history, weekly summaries and priority support</li>
           </ul>
           <div className="lf-premium-options" role="radiogroup" aria-label="Billing period">

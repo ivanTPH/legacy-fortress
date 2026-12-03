@@ -9,10 +9,12 @@ export type Suggestion = {
   proposer_name: string | null;
   record_title: string | null;
   status: "pending" | "approved" | "applied" | "rejected" | "withdrawn";
+  kind: "document" | "change";
+  proposed_changes: Record<string, string> | null;
   note: string | null;
   file_name: string;
-  mime_type: string;
-  size_bytes: number;
+  mime_type: string | null;
+  size_bytes: number | null;
   reject_reason: string | null;
   reject_comment: string | null;
   decided_at: string | null;
@@ -21,7 +23,7 @@ export type Suggestion = {
 };
 export type SuggestionComment = { id: string; suggestion_id: string; author_user_id: string | null; author_name: string | null; body: string; created_at: string };
 
-const COLUMNS = "id,owner_user_id,asset_id,proposer_user_id,proposer_name,record_title,status,note,file_name,mime_type,size_bytes,reject_reason,reject_comment,decided_at,created_at,file_removed_at";
+const COLUMNS = "id,owner_user_id,asset_id,proposer_user_id,proposer_name,record_title,status,kind,proposed_changes,note,file_name,mime_type,size_bytes,reject_reason,reject_comment,decided_at,created_at,file_removed_at";
 
 export const REJECT_REASON_LABELS: Record<string, string> = {
   wrong_record: "Wrong record",
@@ -88,6 +90,12 @@ export async function sendSuggestion(client: SupabaseClient, input: { assetId: s
   return { ok: Boolean(response?.ok && json?.ok), message: json?.message ?? "That didn’t work. Try again." };
 }
 
+export async function sendChangeSuggestion(client: SupabaseClient, input: { assetId: string; changes: Record<string, string>; note: string }) {
+  const response = await fetch("/api/suggestions/change", { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeaders(client)) }, body: JSON.stringify(input) }).catch(() => null);
+  const json = (await response?.json().catch(() => ({}))) as { ok?: boolean; message?: string } | undefined;
+  return { ok: Boolean(response?.ok && json?.ok), message: json?.message ?? "That didn’t work. Try again." };
+}
+
 export async function openSuggestionPreview(client: SupabaseClient, id: string) {
   const response = await fetch(`/api/suggestions/${encodeURIComponent(id)}/preview`, { headers: await authHeaders(client) }).catch(() => null);
   const json = (await response?.json().catch(() => ({}))) as { ok?: boolean; url?: string; message?: string } | undefined;
@@ -100,7 +108,8 @@ export function formatUkDateTime(value: string | null | undefined) {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 }
 
-export function fileSizeLabel(bytes: number) {
+export function fileSizeLabel(bytes: number | null | undefined) {
+  if (!bytes) return "";
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }

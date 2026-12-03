@@ -118,8 +118,9 @@ export const PROPERTY_TYPE_OPTIONS: AssetFieldOption[] = [
 
 export const PROPERTY_OWNERSHIP_OPTIONS: AssetFieldOption[] = [
   { label: "Sole ownership", value: "sole" },
-  { label: "Joint ownership", value: "joint" },
-  { label: "Tenants in common", value: "tenants_in_common" },
+  // Owner, 2 Dec 2026: how joint property passes matters to executors (England and Wales).
+  { label: "Joint tenants (passes to the other owner)", value: "joint" },
+  { label: "Tenants in common (your share passes under your will)", value: "tenants_in_common" },
   { label: "Trust", value: "trust" },
   { label: "Company owned", value: "company" },
   { label: "Other", value: "__other" },
@@ -330,7 +331,7 @@ const CATEGORY_FORM_CONFIGS: AssetCategoryFormConfig[] = [
     title: "Bank account",
     fields: [
       field({ key: "provider_name", label: "Bank / provider name", iconName: "account_balance", inputType: "text", required: true, placeholder: "e.g. HSBC" }),
-      field({ key: "account_type", label: "Account type", iconName: "category", inputType: "select", required: true, options: ACCOUNT_TYPE_OPTIONS, supportsOther: true, otherKey: "account_type_other", helpText: "Saving into an ISA? Add it under Investments." }),
+      field({ key: "account_type", label: "Account type", iconName: "category", inputType: "select", required: true, options: ACCOUNT_TYPE_OPTIONS, supportsOther: true, otherKey: "account_type_other", helpText: "Saving into an ISA? Add it under Investments. A joint account normally passes straight to the other holder, outside your will." }),
       field({ key: "account_nickname", label: "Account nickname", iconName: "label", inputType: "text", required: false, placeholder: "e.g. Household bills" }),
       field({ key: "account_holder", label: "Account holder", iconName: "person", inputType: "text", required: true, placeholder: "e.g. Jane Doe" }),
       field({ key: "account_number", label: "Account number", iconName: "pin", inputType: "text", required: false, placeholder: "Add it later if you have it", sensitive: true }),
@@ -416,7 +417,7 @@ const CATEGORY_FORM_CONFIGS: AssetCategoryFormConfig[] = [
     fields: [
       field({ ...SHARED_TITLE, label: "Property name", iconName: "home_work", placeholder: "e.g. Family home" }),
       field({ key: "property_type", label: "Property type", iconName: "holiday_village", inputType: "select", required: true, options: PROPERTY_TYPE_OPTIONS, supportsOther: true, otherKey: "property_type_other" }),
-      field({ key: "ownership_type", label: "Ownership type", iconName: "groups", inputType: "select", required: true, options: PROPERTY_OWNERSHIP_OPTIONS, supportsOther: true, otherKey: "ownership_type_other" }),
+      field({ key: "ownership_type", label: "Ownership type", iconName: "groups", inputType: "select", required: true, options: PROPERTY_OWNERSHIP_OPTIONS, supportsOther: true, otherKey: "ownership_type_other", helpText: "Not sure? Your title deeds or the Land Registry title show whether you own it as joint tenants or tenants in common." }),
       field({ key: "property_address", label: "Address", iconName: "location_on", inputType: "textarea", required: true, sensitive: true, placeholder: "Enter the full property address" }),
       field({ key: "property_country", label: "Country", iconName: "public", inputType: "select", required: true, options: COUNTRY_OPTIONS, supportsOther: true, otherKey: "property_country_other" }),
       field({

@@ -170,12 +170,12 @@ export default function AccessSharingWorkspace() {
       ) : null}
       {recordId && assetId && !recordIsLocked && suggesters && eligibleContacts.length ? (
         <section className="lf-access-sharing-panel" aria-labelledby="record-suggest-heading">
-          <h2 id="record-suggest-heading">Who can suggest documents</h2>
-          <p className="lf-muted-copy">They can send you a document for {recordLabel || "this record"}. You approve or reject each one. This doesn’t let them open the record.</p>
+          <h2 id="record-suggest-heading">Who can suggest documents and changes</h2>
+          <p className="lf-muted-copy">They can send you a document, or a change to the value, dates or notes, for {recordLabel || "this record"}. Nothing changes until you approve it. This doesn’t let them open the record.</p>
           {eligibleContacts.map((contact) => {
             const grant = grantByContact.get(contact.id) ?? (contact.linked_user_id ? grantByContact.get(contact.linked_user_id) : undefined);
             if (!grant) return null;
-            return <label key={`suggest-${grant.id}`} className="lf-access-sharing-person"><input type="checkbox" checked={suggesters.has(grant.id)} disabled={saving === `suggest:${grant.id}`} onChange={() => void toggleSuggest(grant)} /><span><strong>{contact.full_name}</strong><small>Can suggest documents</small></span></label>;
+            return <label key={`suggest-${grant.id}`} className="lf-access-sharing-person"><input type="checkbox" checked={suggesters.has(grant.id)} disabled={saving === `suggest:${grant.id}`} onChange={() => void toggleSuggest(grant)} /><span><strong>{contact.full_name}</strong><small>Can suggest documents and changes</small></span></label>;
           })}
         </section>
       ) : null}
