@@ -1,8 +1,9 @@
 {
-  "approvedBy": "Ivan (owner), 2 Dec 2026 14:05: Approved (attorney_request_access, sha256 cbe41f44334edc9173f00a4237ed665b78d54e4e93931a58f5f5feea12789f7f, presented 14:03)",
+  "approvedBy": "Ivan (owner), 3 Dec 2026 16:23: Approve all (both): suggested_changes sha256 e5c8dab43136eb7aab60f226c08d615d93f1838aac937afc070b6e43a77bfbca and joint_record_copies sha256 2b98745f128b0a81f9d3d5ddd5a4f11d0dd50e9cf53439c8d6d8eff3c896de3b",
   "mode": "apply",
-  "attempt": 37,
+  "attempt": 38,
   "files": [
-    { "file": "20261202140000_attorney_request_access.sql", "sha256": "cbe41f44334edc9173f00a4237ed665b78d54e4e93931a58f5f5feea12789f7f" }
+    { "file": "20261202180000_suggested_changes.sql", "sha256": "e5c8dab43136eb7aab60f226c08d615d93f1838aac937afc070b6e43a77bfbca" },
+    { "file": "20261203100000_joint_record_copies.sql", "sha256": "2b98745f128b0a81f9d3d5ddd5a4f11d0dd50e9cf53439c8d6d8eff3c896de3b" }
   ]
 }
