@@ -268,6 +268,8 @@ async function main() {
     const holderLink = await invite(owner, holder, run, "d-holder");
     const otherLink = await invite(owner, other, run, "d-other");
     await must(admin.from("identity_assurance_states").upsert([holder, other].map((person) => ({ user_id: person.id, identity_level: 2, provider_key: "synthetic_acceptance" })), { onConflict: "user_id" }), "d_identity");
+    // What the completed ID check does to each link (verified, no records shared).
+    await must(admin.from("account_access_grants").update({ activation_status: "verified" }).in("id", [holderLink.grantId, otherLink.grantId]), "d_verified");
     await must(owner.client.from("record_links").insert({ owner_user_id: owner.id, record_id: original, record_type: "record", person_id: holderLink.contactId, role: "Joint holder", source: "manual", manual_origin: "people", created_by: owner.id }), "d_joint_link");
     const notJoint = await api(owner, "/api/joint-copies/offer", { assetId: original, personId: otherLink.contactId, kind: "record" });
     assert.equal(notJoint.status, 403, "offered a copy to someone who isn't a joint holder");
