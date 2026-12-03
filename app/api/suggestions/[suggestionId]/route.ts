@@ -21,6 +21,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ sug
     const approved = await asPerson.rpc("lf_approve_suggestion", { p_suggestion_id: suggestionId });
     const row = Array.isArray(approved.data) ? approved.data[0] : null;
     if (approved.error || !row) return NextResponse.json({ ok: false, message: friendlyRpcError(approved.error?.message) }, { status: 403 });
+    // Suggested changes (2 Dec 2026): apply exactly the suggested details, now the owner has approved.
+    const kind = await access.admin.from("record_suggestions").select("kind").eq("id", suggestionId).maybeSingle();
+    if ((kind.data as { kind?: string } | null)?.kind === "change") {
+      const applied = await access.admin.rpc("lf_apply_change_suggestion", { p_suggestion_id: suggestionId });
+      if (applied.error) return NextResponse.json({ ok: false, message: "Approved, but the change couldn’t be saved yet. Try Approve again." }, { status: 502 });
+      if (parties.data) await sendSuggestionEmail(access.admin, parties.data.proposer_user_id, "decided", `lf-suggestion-decided/${suggestionId}`).catch(() => false);
+      return NextResponse.json({ ok: true, assetId: row.asset_id });
+    }
     try {
       const documentId = await applyApprovedSuggestion(access.admin, suggestionId, row);
       if (parties.data) await sendSuggestionEmail(access.admin, parties.data.proposer_user_id, "decided", `lf-suggestion-decided/${suggestionId}`).catch(() => false);
