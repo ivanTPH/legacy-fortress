@@ -24,3 +24,10 @@ test("confirming a death runs the release; the probate step adds the Will", () =
   assert.match(probate, /probateCaseId: hasGrantOfProbate \? caseId : null/);
   assert.match(read("components/people-access/VaultAccessWorkspace.tsx"), /Your Will is held back until the grant of probate/);
 });
+
+test("admin sees executors on the Will; executors are told when the Will opens to them", () => {
+  const lib = read("lib/admin/estateRelease.ts");
+  assert.match(lib, /async function loadExecutorReadiness/);
+  assert.match(lib, /permissions_override\?\.executor_of_will && !row\.permissions_override\?\.nomination_id/);
+  assert.match(read("components/admin/ProbateReleasePanel.tsx"), /Executors on the Will/);
+});

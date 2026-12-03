@@ -1,5 +1,20 @@
 # Codex Handover
 
+## People, access and the legal process — 30 November to 3 December 2026
+
+Owner decisions (all live on TEST unless marked). Each migration was applied only after the owner approved the exact file and sha256.
+
+- **Four People groups** (`lib/contacts/peopleGroups.ts`): Access now (records shared today), If I can't manage (attorneys), After I die (nominees), Linked only (named on records, sees nothing). A person can be in several. Links (invitations) only for executors, advisers, attorneys, nominees, joint holders and people with access now; anyone only named on the Will gets none — "your executor tells them". Grouping never grants access.
+- **After-death access follows England and Wales practice** (`20261130150000_release_at_death_will_at_probate.sql`, sha `ee945bc4…62c6`): on a confirmed death with a death certificate (whoever reported it) ID-verified nominees see their chosen records, view only, except the Will; executors named on the Will see the Will. At the grant of probate the Will is public, so nominees whose scope includes it get it. Admin death confirmation runs the release; the probate panel re-runs it or adds the Will. Replaces the 30 Oct "always wait for probate" decision.
+- **Attorneys** (`20261202140000_attorney_request_access.sql`, sha `cbe41f44…89f7f`): "only if I lack capacity" authorities need the attorney's request with evidence (`/attorney`), the owner is told at once and can object (`/authority-requests`), admin "Approve and switch on" in one step. Scope: Finances by default with categories the owner can leave out (`excluded_categories`, narrow-only), Property only if ticked, the POA document itself; health and welfare = document only; never business, digital, possessions, personal or the Will. An LPA recorded as not registered can't be activated. View only, live (not a copy).
+- **View log** (`linked_record_views`, `lf_log_linked_view`): every record a linked person opens is logged (deduped 10 min). Owner sees names and times on the person's Vault access panel; admin sees counts and times only.
+- **Advisers' suggested changes** (`20261202180000_suggested_changes.sql`, sha `e5c8dab4…bfbca`): same permission as suggested documents; only value, balance, outstanding balance, valuation date, interest rate, renewal date, notes; owner sees now vs suggested; the server applies exactly those fields after approval (`lf_apply_change_suggestion`, service role only).
+- **Joint assets: "Send them a copy"** (`20261203100000_joint_record_copies.sql`, sha `2b98745f…de3b`): a joint holder on a bank account, property or business record can be offered a one-off copy; they see it once joined and ID-checked (`/joint-records`), and the copy is created by them in their own Vault and counts towards their plan. No live sync; owner can withdraw until accepted. Investments, cards and loans are not yet covered (records table). Property ownership reads "Joint tenants (passes to the other owner)" / "Tenants in common (your share passes under your will)".
+- **Free plan** (`20261130110000_free_plan_counts_every_record.sql`, sha `359b31bd…180c`): 6 records counted across assets, records and section entries (not people, to-dos or help messages; restores never refused); executor and attorney invitations don't use the free invitation.
+- **Nominations**: owner Inbox confirms each nomination; content-free email to the nominee when "tell them" is on.
+- **Ask once**: Remove person, Send invitation and Approve request each ask once (no in-between page). Possessions ask for a photo, used as the item's icon.
+- **Open items**: end-to-end journeys on synthetic accounts (attorney, adviser change, joint copy, death and probate); joint copies for records-table categories; executor counts and notices in Admin (built 3 Dec).
+
 ## UX review 2 stages 1–3 — 18 November 2026
 
 - Quick wins (PRs 223, 224): icon-only Vault-secured shield (laptop), one People status + Share button, one Will/POA Save that opens choose-people (Wills and POA only; other records keep the optional button), test-organisation detection by run marker/test domain, Admin Overview hides unmeasured rows.
