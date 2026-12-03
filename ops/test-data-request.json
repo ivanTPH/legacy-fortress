@@ -1,6 +1,5 @@
 {
-  "requestedBy": "Ivan (owner), 30 Nov 2026 10:43: \"Yes remove bob\" - remove the leftover test person Bob Smith (pending invitation, no roles, no access) from the owner's People, as People > Remove person does",
-  "mode": "remove-owner-contact",
-  "contactName": "Bob Smith",
-  "run": 8
+  "requestedBy": "Ivan (owner), 3 Dec 2026 17:56: \"Do all please\" - remove the 8 blank 'Contact' people left by phone checks on the synthetic account staging-demo-shots@example.test only",
+  "mode": "tidy-demo-blank-contacts",
+  "run": 9
 }
