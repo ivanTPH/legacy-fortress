@@ -39,3 +39,13 @@ test("adding a joint holder: role choice comes into view, the button says what's
   assert.match(ui, /Send \$\{firstNameOf\(saved\.full_name\)\} a copy/);
   assert.match(read("lib/notifications/inboxUpdates.ts"), /You sent \$\{first\} a copy of \$\{record\}/);
 });
+
+test("records (investments, cards, loans): copied without identifying numbers; accepting tells the owner with a link", () => {
+  const sql = read("supabase/migrations/20261203190000_joint_copies_for_records.sql");
+  assert.match(sql, /v_record\.category_key IN \('investments', 'cards', 'debts'\)/);
+  assert.match(sql, /sort_\?code\|iban\|swift\|bic/);
+  assert.match(sql, /CHECK \(\(asset_id IS NULL\) <> \(record_id IS NULL\)\)/);
+  assert.match(sql, /notify\(v_offer\.owner_user_id, 'joint_copy_accepted', v_me, '\/people-access\?view=people'\)/);
+  assert.doesNotMatch(sql, /'joint_copy_accepted', v_me, NULL\)/);
+  assert.match(read("lib/jointCopies/client.ts"), /if \(offer\.record_id\) \{[\s\S]{0,300}from\("records"\)\.insert/);
+});

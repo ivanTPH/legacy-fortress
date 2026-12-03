@@ -14,7 +14,7 @@ import { loadLinkedPersonSuggestions, reviewLinkedPersonSuggestion, type LinkedP
 import { supabase } from "../../lib/supabaseClient";
 import { matchOwnerContact } from "../../lib/documents/extraction/personMatching";
 import { NAMED_ONLY_EXPLANATION, mayReceiveLink } from "../../lib/contacts/peopleGroups";
-import { isJointRole, loadOffersForAsset, offerJointCopy, withdrawJointCopy, type JointCopyOffer } from "../../lib/jointCopies/client";
+import { COPYABLE_RECORD_CATEGORIES, isJointRole, loadOffersForAsset, offerJointCopy, withdrawJointCopy, type JointCopyOffer } from "../../lib/jointCopies/client";
 
 export default function LinkedPeopleSection({ ownerUserId, recordId, recordType, recordTitle, sectionKey, categoryKey, canManage, autoOpen = false, onAutoOpened, onPeopleChanged, client = supabase }: {
   ownerUserId: string;
@@ -230,12 +230,13 @@ export default function LinkedPeopleSection({ ownerUserId, recordId, recordType,
   }, [mode]);
 
   // Joint assets: send the joint holder a copy of this one record (2 Dec 2026). Bank accounts, property, business.
-  const copyable = recordType === "asset" && ((sectionKey === "finances" && categoryKey === "bank") || sectionKey === "property" || sectionKey === "business");
+  const copyable = (recordType === "asset" && ((sectionKey === "finances" && categoryKey === "bank") || sectionKey === "property" || sectionKey === "business"))
+    || (recordType === "record" && sectionKey === "finances" && COPYABLE_RECORD_CATEGORIES.includes(String(categoryKey ?? "")));
   const [jointOffers, setJointOffers] = useState<JointCopyOffer[]>([]);
   useEffect(() => {
     if (!copyable || !canManage) return;
     let active = true;
-    void loadOffersForAsset(client, ownerUserId, recordId).then((rows) => { if (active) setJointOffers(rows); });
+    void loadOffersForAsset(client, ownerUserId, recordId, recordType).then((rows) => { if (active) setJointOffers(rows); });
     return () => { active = false; };
   }, [client, ownerUserId, recordId, copyable, canManage]);
   if (!config) return null;
@@ -423,11 +424,11 @@ export default function LinkedPeopleSection({ ownerUserId, recordId, recordType,
   const offerFor = (personId: string) => jointOffers.find((offer) => offer.person_id === personId && (offer.status === "offered" || offer.status === "accepted")) ?? null;
   async function sendCopy(link: LinkedPerson, contact: PeopleContactEntity) {
     setBusy(true); setError(""); setNotice("");
-    const result = await offerJointCopy(client, recordId, link.person_id);
+    const result = await offerJointCopy(client, recordId, link.person_id, recordType);
     setBusy(false);
     if (!result.ok) { setError(result.message); return; }
     setNotice(result.joined ? `Copy offered. ${firstNameOf(contact.full_name)} has been told and can add it to their own Vault.` : `Copy offered. Invite ${firstNameOf(contact.full_name)} so they can sign in and add it to their own Vault.`);
-    setJointOffers(await loadOffersForAsset(client, ownerUserId, recordId));
+    setJointOffers(await loadOffersForAsset(client, ownerUserId, recordId, recordType));
   }
   async function withdrawCopy(offer: JointCopyOffer) {
     setBusy(true); setError("");
@@ -435,7 +436,7 @@ export default function LinkedPeopleSection({ ownerUserId, recordId, recordType,
     setBusy(false);
     if (problem) { setError(problem); return; }
     setNotice("Offer withdrawn.");
-    setJointOffers(await loadOffersForAsset(client, ownerUserId, recordId));
+    setJointOffers(await loadOffersForAsset(client, ownerUserId, recordId, recordType));
   }
 
   const renderRowActions = (link: LinkedPerson, contact: PeopleContactEntity, mobile: boolean) => <>
