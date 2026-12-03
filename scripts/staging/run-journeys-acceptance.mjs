@@ -121,6 +121,7 @@ const syntheticPdf = () => new Blob([Buffer.concat([Buffer.from("%PDF-1.4\n% syn
  *   B. Attorney ("only if I lack capacity"): nothing until a request with evidence is approved; the owner can object;
  *      then Finances minus left-out categories, view only, never the Will; each view is logged for the owner.
  *   C. Adviser suggested change: only allowed details; nothing changes until the owner approves; then exactly that.
+ *   D. Joint copy: offered only to a joint holder, without identifying numbers; accepted as their own record.
  */
 async function main() {
   config = await proveEnvironment();
@@ -252,6 +253,42 @@ async function main() {
     assert.equal(Number(after.value_minor), 250000);
     assert.equal((await must(owner.client.from("record_suggestions").select("status").eq("id", pending[0].id).single(), "c_status")).status, "applied");
     results.push("adviser change: refused without permission, only allowed details, nothing until approved, then exactly that");
+  }
+
+  // ---- D. Joint holder gets their own copy -------------------------------------------------------------------
+  {
+    const owner = await createPerson(run, "d-owner", password);
+    const holder = await createPerson(run, "d-holder", password);
+    const other = await createPerson(run, "d-other", password);
+    created.owners.push(owner.id);
+    const original = (await must(admin.from("records").insert({
+      owner_user_id: owner.id, section_key: "finances", category_key: "investments", title: `${run} joint ISA`, value_minor: 1234500, currency_code: "GBP",
+      metadata: { investment_type: "stocks_and_shares_isa", account_number: "12345678", sort_code: "00-00-00", platform: "Synthetic" },
+    }).select("id").single(), "d_record")).id;
+    const holderLink = await invite(owner, holder, run, "d-holder");
+    const otherLink = await invite(owner, other, run, "d-other");
+    await must(admin.from("identity_assurance_states").upsert([holder, other].map((person) => ({ user_id: person.id, identity_level: 2, provider_key: "synthetic_acceptance" })), { onConflict: "user_id" }), "d_identity");
+    await must(owner.client.from("record_links").insert({ owner_user_id: owner.id, record_id: original, record_type: "record", person_id: holderLink.contactId, role: "Joint holder", source: "manual", manual_origin: "people", created_by: owner.id }), "d_joint_link");
+    const notJoint = await api(owner, "/api/joint-copies/offer", { assetId: original, personId: otherLink.contactId, kind: "record" });
+    assert.equal(notJoint.status, 403, "offered a copy to someone who isn't a joint holder");
+    const offered = await api(owner, "/api/joint-copies/offer", { assetId: original, personId: holderLink.contactId, kind: "record" });
+    assert.equal(offered.status, 200, `offer failed: ${safeError(offered.payload)}`);
+    assert.equal((await must(other.client.from("joint_record_copies").select("id"), "d_other_offers")).length, 0, "someone else sees the offer");
+    const offers = await must(holder.client.from("joint_record_copies").select("*"), "d_offers");
+    assert.equal(offers.length, 1, "joint holder can't see the offer");
+    assert.deepEqual(Object.keys(offers[0].snapshot.metadata ?? {}).sort(), ["investment_type", "platform"], "identifying numbers in the copy");
+    assert.deepEqual(await seenRecords(holder), [], "an offer opened the owner's record");
+    const copy = await must(holder.client.from("records").insert({
+      owner_user_id: holder.id, section_key: offers[0].snapshot.section_key, category_key: offers[0].snapshot.category_key, title: offers[0].snapshot.title,
+      value_minor: offers[0].snapshot.value_minor, currency_code: offers[0].snapshot.currency_code, metadata: { ...offers[0].snapshot.metadata, joint_with: offers[0].owner_name ?? "" },
+    }).select("id").single(), "d_copy");
+    await must(holder.client.rpc("lf_answer_joint_copy", { p_id: offers[0].id, p_accept: true, p_copy_asset_id: copy.id }), "d_accept");
+    assert.deepEqual(await seenRecords(holder), [copy.id], "joint holder should see only their own copy");
+    assert.equal((await must(owner.client.from("joint_record_copies").select("status").eq("id", offers[0].id).single(), "d_status")).status, "accepted");
+    const ownerKinds = (await must(owner.client.from("user_notifications").select("kind"), "d_kinds")).map((row) => row.kind);
+    assert.ok(ownerKinds.includes("joint_copy_accepted"), "owner not told the copy was accepted");
+    await mustFail(holder.client.rpc("lf_answer_joint_copy", { p_id: offers[0].id, p_accept: true, p_copy_asset_id: copy.id }), "d_accept_twice");
+    results.push("joint copy: only to a joint holder, no identifying numbers, holder gets their own copy (not the original), owner told");
   }
 
   console.log(JSON.stringify({ hosted: true, run, checks: results }, null, 2));
