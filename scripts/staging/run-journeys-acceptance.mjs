@@ -200,7 +200,8 @@ async function main() {
     assert.equal(ownerSees.length, 1, "owner can't see the request");
     const kinds = async (person) => (await must(person.client.from("user_notifications").select("kind"), "b_kinds")).map((row) => row.kind);
     assert.ok((await kinds(owner)).includes("authority_use_requested"), "owner not told at once");
-    assert.equal((await must(attorney.client.from("legal_authority_use_evidence").select("id"), "b_evidence")).length, 0, "attorney can read evidence rows");
+    const evidenceRead = await attorney.client.from("legal_authority_use_evidence").select("id");
+    assert.ok(evidenceRead.error || evidenceRead.data.length === 0, "attorney can read evidence rows"); // no table access at all for signed-in people
     const objected = await api(owner, `/api/authority-requests/${first.payload.requestId}/object`, {});
     assert.equal(objected.status, 200, `objection failed: ${safeError(objected.payload)}`);
     await mustFail(admin.rpc("lf_activate_legal_authority", { p_authority_id: authority.id, p_reviewer_user_id: owner.id }), "b_activate_after_objection");
