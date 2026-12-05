@@ -818,17 +818,19 @@ export async function countNewAccounts(client: AnySupabaseClient, days = 7, now 
     .filter((user) => String(user.created_at ?? "") >= since && (includeTests || !isTestAccountEmail(user.email))).length;
 }
 
-export async function lookupUsers(client: AnySupabaseClient, query: string, includeTests = false) {
+export async function lookupUsers(client: AnySupabaseClient, query: string, includeTests = false, onlyIds: string[] | null = null) {
   const normalizedQuery = query.trim().toLowerCase();
+  const only = onlyIds ? new Set(onlyIds) : null;
   // Newest accounts first (owner, 16 Nov 2026: "how would I know if someone opened a new vault?"). With no search,
   // this is the "New accounts" list.
   const users = (await listAuthUsersNewestFirst(client)).filter((user) => {
+    if (only && !only.has(user.id)) return false;
     if (!includeTests && !normalizedQuery && isTestAccountEmail(user.email)) return false;
     if (!normalizedQuery) return true;
     const email = String(user.email ?? "").toLowerCase();
     const displayName = String(user.user_metadata?.display_name ?? user.user_metadata?.full_name ?? "").toLowerCase();
     return email.includes(normalizedQuery) || displayName.includes(normalizedQuery);
-  }).slice(0, 20);
+  }).slice(0, only ? 50 : 20);
 
   const userIds = users.map((user) => user.id);
   const profileRes = userIds.length

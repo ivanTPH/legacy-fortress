@@ -1,6 +1,7 @@
 import { loadActivationFunnel, type ActivationFunnel } from "./activationFunnel.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadAccounts } from "./testAccounts";
+import { ownersWithExecutor, ownersWithWill } from "./userSegments.ts";
 import type { AdminAccessState } from "./access.ts";
 
 type AnySupabaseClient = SupabaseClient;
@@ -219,26 +220,23 @@ async function countAuthUsers(customers: Array<{ email?: string | null }>) {
   return users.length;
 }
 
+// Same rules as the customer lists these tiles open (lib/admin/userSegments.ts), so the count and the list agree.
 async function countUsersWithoutActiveWill(client: AnySupabaseClient, customers: Array<{ id: string }>) {
-  const assetsRes = await client
-    .from("assets")
-    .select("owner_user_id")
-    .eq("section_key", "legal")
-    .eq("category_key", "wills")
-    .neq("status", "archived");
-  if (assetsRes.error) return unavailable("Canonical Will records could not be queried.");
-  const ownersWithWill = new Set((assetsRes.data ?? []).map((row) => String((row as { owner_user_id?: string }).owner_user_id ?? "")));
-  return customers.filter((user) => !ownersWithWill.has(user.id)).length;
+  try {
+    const owners = await ownersWithWill(client as never);
+    return customers.filter((user) => !owners.has(user.id)).length;
+  } catch {
+    return unavailable("Canonical Will records could not be queried.");
+  }
 }
 
 async function countUsersWithoutExecutor(client: AnySupabaseClient, customers: Array<{ id: string }>) {
-  const contactsRes = await client
-    .from("contacts")
-    .select("owner_user_id")
-    .in("relationship", ["executor", "Executor"]);
-  if (contactsRes.error) return unavailable("Canonical executor contacts could not be queried.");
-  const ownersWithExecutor = new Set((contactsRes.data ?? []).map((row) => String((row as { owner_user_id?: string }).owner_user_id ?? "")));
-  return customers.filter((user) => !ownersWithExecutor.has(user.id)).length;
+  try {
+    const owners = await ownersWithExecutor(client as never);
+    return customers.filter((user) => !owners.has(user.id)).length;
+  } catch {
+    return unavailable("Canonical executor contacts could not be queried.");
+  }
 }
 
 function staleThresholdIso() {

@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * never names, record titles or values. Test accounts are left out unless the admin asks for them.
  */
 export type FunnelStep = { key: "signed_up" | "set_up" | "first_record" | "invited" | "premium"; label: string; count: number; percent: number };
-export type ActivationFunnel = { weeks: Array<{ weekStart: string; signUps: number }>; steps: FunnelStep[]; windowWeeks: number };
+export type ActivationFunnel = { weeks: Array<{ weekStart: string; signUps: number }>; steps: FunnelStep[]; windowWeeks: number; today: number; last7: number };
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
@@ -34,16 +34,22 @@ export function buildFunnel(input: {
   const total = cohort.length;
   const count = (set: Set<string>) => cohort.filter((user) => set.has(user.id)).length;
   const step = (key: FunnelStep["key"], label: string, value: number): FunnelStep => ({ key, label, count: value, percent: total ? Math.round((value / total) * 100) : 0 });
+  const midnight = new Date(now); midnight.setUTCHours(0, 0, 0, 0);
+  const createdSince = (time: number) => cohort.filter((user) => Date.parse(String(user.created_at)) >= time).length;
+  // Not a strict funnel: people can add records before finishing set-up, so steps are shown largest first
+  // (owner, 5 Dec 2026: "Finished set-up" 21% sat above "Added a first record" 45%).
+  const steps = [
+    step("set_up", "Finished set-up", count(input.setUp)),
+    step("first_record", "Added a first record", count(input.withRecord)),
+    step("invited", "Invited someone", count(input.invited)),
+    step("premium", "Chose Premium", count(input.premium)),
+  ].sort((a, b) => b.count - a.count);
   return {
     windowWeeks,
+    today: createdSince(midnight.getTime()),
+    last7: createdSince(now.getTime() - 7 * 24 * 60 * 60 * 1000),
     weeks: [...weeks.entries()].map(([weekStartDate, signUps]) => ({ weekStart: weekStartDate, signUps })),
-    steps: [
-      step("signed_up", "Signed up", total),
-      step("set_up", "Finished set-up", count(input.setUp)),
-      step("first_record", "Added a first record", count(input.withRecord)),
-      step("invited", "Invited someone", count(input.invited)),
-      step("premium", "Chose Premium", count(input.premium)),
-    ],
+    steps: [step("signed_up", "Signed up", total), ...steps],
   };
 }
 
