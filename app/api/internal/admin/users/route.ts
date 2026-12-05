@@ -3,6 +3,7 @@ import { includeTestsFrom } from "@/lib/admin/testAccounts";
 import { countNewAccounts, lookupUsers } from "@/lib/admin/operations";
 import { loadAccounts } from "@/lib/admin/testAccounts";
 import { parseSegment, segmentTitle, segmentUserIds } from "@/lib/admin/userSegments";
+import { listPartners, organisationMembers } from "@/lib/admin/analytics";
 import { requireAdminAccess, requireAdminCapability } from "@/lib/admin/access";
 import { recordAdminAuditEvent } from "@/lib/admin/audit";
 
@@ -22,9 +23,14 @@ export async function GET(request: Request) {
   // ?segment=: the customers behind an Overview chart or tile (who, not what is in their Vault).
   const segment = parseSegment(url.searchParams.get("segment"));
   let segmentIds: string[] | null = null;
+  // ?org=: only one partner's members (the Overview's "Viewing" choice).
+  const organisationId = /^[0-9a-f-]{36}$/i.test(url.searchParams.get("org") ?? "") ? url.searchParams.get("org") : null;
+  let organisationName: string | null = null;
   if (segment) {
     const accounts = await loadAccounts(admin.adminClient);
-    const customers = accounts.all.filter((user) => includeTests || !accounts.testIds.has(user.id));
+    const members = organisationId ? await organisationMembers(admin.adminClient, organisationId).catch(() => new Set<string>()) : null;
+    if (organisationId) organisationName = (await listPartners(admin.adminClient)).find((item) => item.id === organisationId)?.name ?? "Selected partner";
+    const customers = accounts.all.filter((user) => (includeTests || !accounts.testIds.has(user.id)) && (!members || members.has(user.id)));
     segmentIds = await segmentUserIds(admin.adminClient, segment, customers).catch(() => null);
     if (!segmentIds) return NextResponse.json({ ok: false, message: "That list could not be loaded. Please try again." }, { status: 503 });
   }
@@ -40,5 +46,5 @@ export async function GET(request: Request) {
     route: "/api/internal/admin/users",
     metadata: { query_present: Boolean(query.trim()), segment: segment ?? null, result_count: users.length, include_tests: includeTests },
   });
-  return NextResponse.json({ ok: true, users, newThisWeek, segment: segment ? { key: segment, title: segmentTitle(segment), total: segmentIds?.length ?? 0 } : null });
+  return NextResponse.json({ ok: true, users, newThisWeek, segment: segment ? { key: segment, title: `${segmentTitle(segment)}${organisationName ? ` · ${organisationName}` : ""}`, total: segmentIds?.length ?? 0 } : null });
 }

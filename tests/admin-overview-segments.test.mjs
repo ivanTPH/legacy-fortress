@@ -42,8 +42,31 @@ test("one menu on phones, four tabs, and every Overview number opens a list", ()
   assert.doesNotMatch(shell, /aria-label=\{`Open \$\{isPartner \? "Partner Portal" : "Platform Admin"\} menu`\}/);
   assert.match(shell, /\.slice\(0, 4\)/);
   assert.match(shell, /ref=\{mobileMenuTriggerRef\} type="button" className="lf-admin-shell-mobile-tab-menu"/);
-  assert.match(workspace, /href=\{`\/admin\/users\?segment=week:\$\{week\.weekStart\}`\}/);
+  assert.match(workspace, /href=\{withOrg\(`\/admin\/users\?segment=week:\$\{week\.weekStart\}`\)\}/);
   assert.match(workspace, /className="lf-admin-today"/);
   assert.match(workspace, /<details className="lf-admin-funnel-details">/);
   assert.doesNotMatch(workspace, /label: "Invitations saved but not sent", detail/);
+});
+
+test("estate values: bands only, and nothing for fewer than 10 customers", async () => {
+  const { bandValues, MIN_GROUP } = await import("../lib/admin/analytics.ts");
+  assert.equal(MIN_GROUP, 10);
+  assert.equal(bandValues([1, 2, 3]), null);
+  const result = bandValues([5_000_00, 150_000_00, 150_000_00, 300_000_00, 300_000_00, 300_000_00, 600_000_00, 2_000_000_00, 90_000_00, 260_000_00]);
+  assert.equal(result.customers, 10);
+  assert.deepEqual(result.bands.map((band) => band.count), [2, 2, 4, 1, 1]);
+  assert.equal(result.typicalBand, "£250k–£500k");
+  assert.ok(!("totals" in result) && !JSON.stringify(result).includes("30000000"), "no per-customer values leave");
+});
+
+test("partner filter and record-type lists are fixed choices; value bands never open a list", () => {
+  assert.equal(parseSegment("has:wills"), "has:wills");
+  assert.equal(parseSegment("has:anything"), null);
+  assert.equal(parseSegment("all"), "all");
+  const workspace = read("components/admin/AdminControlPlaneWorkspace.tsx");
+  const route = read("app/api/internal/admin/users/route.ts");
+  assert.match(route, /\^\[0-9a-f-\]\{36\}\$/);
+  assert.match(workspace, /<option value="">All customers<\/option>/);
+  assert.doesNotMatch(workspace, /segment=band:/);
+  assert.match(workspace, /label: "Attorney requests to review"/);
 });

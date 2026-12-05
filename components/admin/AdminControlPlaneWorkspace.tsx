@@ -1,6 +1,7 @@
 "use client";
 
 import type { ActivationFunnel } from "@/lib/admin/activationFunnel";
+import type { AdminAnalytics } from "@/lib/admin/analytics";
 import AdminAccountTags from "@/components/admin/AdminAccountTags";
 import type { AccountOrigin } from "@/lib/admin/accountOrigins";
 import Link from "next/link";
@@ -612,6 +613,15 @@ export default function AdminControlPlaneWorkspace({
   const [metrics, setMetrics] = useState<DashboardMetric[]>([]);
   const [metricsLoading, setMetricsLoading] = useState(false);
   const [funnel, setFunnel] = useState<ActivationFunnel | null>(null);
+  const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
+  // "Viewing": all customers or one partner's members (owner, 5 Dec 2026). Kept in the address as ?org=.
+  const [viewingOrg, setViewingOrgState] = useState<string>(() => (typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("org") ?? ""));
+  const setViewingOrg = useCallback((value: string) => {
+    setViewingOrgState(value);
+    const url = new URL(window.location.href);
+    if (value) url.searchParams.set("org", value); else url.searchParams.delete("org");
+    window.history.replaceState(null, "", url.toString());
+  }, []);
   const [support, setSupport] = useState<SupportSnapshot | null>(null);
   const [supportDetail, setSupportDetail] = useState<SupportInvitationDetail | null>(null);
   const [supportDetailLoading, setSupportDetailLoading] = useState(false);
@@ -767,12 +777,19 @@ export default function AdminControlPlaneWorkspace({
   useEffect(() => {
     if (state !== "ready" || section !== "overview" || !admin?.capabilities.includes("admin.dashboard.read")) return;
     let live = true;
-    void authFetch("/api/internal/admin/dashboard-summary?part=funnel")
+    const org = viewingOrg ? `&org=${encodeURIComponent(viewingOrg)}` : "";
+    setFunnel(null);
+    setAnalytics(null);
+    void authFetch(`/api/internal/admin/dashboard-summary?part=funnel${org}`)
       .then(async (res) => (res.ok ? ((await res.json().catch(() => ({}))) as { funnel?: ActivationFunnel | null }).funnel ?? null : null))
       .then((value) => { if (live) setFunnel(value); })
       .catch(() => undefined);
+    void authFetch(`/api/internal/admin/dashboard-summary?part=analytics${org}`)
+      .then(async (res) => (res.ok ? ((await res.json().catch(() => ({}))) as { analytics?: AdminAnalytics | null }).analytics ?? null : null))
+      .then((value) => { if (live) setAnalytics(value); })
+      .catch(() => undefined);
     return () => { live = false; };
-  }, [state, section, admin, authFetch, includeTestAccounts]);
+  }, [state, section, admin, authFetch, includeTestAccounts, viewingOrg]);
 
   async function signOut() {
     const { error } = await supabase.auth.signOut();
@@ -804,8 +821,10 @@ export default function AdminControlPlaneWorkspace({
     const trimmed = query.trim();
     setLookupLoading(true);
     // An Overview chart or tile opens this list with ?segment= (owner, 5 Dec 2026).
-    const segment = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("segment") ?? "";
-    const res = await authFetch(`/api/internal/admin/users?q=${encodeURIComponent(trimmed)}${segment ? `&segment=${encodeURIComponent(segment)}` : ""}`).finally(() => setLookupLoading(false));
+    const params = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
+    const org = params.get("org") ?? "";
+    const segment = params.get("segment") ?? (org ? "all" : "");
+    const res = await authFetch(`/api/internal/admin/users?q=${encodeURIComponent(trimmed)}${segment ? `&segment=${encodeURIComponent(segment)}` : ""}${org ? `&org=${encodeURIComponent(org)}` : ""}`).finally(() => setLookupLoading(false));
     const json = (await res.json().catch(() => ({}))) as { ok?: boolean; users?: LookupUser[]; newThisWeek?: number | null; message?: string; segment?: { key: string; title: string; total: number } | null };
     if (!res.ok || !json.ok) {
       setMessage(json.message || "Could not search users.");
@@ -1219,7 +1238,7 @@ export default function AdminControlPlaneWorkspace({
           <label className="lf-admin-test-toggle lf-admin-page-test-toggle"><input type="checkbox" checked={includeTestAccounts} onChange={(event) => setIncludeTestAccounts(event.target.checked)} /> Show test accounts</label>
         ) : null}
         {section === "inbox" ? <AdminInbox authFetch={authFetch} /> : null}
-        {section === "overview" ? renderOverview(metrics, support, verificationQueue, probateCases, enterprisePortfolio, capabilities, funnel, metricsLoading) : null}
+        {section === "overview" ? renderOverview(metrics, support, verificationQueue, probateCases, enterprisePortfolio, capabilities, funnel, metricsLoading, analytics, viewingOrg, setViewingOrg) : null}
         {section === "organisations" ? renderPlatformOrganisations(enterpriseViews, {
           search: enterpriseSearch,
           status: enterpriseStatusFilter,
@@ -1336,7 +1355,7 @@ const FUNNEL_STEP_SEGMENT: Record<string, string> = { set_up: "not_set_up", firs
  * Sign-ups each week and what new customers have done since (UX review 2). Counts only. Compact by default
  * (owner, 5 Dec 2026): the chart and one headline, steps behind "Show steps"; every bar and step opens its list.
  */
-function ActivationFunnelCard({ funnel }: { funnel: ActivationFunnel }) {
+function ActivationFunnelCard({ funnel, withOrg = (href) => href }: { funnel: ActivationFunnel; withOrg?: (href: string) => string }) {
   const peak = Math.max(1, ...funnel.weeks.map((week) => week.signUps));
   const total = funnel.weeks.reduce((sum, week) => sum + week.signUps, 0);
   const premium = funnel.steps.find((step) => step.key === "premium");
@@ -1345,11 +1364,11 @@ function ActivationFunnelCard({ funnel }: { funnel: ActivationFunnel }) {
     <section className="lf-admin-funnel" aria-labelledby="admin-funnel-title">
       <div className="lf-admin-funnel-head">
         <h2 id="admin-funnel-title">Sign-ups</h2>
-        <span><Link href="/admin/users">{total.toLocaleString("en-GB")} in {funnel.windowWeeks} weeks</Link>{premium ? <> · <Link href="/admin/users?segment=not_premium">{premium.percent}% chose Premium</Link></> : null}</span>
+        <span><Link href={withOrg("/admin/users?segment=all")}>{total.toLocaleString("en-GB")} in {funnel.windowWeeks} weeks</Link>{premium ? <> · <Link href={withOrg("/admin/users?segment=premium")}>{premium.percent}% chose Premium</Link></> : null}</span>
       </div>
       <div className="lf-admin-funnel-weeks" aria-label="Sign-ups by week. Choose a week to see who signed up.">
         {funnel.weeks.map((week) => (
-          <Link key={week.weekStart} href={`/admin/users?segment=week:${week.weekStart}`} title={`Week of ${weekLabel(week.weekStart)}: ${week.signUps}`} aria-label={`Week of ${weekLabel(week.weekStart)}: ${week.signUps} sign-ups`}>
+          <Link key={week.weekStart} href={withOrg(`/admin/users?segment=week:${week.weekStart}`)} title={`Week of ${weekLabel(week.weekStart)}: ${week.signUps}`} aria-label={`Week of ${weekLabel(week.weekStart)}: ${week.signUps} sign-ups`}>
             <span className="lf-admin-funnel-bar" style={{ height: `${Math.max(4, (week.signUps / peak) * 100)}%` }} />
           </Link>
         ))}
@@ -1367,12 +1386,84 @@ function ActivationFunnelCard({ funnel }: { funnel: ActivationFunnel }) {
                 <small>{step.percent}%</small>
               </>
             );
-            return <li key={step.key}>{segment ? <Link href={`/admin/users?segment=${segment}`} aria-label={`${step.label}: ${step.count}. See the ${(funnel.steps[0]?.count ?? 0) - step.count} who haven't yet`}>{body}</Link> : <Link href="/admin/users" className="is-plain" aria-label={`${step.label}: ${step.count}. See the newest customers`}>{body}</Link>}</li>;
+            return <li key={step.key}>{segment ? <Link href={withOrg(`/admin/users?segment=${segment}`)} aria-label={`${step.label}: ${step.count}. See the ${(funnel.steps[0]?.count ?? 0) - step.count} who haven't yet`}>{body}</Link> : <Link href={withOrg("/admin/users?segment=all")} className="is-plain" aria-label={`${step.label}: ${step.count}. See the newest customers`}>{body}</Link>}</li>;
           })}
         </ol>
         <p className="lf-admin-funnel-note">Choose a step to see who hasn&apos;t done it yet.</p>
       </details>
     </section>
+  );
+}
+
+/**
+ * What customers have recorded, sharing and legal access, and banded estate values (owner, 5 Dec 2026).
+ * Counts open customer lists; value bands never do (values only for 10+ customers, never per customer).
+ */
+function AnalyticsCards({ analytics, withOrg, canVerify }: { analytics: AdminAnalytics; withOrg: (href: string) => string; canVerify: boolean }) {
+  const total = Math.max(1, analytics.scope.customers);
+  const percent = (value: number) => Math.round((value / total) * 100);
+  const bar = (key: string, label: string, value: number, href: string | null) => {
+    const body = (
+      <>
+        <span className="lf-admin-funnel-label">{label}</span>
+        <span className="lf-admin-funnel-track" aria-hidden="true"><span style={{ width: `${percent(value)}%` }} /></span>
+        <strong>{value.toLocaleString("en-GB")}</strong>
+        <small>{percent(value)}%</small>
+      </>
+    );
+    return <li key={key}>{href ? <Link href={href} aria-label={`${label}: ${value} customers`}>{body}</Link> : <span className="lf-admin-funnel-static">{body}</span>}</li>;
+  };
+  const { sharing } = analytics;
+  const sharingRows = [
+    { key: "nominating", label: "Sharing records after death", value: sharing.nominating, href: withOrg("/admin/users?segment=nominating") },
+    { key: "joint", label: "Joint copies offered", value: sharing.jointOffered, href: withOrg("/admin/users?segment=joint_offering") },
+    { key: "joint-accepted", label: "Joint copies accepted", value: sharing.jointAccepted, href: withOrg("/admin/users?segment=joint_offering") },
+    { key: "suggestions", label: "Suggested changes waiting for the owner", value: sharing.suggestionsWaiting, href: withOrg("/admin/users?segment=suggestions_waiting") },
+    ...(canVerify ? [
+      { key: "attorney", label: "Attorney requests waiting", value: sharing.attorneyWaiting, href: "/admin/authorities" },
+      { key: "objected", label: "Owner objections", value: sharing.attorneyObjected, href: "/admin/authorities" },
+      { key: "in-effect", label: "Powers of attorney in effect", value: sharing.authoritiesInEffect, href: "/admin/authorities" },
+    ] : []),
+  ];
+  const valuePeak = Math.max(1, ...(analytics.values?.bands.map((band) => band.count) ?? [1]));
+  return (
+    <>
+      <section className="lf-admin-funnel" aria-labelledby="admin-recorded-title">
+        <div className="lf-admin-funnel-head"><h2 id="admin-recorded-title">What customers have recorded</h2><span>{analytics.scope.customers.toLocaleString("en-GB")} customers</span></div>
+        <ol className="lf-admin-funnel-steps">
+          {analytics.types.map((type) => bar(type.key, type.label, type.customers, withOrg(`/admin/users?segment=has:${type.key}`)))}
+          {bar("executor", "Executor named", analytics.activity.withExecutor, withOrg("/admin/users?segment=has_executor"))}
+          {bar("invited", "Invited someone", analytics.activity.invited, withOrg("/admin/users?segment=invited"))}
+          {bar("premium", "Premium", analytics.activity.premium, withOrg("/admin/users?segment=premium"))}
+        </ol>
+        <p className="lf-admin-funnel-note">Customers with at least one of each. Choose a line to see who.</p>
+      </section>
+      <section className="lf-admin-overview-decisions" aria-labelledby="admin-sharing-title">
+        <h2 id="admin-sharing-title">Sharing and legal access</h2>
+        {sharingRows.map((row) => (
+          <Link key={row.key} href={row.href} className="lf-admin-decision-row">
+            <span className="lf-admin-decision-copy"><strong>{row.label}</strong></span>
+            <span className="lf-admin-sharing-count">{row.value.toLocaleString("en-GB")}</span>
+            <Icon name="chevron_right" size={20} />
+          </Link>
+        ))}
+      </section>
+      <section className="lf-admin-funnel" aria-labelledby="admin-values-title">
+        <div className="lf-admin-funnel-head"><h2 id="admin-values-title">Estate values</h2>{analytics.values ? <span>Typical: {analytics.values.typicalBand}</span> : null}</div>
+        {analytics.values ? (
+          <ol className="lf-admin-funnel-steps">
+            {analytics.values.bands.map((band) => (
+              <li key={band.key}><span className="lf-admin-funnel-static">
+                <span className="lf-admin-funnel-label">{band.label}</span>
+                <span className="lf-admin-funnel-track" aria-hidden="true"><span style={{ width: `${(band.count / valuePeak) * 100}%` }} /></span>
+                <strong>{band.count.toLocaleString("en-GB")}</strong><small />
+              </span></li>
+            ))}
+          </ol>
+        ) : <p className="lf-admin-muted">Not shown: fewer than {analytics.minGroup} customers have recorded values in this group.</p>}
+        <p className="lf-admin-funnel-note">Totals of recorded values, debts taken off. Bands only, for groups of {analytics.minGroup} or more; never per customer, and never a list.</p>
+      </section>
+    </>
   );
 }
 
@@ -1414,7 +1505,8 @@ function OverviewTile({ metric }: { metric: { key: string; label: string; defini
   );
 }
 
-function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | null, verification: VerificationItem[], probate: ProbateCase[], _portfolio: EnterprisePortfolio | null, capabilities: string[], funnel: ActivationFunnel | null = null, metricsLoading = false) {
+function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | null, verification: VerificationItem[], probate: ProbateCase[], _portfolio: EnterprisePortfolio | null, capabilities: string[], funnel: ActivationFunnel | null = null, metricsLoading = false, analytics: AdminAnalytics | null = null, viewingOrg = "", setViewingOrg: (value: string) => void = () => undefined) {
+  const withOrg = (href: string) => (viewingOrg && href.startsWith("/admin/users") ? `${href}${href.includes("?") ? "&" : "?"}org=${encodeURIComponent(viewingOrg)}` : href);
   const canVerify = capabilities.includes("verification:read");
   const canViewInvitations = capabilities.includes("support:read");
   const canSeeCustomers = capabilities.includes("users:lookup");
@@ -1424,6 +1516,8 @@ function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | n
     canVerify && pending > 0 ? { icon: "verified_user", label: "Identity checks to review", detail: "Waiting for a reviewer", count: pending, href: "/admin/verification" } : null,
     // Same rule as the Probate page's "Needs review" (16 Nov 2026: Overview said 100 while Probate said 0; all were closed).
     canVerify && probateToReview > 0 ? { icon: "gavel", label: "Probate evidence to review", detail: `${probateToReview === 1 ? "1 case" : `${probateToReview} cases`} awaiting a decision`, count: probateToReview, href: "/admin/probate" } : null,
+    canVerify && (analytics?.sharing.attorneyWaiting ?? 0) > 0 ? { icon: "balance", label: "Attorney requests to review", detail: "Evidence of need waiting for a decision", count: analytics?.sharing.attorneyWaiting ?? 0, href: "/admin/authorities" } : null,
+    canVerify && (analytics?.sharing.attorneyObjected ?? 0) > 0 ? { icon: "report", label: "Owner objected to an attorney request", detail: "Access stays off; check the request", count: analytics?.sharing.attorneyObjected ?? 0, href: "/admin/authorities" } : null,
     canViewInvitations && (support?.counts.invitationIssues ?? 0) > 0 ? { icon: "forward_to_inbox", label: "Invitation issues", detail: "Delivery or acceptance problems", count: support?.counts.invitationIssues ?? 0, href: "/admin/access" } : null,
   ].filter((item): item is { icon: string; label: string; detail: string; count: number; href: string } => item !== null);
   // "Saved but not sent" is the customer's choice, not an admin decision (owner, 5 Dec 2026): a tile, not a decision.
@@ -1433,13 +1527,23 @@ function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | n
     ...(canViewInvitations && support ? [{ key: "readyToSendInvitations", label: "Invitations saved, not sent", definition: "Customers added someone but haven't sent the invitation yet.", value: readyToSend, status: "ok" }] : []),
   ];
   const today = [
-    funnel && canSeeCustomers ? { label: "New today", value: funnel.today, href: "/admin/users?segment=today" } : null,
-    funnel && canSeeCustomers ? { label: "Last 7 days", value: funnel.last7, href: "/admin/users?segment=new7" } : null,
+    funnel && canSeeCustomers ? { label: "New today", value: funnel.today, href: withOrg("/admin/users?segment=today") } : null,
+    funnel && canSeeCustomers ? { label: "Last 7 days", value: funnel.last7, href: withOrg("/admin/users?segment=new7") } : null,
     canVerify ? { label: "ID checks waiting", value: pending, href: "/admin/verification" } : null,
     canVerify ? { label: "Cases waiting", value: probateToReview, href: "/admin/probate" } : null,
   ].filter((item): item is { label: string; value: number; href: string } => item !== null);
   return (
     <div style={stackStyle} className="lf-admin-overview">
+      {analytics?.partners.length ? (
+        <label className="lf-admin-viewing">
+          <span>Viewing</span>
+          <select value={viewingOrg} onChange={(event) => setViewingOrg(event.target.value)}>
+            <option value="">All customers</option>
+            {analytics.partners.map((partner) => <option key={partner.id} value={partner.id}>{partner.name}</option>)}
+          </select>
+          <small>{analytics.scope.customers.toLocaleString("en-GB")} {analytics.scope.customers === 1 ? "customer" : "customers"}</small>
+        </label>
+      ) : null}
       {today.length ? (
         <nav className="lf-admin-today" aria-label="Today">
           {today.map((item) => <Link key={item.label} href={item.href}><strong>{item.value.toLocaleString("en-GB")}</strong><span>{item.label}</span></Link>)}
@@ -1457,13 +1561,14 @@ function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | n
         ))}
         {!decisions.length ? <p className="lf-admin-decision-empty"><Icon name="check_circle" size={18} /> Nothing waiting</p> : null}
       </section>
-      {funnel ? <ActivationFunnelCard funnel={funnel} /> : null}
-      <section className="lf-admin-overview-measures" aria-labelledby="admin-measures-title">
+      {funnel ? <ActivationFunnelCard funnel={funnel} withOrg={withOrg} /> : null}
+      {analytics ? <AnalyticsCards analytics={analytics} withOrg={withOrg} canVerify={canVerify} /> : <p className="lf-admin-muted" role="status">Loading analytics…</p>}
+      {viewingOrg ? <p className="lf-admin-measures-note">Platform-wide measures show when Viewing is set to All customers.</p> : <section className="lf-admin-overview-measures" aria-labelledby="admin-measures-title">
         <h2 id="admin-measures-title">Across all Vaults</h2>
         <p className="lf-admin-measures-note">Counts only. Choose a tile to see the customers behind it; their Vault contents are never shown.</p>
         {tiles.length ? <ul className="lf-admin-tiles">{tiles.map((metric) => <OverviewTile key={metric.key} metric={metric} />)}</ul>
           : metricsLoading ? <p role="status" className="lf-admin-muted">Loading measures…</p> : <AdminEmptyState title="No measures">No summary metrics are available for this role.</AdminEmptyState>}
-      </section>
+      </section>}
     </div>
   );
 }
