@@ -172,13 +172,13 @@ export default function AdminWorkspaceShell({
     : adminRole === "probate_reviewer" ? ["overview", "probate", "verification"]
     : adminRole === "enterprise_admin" ? ["overview", "organisations", "audit"]
     : adminRole === "auditor" ? ["overview", "audit", "admin-users"]
-    : ["inbox", "overview", "verification"];
+    : ["inbox", "overview", "probate", "verification"];
   const mobileTabs = [
     ...preferredTabs.map((key) => visibleItems.find((item) => item.key === key)),
     ...visibleItems,
   ].filter((item): item is AdminNavigationItem => item !== undefined)
     .filter((item, index, items) => items.findIndex((candidate) => candidate.key === item.key) === index)
-    .slice(0, 3);
+    .slice(0, 4);
   const canSearchUsers = visibleItems.some((item) => item.key === "users" || item.key === "enterprise-users");
   const sidebar = (
     <aside className="lf-admin-shell-sidebar" aria-label={`${workspaceLabel} navigation`}>
@@ -273,7 +273,7 @@ export default function AdminWorkspaceShell({
     <main className={isPlatform ? "lf-admin-shell lf-admin-shell--platform" : isPartner ? "lf-admin-shell lf-admin-shell--partner" : "lf-admin-shell"}>
       {isPlatform || isPartner ? (
         <div className="lf-admin-shell-mobile-bar">
-          {detailParent ? <Link href={detailParent.href} className="lf-admin-shell-mobile-toggle" aria-label={`Back to ${detailParent.label}`} prefetch={false}><Icon name="arrow_back_ios_new" size={20} /></Link> : <button ref={mobileMenuTriggerRef} type="button" className="lf-admin-shell-mobile-toggle" onClick={() => setMenuOpen(true)} aria-label={`Open ${isPartner ? "Partner Portal" : "Platform Admin"} menu`} aria-expanded={menuOpen} aria-controls="admin-mobile-navigation"><Icon name="menu" size={22} /></button>}
+          {detailParent ? <Link href={detailParent.href} className="lf-admin-shell-mobile-toggle" aria-label={`Back to ${detailParent.label}`} prefetch={false}><Icon name="arrow_back_ios_new" size={20} /></Link> : null /* One menu (owner, 5 Dec 2026): Menu lives in the bottom bar only. */}
           {detailParent ? <Link href={detailParent.href} className="lf-admin-shell-mobile-brand" prefetch={false}><span className="lf-admin-shell-mobile-brand-name">{detailParent.label}</span></Link> : <Link href={workspaceHome} className="lf-admin-shell-mobile-brand" prefetch={false}><span className="lf-admin-shell-mobile-logo"><Icon name="apps" size={19} filled /></span><span className="lf-admin-shell-mobile-brand-name">Legacy Fortress</span></Link>}
           <span className="lf-admin-shell-mobile-badge">{isPartner ? "PARTNER" : "ADMIN"}</span>
           {canSearchUsers ? <Link href={isPartner ? "/enterprise?tab=users" : "/admin/users"} className="lf-admin-shell-mobile-search" aria-label={isPartner ? "Find team members" : "Search customer users"} prefetch={false}><Icon name="search" size={22} /></Link> : null}
@@ -354,8 +354,8 @@ export default function AdminWorkspaceShell({
         {mobileTabs.map((item) => <Link key={item.key} href={item.href} aria-current={isItemActive(currentPathname, item) ? "page" : undefined} prefetch={false}>
           <span className="lf-admin-tab-icon"><Icon name={item.icon} size={22} />{item.key === "inbox" && waiting > 0 ? <span className="lf-admin-nav-badge is-tab" aria-label={`${waiting} waiting`}>{waiting > 99 ? "99+" : waiting}</span> : null}</span><span>{MOBILE_TAB_LABEL[item.key] ?? item.label}</span>
         </Link>)}
-        {/* CONSISTENCY › Mobile: 3 role tabs + Menu. Menu opens the same role-filtered menu as the top bar. */}
-        <button type="button" className="lf-admin-shell-mobile-tab-menu" onClick={() => setMenuOpen(true)} aria-expanded={menuOpen} aria-controls="admin-mobile-navigation">
+        {/* Four role tabs + Menu (owner, 5 Dec 2026: one menu, more room in the bottom bar). */}
+        <button ref={mobileMenuTriggerRef} type="button" className="lf-admin-shell-mobile-tab-menu" onClick={() => setMenuOpen(true)} aria-expanded={menuOpen} aria-controls="admin-mobile-navigation">
           <Icon name="menu" size={22} /><span>Menu</span>
         </button>
       </nav> : null}

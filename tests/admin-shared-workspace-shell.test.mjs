@@ -130,8 +130,11 @@ test("platform overview shows capability-filtered decisions and never exposes Va
   const navigation = read("components/admin/adminNavigation.ts");
   assert.match(source, /What needs a decision today\. Customer Vault contents and documents are never shown in admin\./);
   assert.match(source, /canVerify && pending > 0/);
-  assert.match(source, /canViewInvitations && \(support\?\.counts\.readyToSendInvitations/);
-  assert.match(source, /caption="Across all Vaults"/);
+  // "Saved but not sent" is a tile, not a decision (owner, 5 Dec 2026); every tile opens the list behind it.
+  assert.match(source, /canViewInvitations \? support\?\.counts\.readyToSendInvitations/);
+  assert.match(source, /id="admin-measures-title">Across all Vaults/);
+  assert.match(source, /usersWithoutWill: "\/admin\/users\?segment=no_will"/);
+  assert.doesNotMatch(source, /usersWithoutWill: "\/admin\/probate"/);
   for (const href of ["/admin/organisations", "/admin/users", "/admin/invitations", "/admin/licences", "/admin/verification"]) {
     assert.match(navigation, new RegExp(href.replace(/\//g, "\\/")));
   }

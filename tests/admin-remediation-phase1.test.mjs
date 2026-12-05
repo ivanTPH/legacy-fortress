@@ -122,8 +122,8 @@ test("admin dashboard completion uses shared responsive primitives for operation
   const workspace = read("components/admin/AdminControlPlaneWorkspace.tsx");
   const audit = read("docs/admin/ADMIN_PRODUCT_AUDIT.md");
 
+  // Across all Vaults is a tile grid since 5 Dec 2026 (see admin-overview-segments.test.mjs).
   for (const caption of [
-    "Across all Vaults",
     "${title} table",
     "ID check queue",
     "Probate review queue",

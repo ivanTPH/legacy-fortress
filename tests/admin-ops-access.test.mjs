@@ -80,7 +80,7 @@ test("Admin Users lists the newest accounts first and counts this week's, with n
   const route = fs.readFileSync(new URL("../app/api/internal/admin/users/route.ts", import.meta.url), "utf8");
   assert.match(route, /requireAdminCapability\(admin\.access, "users:lookup"\)/, "still needs the lookup capability");
   assert.match(route, /recordAdminAuditEvent/, "still audited");
-  assert.match(route, /const newThisWeek = query\.trim\(\) \? null : await countNewAccounts/);
+  assert.match(route, /const newThisWeek = query\.trim\(\) \|\| segment \? null : await countNewAccounts/);
   const ui = fs.readFileSync(new URL("../components/admin/AdminControlPlaneWorkspace.tsx", import.meta.url), "utf8");
   assert.match(ui, /new in the last 7 days/);
   assert.match(ui, /header: "Signed up"/);

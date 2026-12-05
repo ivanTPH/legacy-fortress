@@ -637,6 +637,7 @@ export default function AdminControlPlaneWorkspace({
   // With the search empty, Users shows the newest accounts first and how many opened this week (16 Nov 2026).
   const [newThisWeek, setNewThisWeek] = useState<number | null>(null);
   const [showingNewest, setShowingNewest] = useState(false);
+  const [segmentInfo, setSegmentInfo] = useState<{ key: string; title: string; total: number } | null>(null);
   const [lookupLoading, setLookupLoading] = useState(true);
   // One "Show test accounts" choice for all of Admin; changing it reloads the page's data.
   const [includeTestAccounts, setIncludeTestAccountsState] = useState(false);
@@ -802,22 +803,28 @@ export default function AdminControlPlaneWorkspace({
   const runLookup = useCallback(async (query = "") => {
     const trimmed = query.trim();
     setLookupLoading(true);
-    const res = await authFetch(`/api/internal/admin/users?q=${encodeURIComponent(trimmed)}`).finally(() => setLookupLoading(false));
-    const json = (await res.json().catch(() => ({}))) as { ok?: boolean; users?: LookupUser[]; newThisWeek?: number | null; message?: string };
+    // An Overview chart or tile opens this list with ?segment= (owner, 5 Dec 2026).
+    const segment = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("segment") ?? "";
+    const res = await authFetch(`/api/internal/admin/users?q=${encodeURIComponent(trimmed)}${segment ? `&segment=${encodeURIComponent(segment)}` : ""}`).finally(() => setLookupLoading(false));
+    const json = (await res.json().catch(() => ({}))) as { ok?: boolean; users?: LookupUser[]; newThisWeek?: number | null; message?: string; segment?: { key: string; title: string; total: number } | null };
     if (!res.ok || !json.ok) {
       setMessage(json.message || "Could not search users.");
       setLookupResults([]);
       return;
     }
     setLookupResults(json.users ?? []);
-    setShowingNewest(!trimmed);
+    setSegmentInfo(json.segment ?? null);
+    setShowingNewest(!trimmed && !json.segment);
     if (!trimmed) setNewThisWeek(typeof json.newThisWeek === "number" ? json.newThisWeek : null);
   }, [authFetch, includeTestAccounts]);
 
   useEffect(() => {
     if (state !== "ready" || section !== "users") return;
     const timer = window.setTimeout(() => { void runLookup(""); }, 0);
-    return () => window.clearTimeout(timer);
+    // Back/forward between an Overview list and all customers reloads the right list.
+    const onPop = () => { void runLookup(""); };
+    window.addEventListener("popstate", onPop);
+    return () => { window.clearTimeout(timer); window.removeEventListener("popstate", onPop); };
   }, [runLookup, section, state]);
 
   const loadUserDetail = useCallback(async (userId: string) => {
@@ -1237,7 +1244,7 @@ export default function AdminControlPlaneWorkspace({
         {section === "licences" ? renderPlatformLicences(enterpriseViews) : null}
         {section === "licence-detail" ? renderPlatformLicenceDetail(resourceId, enterprisePortfolio) : null}
         {section === "admin-users" || section === "admin-user-detail" ? renderAdminUsers(admins, adminInvitations, adminFilter, setAdminFilter, adminInviteForm, setAdminInviteForm, sendAdminInvitation, adminInviteOpen, setAdminInviteOpen, adminLifecycleForm, setAdminLifecycleForm, runAdminLifecycle, runAdminInvitationLifecycle, (input, onConfirm) => requestConfirmation(input, onConfirm), resourceId, adminLifecycleActionLoading) : null}
-        {section === "users" || section === "user-detail" ? renderUsers(lookupQuery, setLookupQuery, lookupResults, (query) => runLookup(query ?? lookupQuery), resourceId, userDetail, userDetailLoading, showingNewest, newThisWeek, includeTestAccounts, setIncludeTestAccounts, lookupLoading, capabilities.includes("support:manage") && capabilities.includes("audit:write") ? authFetch : null) : null}
+        {section === "users" || section === "user-detail" ? renderUsers(lookupQuery, setLookupQuery, lookupResults, (query) => runLookup(query ?? lookupQuery), resourceId, userDetail, userDetailLoading, showingNewest, newThisWeek, includeTestAccounts, setIncludeTestAccounts, lookupLoading, capabilities.includes("support:manage") && capabilities.includes("audit:write") ? authFetch : null, segmentInfo) : null}
         {section === "support" || section === "invitations" ? renderSupport(section, support, supportDetail, supportDetailLoading, supportActionLoading, loadSupportInvitationDetail, runSupportInvitationAction, createSupportCase, runSupportCaseAction, addSupportCaseNote, capabilities, enterprisePortfolio, enterpriseInvitationActionLoading, runEnterpriseInvitationAction) : null}
         {section === "verification" || section === "verification-detail" ? renderVerification(verificationQueue, resourceId, capabilities, verificationActionLoading, verificationReviewNote, setVerificationReviewNote, runVerificationAction, loadVerificationAssignees) : null}
         {section === "access" || section === "probate" || section === "probate-detail" ? renderProbate(probateCases, estateOperations, resourceId, capabilities, probateDecisionNotes, setProbateDecisionNotes, probateActionLoading, probateEvidenceLoading, runProbateCaseAction, openProbateEvidence, section === "access" ? "Access and estate cases" : "Probate queue") : null}
@@ -1322,49 +1329,122 @@ function buildPlatformBreadcrumbs(section: AdminControlPlaneSection, resourceId:
 
 const MEASURE_STATUS_LABEL: Record<string, string> = { ok: "Healthy", warning: "Attention", error: "Problem", unavailable: "Not measured" };
 
-/** Sign-ups each week and where people drop off (UX review 2). Counts only. */
+/** The list behind each funnel step: the customers who have NOT reached it yet, which is who an admin can help. */
+const FUNNEL_STEP_SEGMENT: Record<string, string> = { set_up: "not_set_up", first_record: "no_record", invited: "not_invited", premium: "not_premium" };
+
+/**
+ * Sign-ups each week and what new customers have done since (UX review 2). Counts only. Compact by default
+ * (owner, 5 Dec 2026): the chart and one headline, steps behind "Show steps"; every bar and step opens its list.
+ */
 function ActivationFunnelCard({ funnel }: { funnel: ActivationFunnel }) {
   const peak = Math.max(1, ...funnel.weeks.map((week) => week.signUps));
   const total = funnel.weeks.reduce((sum, week) => sum + week.signUps, 0);
+  const premium = funnel.steps.find((step) => step.key === "premium");
+  const weekLabel = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   return (
     <section className="lf-admin-funnel" aria-labelledby="admin-funnel-title">
-      <div className="lf-admin-funnel-head"><h2 id="admin-funnel-title">Sign-ups and activation</h2><span>Last {funnel.windowWeeks} weeks · {total.toLocaleString("en-GB")} sign-ups</span></div>
-      <div className="lf-admin-funnel-weeks" role="img" aria-label={`Sign-ups by week: ${funnel.weeks.map((week) => `${new Date(week.weekStart).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${week.signUps}`).join(", ")}`}>
+      <div className="lf-admin-funnel-head">
+        <h2 id="admin-funnel-title">Sign-ups</h2>
+        <span><Link href="/admin/users">{total.toLocaleString("en-GB")} in {funnel.windowWeeks} weeks</Link>{premium ? <> · <Link href="/admin/users?segment=not_premium">{premium.percent}% chose Premium</Link></> : null}</span>
+      </div>
+      <div className="lf-admin-funnel-weeks" aria-label="Sign-ups by week. Choose a week to see who signed up.">
         {funnel.weeks.map((week) => (
-          <span key={week.weekStart} title={`Week of ${new Date(week.weekStart).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}: ${week.signUps}`}>
+          <Link key={week.weekStart} href={`/admin/users?segment=week:${week.weekStart}`} title={`Week of ${weekLabel(week.weekStart)}: ${week.signUps}`} aria-label={`Week of ${weekLabel(week.weekStart)}: ${week.signUps} sign-ups`}>
             <span className="lf-admin-funnel-bar" style={{ height: `${Math.max(4, (week.signUps / peak) * 100)}%` }} />
-          </span>
+          </Link>
         ))}
       </div>
-      <ol className="lf-admin-funnel-steps">
-        {funnel.steps.map((step) => (
-          <li key={step.key}>
-            <span className="lf-admin-funnel-label">{step.label}</span>
-            <span className="lf-admin-funnel-track" aria-hidden="true"><span style={{ width: `${step.percent}%` }} /></span>
-            <strong>{step.count.toLocaleString("en-GB")}</strong>
-            <small>{step.percent}%</small>
-          </li>
-        ))}
-      </ol>
+      <details className="lf-admin-funnel-details">
+        <summary>Show steps<Icon name="expand_more" size={18} /></summary>
+        <ol className="lf-admin-funnel-steps">
+          {funnel.steps.map((step) => {
+            const segment = FUNNEL_STEP_SEGMENT[step.key];
+            const body = (
+              <>
+                <span className="lf-admin-funnel-label">{step.label}</span>
+                <span className="lf-admin-funnel-track" aria-hidden="true"><span style={{ width: `${step.percent}%` }} /></span>
+                <strong>{step.count.toLocaleString("en-GB")}</strong>
+                <small>{step.percent}%</small>
+              </>
+            );
+            return <li key={step.key}>{segment ? <Link href={`/admin/users?segment=${segment}`} aria-label={`${step.label}: ${step.count}. See the ${(funnel.steps[0]?.count ?? 0) - step.count} who haven't yet`}>{body}</Link> : <Link href="/admin/users" className="is-plain" aria-label={`${step.label}: ${step.count}. See the newest customers`}>{body}</Link>}</li>;
+          })}
+        </ol>
+        <p className="lf-admin-funnel-note">Choose a step to see who hasn&apos;t done it yet.</p>
+      </details>
     </section>
+  );
+}
+
+/** Where each Overview tile opens: the list an admin can act on (owner, 5 Dec 2026). */
+function metricDestination(key: string) {
+  const destinations: Record<string, string> = {
+    totalUsers: "/admin/users",
+    activeVaults: "/admin/users?segment=active",
+    incompleteVaults: "/admin/users?segment=incomplete",
+    usersWithoutWill: "/admin/users?segment=no_will",
+    usersWithoutExecutor: "/admin/users?segment=no_executor",
+    staleWills: "/admin/users?segment=stale_will",
+    oldDocuments: "/admin/users?segment=old_documents",
+    pendingInvitations: "/admin/invitations",
+    readyToSendInvitations: "/admin/invitations?status=ready",
+    failedEmails: "/admin/access",
+    pendingProbateReviews: "/admin/probate",
+    openSupportIssues: "/admin/support",
+  };
+  return destinations[key] ?? "/admin/system-health";
+}
+
+/** Counts that are neither good nor bad get no badge ("Healthy" on a user count meant nothing). */
+const NEUTRAL_MEASURES = new Set(["totalUsers", "activeVaults", "enterpriseOrganisations", "licenceSeats"]);
+
+function OverviewTile({ metric }: { metric: { key: string; label: string; definition?: string; value?: number | null; status?: string } }) {
+  const [explain, setExplain] = useState(false);
+  const status = String(metric.status ?? "").toLowerCase();
+  const tone = NEUTRAL_MEASURES.has(metric.key) ? "neutral" : status === "error" ? "error" : status === "warning" ? "warning" : "ok";
+  return (
+    <li className={`lf-admin-tile is-${tone}`}>
+      <Link href={metricDestination(metric.key)} className="lf-admin-tile-link">
+        <span className="lf-admin-tile-label">{tone !== "neutral" ? <span className="lf-admin-tile-dot" aria-label={MEASURE_STATUS_LABEL[status] ?? ""} /> : null}{metric.label}</span>
+        <strong>{typeof metric.value === "number" ? metric.value.toLocaleString("en-GB") : "–"}</strong>
+      </Link>
+      {metric.definition ? <button type="button" className="lf-admin-tile-info" aria-expanded={explain} aria-label={`What "${metric.label}" means`} onClick={() => setExplain((value) => !value)}><Icon name="info" size={16} /></button> : null}
+      {explain ? <small className="lf-admin-tile-definition">{metric.definition}</small> : null}
+    </li>
   );
 }
 
 function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | null, verification: VerificationItem[], probate: ProbateCase[], _portfolio: EnterprisePortfolio | null, capabilities: string[], funnel: ActivationFunnel | null = null, metricsLoading = false) {
   const canVerify = capabilities.includes("verification:read");
   const canViewInvitations = capabilities.includes("support:read");
+  const canSeeCustomers = capabilities.includes("users:lookup");
   const pending = support?.counts.verificationAwaitingReview ?? verification.length;
   const probateToReview = probate.filter((item) => PROBATE_FILTERS.find((filter) => filter.key === "review")!.matches(item)).length;
   const decisions = [
     canVerify && pending > 0 ? { icon: "verified_user", label: "Identity checks to review", detail: "Waiting for a reviewer", count: pending, href: "/admin/verification" } : null,
     // Same rule as the Probate page's "Needs review" (16 Nov 2026: Overview said 100 while Probate said 0; all were closed).
     canVerify && probateToReview > 0 ? { icon: "gavel", label: "Probate evidence to review", detail: `${probateToReview === 1 ? "1 case" : `${probateToReview} cases`} awaiting a decision`, count: probateToReview, href: "/admin/probate" } : null,
-    canViewInvitations && (support?.counts.readyToSendInvitations ?? 0) > 0 ? { icon: "schedule_send", label: "Invitations saved but not sent", detail: "Customers added people without sending", count: support?.counts.readyToSendInvitations ?? 0, href: "/admin/invitations?status=ready" } : null,
     canViewInvitations && (support?.counts.invitationIssues ?? 0) > 0 ? { icon: "forward_to_inbox", label: "Invitation issues", detail: "Delivery or acceptance problems", count: support?.counts.invitationIssues ?? 0, href: "/admin/access" } : null,
   ].filter((item): item is { icon: string; label: string; detail: string; count: number; href: string } => item !== null);
+  // "Saved but not sent" is the customer's choice, not an admin decision (owner, 5 Dec 2026): a tile, not a decision.
+  const readyToSend = canViewInvitations ? support?.counts.readyToSendInvitations ?? 0 : 0;
+  const tiles = [
+    ...metrics.filter((metric) => metric.available && String(metric.status).toLowerCase() !== "unavailable"),
+    ...(canViewInvitations && support ? [{ key: "readyToSendInvitations", label: "Invitations saved, not sent", definition: "Customers added someone but haven't sent the invitation yet.", value: readyToSend, status: "ok" }] : []),
+  ];
+  const today = [
+    funnel && canSeeCustomers ? { label: "New today", value: funnel.today, href: "/admin/users?segment=today" } : null,
+    funnel && canSeeCustomers ? { label: "Last 7 days", value: funnel.last7, href: "/admin/users?segment=new7" } : null,
+    canVerify ? { label: "ID checks waiting", value: pending, href: "/admin/verification" } : null,
+    canVerify ? { label: "Cases waiting", value: probateToReview, href: "/admin/probate" } : null,
+  ].filter((item): item is { label: string; value: number; href: string } => item !== null);
   return (
     <div style={stackStyle} className="lf-admin-overview">
-      {funnel ? <ActivationFunnelCard funnel={funnel} /> : null}
+      {today.length ? (
+        <nav className="lf-admin-today" aria-label="Today">
+          {today.map((item) => <Link key={item.label} href={item.href}><strong>{item.value.toLocaleString("en-GB")}</strong><span>{item.label}</span></Link>)}
+        </nav>
+      ) : null}
       <section className="lf-admin-overview-decisions" aria-labelledby="admin-decisions-title">
         <h2 id="admin-decisions-title">Needs a decision</h2>
         {decisions.map((item) => (
@@ -1375,22 +1455,14 @@ function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | n
             <Icon name="chevron_right" size={20} />
           </Link>
         ))}
-        {!decisions.length ? <p className="lf-admin-decision-empty">Nothing needs a decision right now.</p> : null}
+        {!decisions.length ? <p className="lf-admin-decision-empty"><Icon name="check_circle" size={18} /> Nothing waiting</p> : null}
       </section>
+      {funnel ? <ActivationFunnelCard funnel={funnel} /> : null}
       <section className="lf-admin-overview-measures" aria-labelledby="admin-measures-title">
         <h2 id="admin-measures-title">Across all Vaults</h2>
-        <p className="lf-admin-measures-note">Counts only. Customer vault contents and private documents are not shown here.</p>
-        <AdminDataTable
-          caption="Across all Vaults"
-          columns={[
-            { key: "metric", header: "Measure", render: (metric) => <Link href={metricDestination(metric.key)} className="lf-admin-measure-link">{metric.label}<small>{metric.definition}</small></Link> },
-            { key: "value", header: "Count", render: (metric) => metric.available ? metric.value?.toLocaleString() : "–" },
-            { key: "status", header: "Status", render: (metric) => <AdminStatusBadge status={metric.status} label={MEASURE_STATUS_LABEL[String(metric.status).toLowerCase()]} /> },
-          ]}
-          rows={metrics.filter((metric) => metric.available && String(metric.status).toLowerCase() !== "unavailable")}
-          getRowKey={(metric) => metric.key}
-          emptyState={metricsLoading ? <p role="status" className="lf-admin-muted">Loading measures…</p> : <AdminEmptyState title="No measures">No summary metrics are available for this role.</AdminEmptyState>}
-        />
+        <p className="lf-admin-measures-note">Counts only. Choose a tile to see the customers behind it; their Vault contents are never shown.</p>
+        {tiles.length ? <ul className="lf-admin-tiles">{tiles.map((metric) => <OverviewTile key={metric.key} metric={metric} />)}</ul>
+          : metricsLoading ? <p role="status" className="lf-admin-muted">Loading measures…</p> : <AdminEmptyState title="No measures">No summary metrics are available for this role.</AdminEmptyState>}
       </section>
     </div>
   );
@@ -1974,9 +2046,16 @@ function renderUsers(
   setIncludeTests: (value: boolean) => void = () => undefined,
   loading = false,
   supportFetch: ((input: string, init?: RequestInit) => Promise<Response>) | null = null,
+  segment: { key: string; title: string; total: number } | null = null,
 ) {
   return (
     <div style={stackStyle}>
+      {segment && !resourceId ? (
+        <p className="lf-admin-segment" role="status">
+          <span><strong>{segment.title}</strong> · {segment.total.toLocaleString("en-GB")} {segment.total === 1 ? "customer" : "customers"}{segment.total > 50 ? " (newest 50 shown)" : ""}{includeTests ? "" : " · test accounts hidden"}</span>
+          <button type="button" className="lf-admin-row-button" onClick={() => { window.history.replaceState(null, "", "/admin/users"); void runLookup(""); }}>Show all customers</button>
+        </p>
+      ) : null}
       <form className="lf-admin-toolbar lf-admin-toolbar--search" role="search" onSubmit={(event) => { event.preventDefault(); void runLookup(); }}>
         <label className="lf-admin-search"><Icon name="search" size={18} /><span className="lf-visually-hidden">Search customers</span>
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by email or name" />
@@ -2851,14 +2930,6 @@ function renderSettings(capabilities: string[]) {
 
 function Metric({ label, value, suffix = "" }: { label: string; value: number | null; suffix?: string }) {
   return <AdminMetricCard label={label} value={value === null ? "Unavailable" : value.toLocaleString()} detail={suffix || undefined} />;
-}
-
-function metricDestination(key: string) {
-  if (/invitation/i.test(key)) return "/admin/invitations";
-  if (/probate|will|executor/i.test(key)) return "/admin/probate";
-  if (/email|support/i.test(key)) return "/admin/support";
-  if (/user|vault/i.test(key)) return "/admin/users";
-  return "/admin/system-health";
 }
 
 function isSyntheticAdmin(item: Pick<AdminUser, "email_normalized" | "display_name">) {
