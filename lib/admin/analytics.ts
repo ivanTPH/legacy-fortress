@@ -8,6 +8,8 @@ import { ownerIds, ownersWithExecutor, ownersWithWill } from "./userSegments.ts"
  * value bands opens a customer list (account facts only).
  */
 export const MIN_GROUP = 10;
+/** A value band with 1–4 people shows "fewer than 5", so no single customer's wealth band can be picked out. */
+export const MIN_CELL = 5;
 
 export const RECORD_TYPES = [
   { key: "wills", label: "Wills", section: "legal", category: "wills" },
@@ -60,10 +62,11 @@ export function bandValues(totalsMinor: number[]) {
     const index = VALUE_BANDS.findIndex((band) => total < band.max);
     counts[index === -1 ? counts.length - 1 : index].count += 1;
   }
+  const shown = counts.map((band) => ({ ...band, count: band.count > 0 && band.count < MIN_CELL ? null : band.count }));
   const sorted = [...totalsMinor].sort((a, b) => a - b);
   const median = sorted[Math.floor(sorted.length / 2)];
   const medianBand = VALUE_BANDS.find((band) => median < band.max) ?? VALUE_BANDS[VALUE_BANDS.length - 1];
-  return { customers: totalsMinor.length, bands: counts, typicalBand: medianBand.label };
+  return { customers: totalsMinor.length, bands: shown, typicalBand: medianBand.label };
 }
 
 /** Per-customer totals of recorded values (debts taken off). Server only: never returned to a screen. */
