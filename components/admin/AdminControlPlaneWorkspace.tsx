@@ -1433,7 +1433,7 @@ function AnalyticsCards({ analytics, withOrg, canVerify }: { analytics: AdminAna
       { key: "in-effect", label: "Powers of attorney in effect", value: sharing.authoritiesInEffect, href: "/admin/authorities" },
     ] : []),
   ];
-  const valuePeak = Math.max(1, ...(analytics.values?.bands.map((band) => band.count) ?? [1]));
+  const valuePeak = Math.max(1, ...(analytics.values?.bands.map((band) => band.count ?? 0) ?? [1]));
   return (
     <>
       <section className="lf-admin-funnel" aria-labelledby="admin-recorded-title">
@@ -1463,13 +1463,13 @@ function AnalyticsCards({ analytics, withOrg, canVerify }: { analytics: AdminAna
             {analytics.values.bands.map((band) => (
               <li key={band.key}><span className="lf-admin-funnel-static">
                 <span className="lf-admin-funnel-label">{band.label}</span>
-                <span className="lf-admin-funnel-track" aria-hidden="true"><span style={{ width: `${(band.count / valuePeak) * 100}%` }} /></span>
-                <strong>{band.count.toLocaleString("en-GB")}</strong><small />
+                <span className="lf-admin-funnel-track" aria-hidden="true"><span style={{ width: `${((band.count ?? 0) / valuePeak) * 100}%` }} /></span>
+                <strong>{band.count === null ? "Fewer than 5" : band.count.toLocaleString("en-GB")}</strong><small />
               </span></li>
             ))}
           </ol>
         ) : <p className="lf-admin-muted">Not shown: fewer than {analytics.minGroup} customers have recorded values in this group.</p>}
-        <p className="lf-admin-funnel-note">Totals of recorded values, debts taken off. Bands only, for groups of {analytics.minGroup} or more; never per customer, and never a list.</p>
+        <p className="lf-admin-funnel-note">Totals of recorded values, debts taken off. Bands only, for groups of {analytics.minGroup} or more; a band with fewer than 5 people isn&apos;t counted exactly. Never per customer, and never a list.</p>
       </section>
     </>
   );
