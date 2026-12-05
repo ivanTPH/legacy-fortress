@@ -21,7 +21,7 @@ test("the funnel loads after the Overview shows, never holding the page up", asy
   const { readFileSync } = await import("node:fs");
   const page = readFileSync(new URL("../components/admin/AdminControlPlaneWorkspace.tsx", import.meta.url), "utf8");
   const summary = readFileSync(new URL("../lib/admin/dashboardSummary.ts", import.meta.url), "utf8");
-  assert.match(page, /authFetch\("\/api\/internal\/admin\/dashboard-summary\?part=funnel"\)/);
+  assert.match(page, /authFetch\(`\/api\/internal\/admin\/dashboard-summary\?part=funnel\$\{org\}`\)/);
   assert.match(page, /if \(item\.key === "summary"\) setMetrics\(item\.json\.summary\?\.metrics \?\? \[\]\);/);
   assert.match(summary, /const funnel = null;/);
 });

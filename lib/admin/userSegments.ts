@@ -9,8 +9,10 @@ import { weekStart } from "./activationFunnel.ts";
 export const SEGMENT_KEYS = [
   "today", "new7", "no_record", "not_invited", "not_set_up", "not_premium",
   "no_will", "no_executor", "incomplete", "active", "stale_will", "old_documents",
+  "all", "has_executor", "set_up", "invited", "premium", "nominating", "joint_offering", "suggestions_waiting",
 ] as const;
-export type SegmentKey = (typeof SEGMENT_KEYS)[number] | `week:${string}`;
+const HAS_TYPES = ["wills", "bank", "pensions", "investments", "insurance", "property", "debts"] as const;
+export type SegmentKey = (typeof SEGMENT_KEYS)[number] | `week:${string}` | `has:${(typeof HAS_TYPES)[number]}`;
 
 const DAY = 24 * 60 * 60 * 1000;
 const WEEK = 7 * DAY;
@@ -20,6 +22,7 @@ export function parseSegment(value: string | null | undefined): SegmentKey | nul
   const text = String(value ?? "").trim();
   if ((SEGMENT_KEYS as readonly string[]).includes(text)) return text as SegmentKey;
   if (/^week:\d{4}-\d{2}-\d{2}$/.test(text)) return text as SegmentKey;
+  if (text.startsWith("has:") && (HAS_TYPES as readonly string[]).includes(text.slice(4))) return text as SegmentKey;
   return null;
 }
 
@@ -42,7 +45,19 @@ export function segmentTitle(segment: SegmentKey): string {
     active: "Active customers",
     stale_will: "Customers whose Will record is over five years old",
     old_documents: "Customers with documents over five years old",
+    all: "All customers",
+    has_executor: "Customers with an executor named",
+    set_up: "Customers who finished set-up",
+    invited: "Customers who invited someone",
+    premium: "Customers on Premium",
+    nominating: "Customers sharing records after their death",
+    joint_offering: "Customers who offered a joint copy",
+    suggestions_waiting: "Customers with a suggested change to review",
   };
+  if (segment.startsWith("has:")) {
+    const names: Record<string, string> = { wills: "a Will", bank: "a bank account", pensions: "a pension", investments: "an investment", insurance: "a policy", property: "property", debts: "a loan or debt" };
+    return `Customers with ${names[segment.slice(4)] ?? "this record type"} recorded`;
+  }
   return titles[segment] ?? "Customers";
 }
 
@@ -92,6 +107,22 @@ export async function segmentUserIds(client: SupabaseClient, segment: SegmentKey
   const recent = (account: Account) => created(account) >= now - 12 * WEEK;
   const without = (set: Set<string>, scope: (account: Account) => boolean = () => true) => pick((account) => scope(account) && !set.has(account.id));
 
+  const having = async (set: Promise<Set<string>>) => { const found = await set; return pick((account) => found.has(account.id)); };
+  if (segment.startsWith("has:")) {
+    const { ownersWithType } = await import("./analytics.ts");
+    return having(ownersWithType(client, segment.slice(4) as never));
+  }
+  switch (segment) {
+    case "all": return newest.map((account) => account.id);
+    case "has_executor": return having(ownersWithExecutor(client));
+    case "set_up": return having(ownerIds(client, "user_onboarding_state", "user_id", (query) => query.eq("is_completed", true)));
+    case "invited": return having(ownerIds(client, "contact_invitations", "owner_user_id"));
+    case "premium": return having(ownerIds(client, "billing_profiles", "user_id", (query) => query.eq("account_plan", "premium")));
+    case "nominating": return having(ownerIds(client, "vault_nominations", "owner_user_id", (query) => query.eq("status", "active")));
+    case "joint_offering": return having(ownerIds(client, "joint_record_copies", "owner_user_id", (query) => query.in("status", ["offered", "accepted"])));
+    case "suggestions_waiting": return having(ownerIds(client, "record_suggestions", "owner_user_id", (query) => query.eq("status", "pending")));
+    default: break;
+  }
   if (segment.startsWith("week:")) return pick((account) => Boolean(account.created_at) && weekStart(String(account.created_at)) === segment.slice(5));
   switch (segment) {
     case "today": {

@@ -131,6 +131,15 @@ test("platform admin remains in admin context while using users, invitations, or
   await page.locator(".lf-admin-tiles").scrollIntoViewIfNeeded();
   const tilesShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
   if (tilesShot) console.log(`Phone-shot: admin-overview-tiles ${tilesShot.toString("base64")}`);
+  // Analytics (owner, 5 Dec 2026): what customers recorded, sharing and legal access, banded values only.
+  await expect(page.getByRole("heading", { name: "Sharing and legal access" })).toBeVisible({ timeout: 90_000 });
+  await page.getByRole("heading", { name: "What customers have recorded" }).scrollIntoViewIfNeeded();
+  const recordedShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
+  if (recordedShot) console.log(`Phone-shot: admin-analytics-recorded ${recordedShot.toString("base64")}`);
+  await page.getByRole("heading", { name: "Estate values" }).scrollIntoViewIfNeeded();
+  const valuesShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
+  if (valuesShot) console.log(`Phone-shot: admin-analytics-values ${valuesShot.toString("base64")}`);
+  await expect(page.locator('a[href*="segment=band"]')).toHaveCount(0);
   await page.locator('.lf-admin-tile-link[href="/admin/users?segment=no_will"]').click();
   await expect(page.locator(".lf-admin-segment")).toContainText("Customers with no Will recorded", { timeout: 60_000 });
   const segmentShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
