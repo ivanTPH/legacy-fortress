@@ -144,6 +144,18 @@ test("platform admin remains in admin context while using users, invitations, or
   await expect(page.locator(".lf-admin-segment")).toContainText("Customers with no Will recorded", { timeout: 60_000 });
   const segmentShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
   if (segmentShot) console.log(`Phone-shot: admin-no-will-list ${segmentShot.toString("base64")}`);
+  // Offers (owner, 5 Dec 2026): counts only; a small or unconsented group can't be sent to.
+  await page.goto(`${BASE_URL}/admin/offers`, { waitUntil: "domcontentloaded" });
+  const offersHeading = page.getByRole("heading", { name: "1. Choose who" });
+  if (await offersHeading.isVisible({ timeout: 20_000 }).catch(() => false)) {
+    await page.getByLabel("No Will recorded").check();
+    await expect(page.locator(".lf-admin-offer-count strong").first()).not.toHaveText("…", { timeout: 60_000 });
+    await expect(page.locator(".lf-admin-offer-count strong").first()).not.toHaveText("–");
+    const offersShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
+    if (offersShot) console.log(`Phone-shot: admin-offers ${offersShot.toString("base64")}`);
+  } else {
+    console.log("Offers not shown for this admin role");
+  }
   // Customer page: each count opens its details; names and file details are never shown (16 Nov 2026).
   await page.goto(`${BASE_URL}/admin/users/${encodeURIComponent(users[0].id)}`, { waitUntil: "domcontentloaded" });
   const peopleTile = page.getByRole("button", { name: /^People/ });
