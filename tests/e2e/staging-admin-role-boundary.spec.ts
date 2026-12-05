@@ -115,6 +115,26 @@ test("platform admin remains in admin context while using users, invitations, or
   console.log(`Admin inbox with test accounts: ${await page.locator(".lf-admin-inbox-list li").count()} items`);
   const inboxTestsShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
   if (inboxTestsShot) console.log(`Phone-shot: admin-inbox-with-tests ${inboxTestsShot.toString("base64")}`);
+  // Overview on a phone (owner, 5 Dec 2026): one menu, Today strip, decisions first, tiles open customer lists.
+  await page.goto(`${BASE_URL}/admin`, { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: /^Open Platform Admin menu/ })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Platform Admin quick navigation" }).getByRole("button", { name: "Menu" })).toBeVisible();
+  await expect(page.locator(".lf-admin-tiles li").first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".lf-admin-funnel")).toBeVisible({ timeout: 60_000 });
+  const overviewShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
+  if (overviewShot) console.log(`Phone-shot: admin-overview ${overviewShot.toString("base64")}`);
+  await page.locator(".lf-admin-funnel-details summary").click();
+  await page.locator(".lf-admin-funnel").scrollIntoViewIfNeeded();
+  const stepsShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
+  if (stepsShot) console.log(`Phone-shot: admin-overview-steps ${stepsShot.toString("base64")}`);
+  await page.locator(".lf-admin-tiles").scrollIntoViewIfNeeded();
+  const tilesShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
+  if (tilesShot) console.log(`Phone-shot: admin-overview-tiles ${tilesShot.toString("base64")}`);
+  await page.locator('.lf-admin-tile-link[href="/admin/users?segment=no_will"]').click();
+  await expect(page.locator(".lf-admin-segment")).toContainText("Customers with no Will recorded", { timeout: 60_000 });
+  const segmentShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
+  if (segmentShot) console.log(`Phone-shot: admin-no-will-list ${segmentShot.toString("base64")}`);
   // Customer page: each count opens its details; names and file details are never shown (16 Nov 2026).
   await page.goto(`${BASE_URL}/admin/users/${encodeURIComponent(users[0].id)}`, { waitUntil: "domcontentloaded" });
   const peopleTile = page.getByRole("button", { name: /^People/ });
