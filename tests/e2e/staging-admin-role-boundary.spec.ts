@@ -121,11 +121,11 @@ test("platform admin remains in admin context while using users, invitations, or
   await expect(page.getByRole("button", { name: /^Open Platform Admin menu/ })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Platform Admin quick navigation" }).getByRole("button", { name: "Menu" })).toBeVisible();
   await expect(page.locator(".lf-admin-tiles li").first()).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator(".lf-admin-funnel")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: "Sign-ups", exact: true })).toBeVisible({ timeout: 60_000 });
   const overviewShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
   if (overviewShot) console.log(`Phone-shot: admin-overview ${overviewShot.toString("base64")}`);
   await page.locator(".lf-admin-funnel-details summary").click();
-  await page.locator(".lf-admin-funnel").scrollIntoViewIfNeeded();
+  await page.getByRole("heading", { name: "Sign-ups", exact: true }).scrollIntoViewIfNeeded();
   const stepsShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
   if (stepsShot) console.log(`Phone-shot: admin-overview-steps ${stepsShot.toString("base64")}`);
   await page.locator(".lf-admin-tiles").scrollIntoViewIfNeeded();
