@@ -66,7 +66,8 @@ export function bandValues(totalsMinor: number[]) {
   return { customers: totalsMinor.length, bands: counts, typicalBand: medianBand.label };
 }
 
-async function recordedTotals(client: SupabaseClient, customers: Set<string>) {
+/** Per-customer totals of recorded values (debts taken off). Server only: never returned to a screen. */
+export async function recordedTotalsByOwner(client: SupabaseClient, customers: Set<string>) {
   const totals = new Map<string, number>();
   for (const table of ["records", "assets"] as const) {
     for (let from = 0; from < 200_000; from += 1000) {
@@ -83,7 +84,7 @@ async function recordedTotals(client: SupabaseClient, customers: Set<string>) {
       if (rows.length < 1000) break;
     }
   }
-  return [...totals.values()];
+  return totals;
 }
 
 export type AdminAnalytics = {
@@ -125,7 +126,7 @@ export async function loadAdminAnalytics(client: SupabaseClient, accounts: Array
     countRows("legal_authority_use_requests", (query) => query.eq("status", "submitted")),
     countRows("legal_authority_use_requests", (query) => query.eq("status", "objected")),
     countRows("legal_authorities", (query) => query.eq("status", "confirmed").not("activated_at", "is", null)),
-    recordedTotals(client, customers).catch(() => [] as number[]),
+    recordedTotalsByOwner(client, customers).then((totals) => [...totals.values()]).catch(() => [] as number[]),
   ]);
   return {
     scope: { organisationId, customers: customers.size },
