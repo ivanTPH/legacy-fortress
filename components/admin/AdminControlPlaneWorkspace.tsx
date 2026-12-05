@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import AdminDataTable, { AdminContextHelp, AdminEmptyState, AdminFilterChips, AdminMetricCard, AdminNote, AdminStatStrip, AdminStatusBadge, sentenceCaseStatus } from "@/components/admin/AdminPrimitives";
 import AdminWorkspaceShell from "@/components/admin/AdminWorkspaceShell";
 import AdminLegalAuthorities from "@/components/admin/AdminLegalAuthorities";
+import AdminOffers from "@/components/admin/AdminOffers";
 import ProbateReleasePanel from "@/components/admin/ProbateReleasePanel";
 import IdentityReviewCompare from "@/components/admin/IdentityReviewCompare";
 import AssignReviewer from "@/components/admin/AssignReviewer";
@@ -48,6 +49,7 @@ type AdminControlPlaneSection =
   | "probate-detail"
   | "authorities"
   | "authority-detail"
+  | "offers"
   | "support"
   | "audit"
   | "system-health"
@@ -564,6 +566,11 @@ const PAGE_COPY: Record<AdminControlPlaneSection, { title: string; eyebrow: stri
     title: "Powers of Attorney",
     eyebrow: "Checks",
     description: "Check authorities owners record. The attorney’s identity, the authority and whether it can be used now are separate checks. Only Activate opens records.",
+  },
+  offers: {
+    title: "Offers",
+    eyebrow: "Customers",
+    description: "Send an offer to a group of customers who chose to receive offers. You see counts only, never who.",
   },
   "authority-detail": {
     title: "Power of Attorney",
@@ -1267,6 +1274,7 @@ export default function AdminControlPlaneWorkspace({
         {section === "support" || section === "invitations" ? renderSupport(section, support, supportDetail, supportDetailLoading, supportActionLoading, loadSupportInvitationDetail, runSupportInvitationAction, createSupportCase, runSupportCaseAction, addSupportCaseNote, capabilities, enterprisePortfolio, enterpriseInvitationActionLoading, runEnterpriseInvitationAction) : null}
         {section === "verification" || section === "verification-detail" ? renderVerification(verificationQueue, resourceId, capabilities, verificationActionLoading, verificationReviewNote, setVerificationReviewNote, runVerificationAction, loadVerificationAssignees) : null}
         {section === "access" || section === "probate" || section === "probate-detail" ? renderProbate(probateCases, estateOperations, resourceId, capabilities, probateDecisionNotes, setProbateDecisionNotes, probateActionLoading, probateEvidenceLoading, runProbateCaseAction, openProbateEvidence, section === "access" ? "Access and estate cases" : "Probate queue") : null}
+        {section === "offers" ? <AdminOffers authFetch={authFetch} /> : null}
         {section === "authorities" || section === "authority-detail" ? <AdminLegalAuthorities key={includeTestAccounts ? "with-tests" : "customers"} authFetch={authFetch} resourceId={section === "authority-detail" ? resourceId : null} capabilities={capabilities} /> : null}
         {section === "audit" ? renderAudit(auditEvents, auditFilter, setAuditFilter) : null}
         {section === "system-health" ? renderSystemHealth(health, metrics, support) : null}

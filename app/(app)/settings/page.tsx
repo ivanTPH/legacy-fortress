@@ -20,6 +20,7 @@ const GROUPS = [
     { href: "/account/appearance", icon: "palette", label: "Appearance", description: "Light, dark or match this device" },
     { href: "/account/accessibility", icon: "accessibility_new", label: "Accessibility", description: "Bigger text, stronger contrast and read aloud" },
     { href: "/account/communications-preferences", icon: "mail", label: "Communications", description: "Choose how we contact you" },
+    { href: "/account/marketing-preference", icon: "campaign", label: "Offers and updates", description: "Off unless you turn it on" },
     { href: "/account/reminder-preferences", icon: "notifications", label: "Notifications and reminders", description: "Choose when we remind you" },
   ] },
   { title: "Legal", items: [
