@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminEmptyState, AdminNote, AdminStatusBadge } from "@/components/admin/AdminPrimitives";
 import Icon from "@/components/ui/Icon";
+import OfferEmailDesigner from "@/components/admin/OfferEmailDesigner";
+import { BUILT_IN_TEMPLATES, checklist, type EmailBlock } from "@/lib/marketing/emailBlocks";
 
 /**
  * Offers (owner, 5–6 Dec 2026). Build an audience (one answer per question, all must match), write the email with
@@ -36,14 +38,19 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
   const [count, setCount] = useState<Count | null>(null);
   const [counting, setCounting] = useState(false);
   const [draft, setDraft] = useState({ name: "", subject: "", heading: "", body: "", providerId: "", offerCode: "", offerDetails: "", imagePath: "", imageUrl: "" });
-  const [links, setLinks] = useState<Array<{ label: string; url: string }>>([{ label: "", url: "" }]);
-  const [preview, setPreview] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [provider, setProvider] = useState({ name: "", websiteUrl: "", logoPath: "" });
   // In-app confirmation (Admin never uses browser pop-ups for actions).
   const [confirming, setConfirming] = useState<{ text: string; yes: string; run: () => void } | null>(null);
   const [segmentName, setSegmentName] = useState("");
+  // Designer (owner, 6 Dec 2026): Audience → Design → Test and send.
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [blocks, setBlocks] = useState<EmailBlock[]>(() => BUILT_IN_TEMPLATES[0].blocks());
+  const [preheader, setPreheader] = useState("");
+  const [fallback, setFallback] = useState("there");
+  const [templates, setTemplates] = useState<Array<{ id: string; name: string; blocks: EmailBlock[] }>>([]);
+  const [templateName, setTemplateName] = useState("");
 
   const post = useCallback(async (payload: Record<string, unknown>) => {
     const res = await authFetch("/api/internal/admin/offers", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
@@ -59,6 +66,7 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
     setPartners((json.partners ?? []) as Array<{ id: string; name: string }>);
     setProviders((json.providers ?? []) as Provider[]);
     setSegments((json.segments ?? []) as SavedSegment[]);
+    setTemplates((json.templates ?? []) as Array<{ id: string; name: string; blocks: EmailBlock[] }>);
     setCampaigns((json.campaigns ?? []) as Campaign[]);
     setAvailable(json.available !== false);
     setTestSite(json.testSite === true);
@@ -97,13 +105,47 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
     else setProvider((current) => ({ ...current, logoPath: json.path! }));
   }
 
-  const campaignPayload = () => ({ ...draft, segment, links: links.filter((link) => link.label || link.url) });
-
-  async function showPreview() {
-    setMessage("");
-    const { res, json } = await post({ action: "preview", ...campaignPayload() });
-    if (!res.ok || !json.ok) { setMessage(String(json.message ?? "The preview could not be made.")); return; }
-    setPreview(String(json.html ?? ""));
+  const campaignPayload = () => ({ ...draft, body: "", segment, links: [], blocks, preheader, firstNameFallback: fallback });
+  const previewBlocks = useCallback(async (next: EmailBlock[]) => {
+    const { res, json } = await post({ action: "preview_blocks", blocks: next, providerId: draft.providerId || null, preheader, firstNameFallback: fallback, sampleName: "Sam" });
+    return res.ok && json.ok ? String(json.html ?? "") : null;
+  }, [post, draft.providerId, preheader, fallback]);
+  const uploadImage = useCallback(async (file: File) => {
+    const form = new FormData();
+    form.set("file", file);
+    form.set("kind", "campaign");
+    const res = await authFetch("/api/internal/admin/offers/images", { method: "POST", body: form });
+    const json = (await res.json().catch(() => ({}))) as { ok?: boolean; path?: string; url?: string | null; message?: string };
+    if (!json.ok || !json.path) { setMessage(json.message ?? "The picture could not be uploaded."); return null; }
+    return { path: json.path, url: json.url ?? null };
+  }, [authFetch]);
+  async function saveTemplate() {
+    const name = templateName.trim();
+    if (!name) { setMessage("Name the template first."); return; }
+    const { res, json } = await post({ action: "template_save", name, blocks });
+    if (!res.ok || !json.ok) { setMessage(String(json.message ?? "The template could not be saved.")); return; }
+    setTemplateName("");
+    setMessage("Template saved.");
+    void load();
+  }
+  async function reuseDesign(campaign: Campaign) {
+    const { res, json } = await post({ action: "load_design", id: campaign.id });
+    if (!res.ok || !json.ok) { setMessage(String(json.message ?? "That design couldn't be opened.")); return; }
+    const design = json.design as { subject: string; preheader: string; blocks: EmailBlock[] | null; offerCode: string; offerDetails: string; providerId: string; segment: Segment | null; firstNameFallback: string };
+    if (design.blocks) setBlocks(design.blocks.map((block) => ({ ...block, id: Math.random().toString(36).slice(2, 10) })));
+    if (design.segment) setSegment(design.segment);
+    setPreheader(design.preheader);
+    setFallback(design.firstNameFallback);
+    setDraft((current) => ({ ...current, name: `${campaign.name} (copy)`, subject: design.subject, providerId: design.providerId, offerCode: design.offerCode, offerDetails: design.offerDetails }));
+    setTab("new");
+    setStep(2);
+    setMessage("Design copied into a new campaign.");
+  }
+  async function sendTest(campaign: Campaign) {
+    setBusy(true); setMessage("");
+    const { res, json } = await post({ action: "test_send", id: campaign.id });
+    setBusy(false);
+    setMessage(res.ok && json.ok ? `Test sent to ${json.to}. Links in a test go straight to the provider and aren't counted.` : String(json.message ?? "The test email couldn't be sent."));
   }
 
   async function saveCampaign() {
@@ -112,8 +154,9 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
     setBusy(false);
     if (!res.ok || !json.ok) { setMessage(String(json.message ?? "The campaign could not be saved.")); return; }
     setDraft({ name: "", subject: "", heading: "", body: "", providerId: "", offerCode: "", offerDetails: "", imagePath: "", imageUrl: "" });
-    setLinks([{ label: "", url: "" }]);
-    setPreview(null);
+    setBlocks(BUILT_IN_TEMPLATES[0].blocks());
+    setPreheader("");
+    setStep(1);
     setMessage("Saved as a draft. Open Campaigns to send it for approval.");
     setTab("campaigns");
     void load();
@@ -162,7 +205,8 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
   const activeProviders = useMemo(() => providers.filter((item) => item.status === "active"), [providers]);
   const chosenProvider = activeProviders.find((item) => item.id === draft.providerId) ?? null;
   const waiting = campaigns.filter((item) => item.status === "awaiting_approval" && !item.mine).length;
-  const canSave = Boolean(draft.name.trim() && draft.subject.trim() && draft.body.trim() && draft.providerId && count?.canSend && available);
+  const checks = checklist({ subject: draft.subject, preheader, blocks, providerHost: chosenProvider?.website_host ?? null, offerCode: draft.offerCode || null });
+  const canSave = Boolean(draft.name.trim() && draft.providerId && count?.canSend && available && checks.every((item) => item.ok));
 
   if (!segment) return <p className="lf-admin-muted" role="status">Loading offers…</p>;
 
@@ -187,7 +231,12 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
 
       {tab === "new" ? (
         <>
-          <section className="lf-admin-funnel" aria-labelledby="offers-who">
+          <ol className="lf-admin-steps" aria-label="Steps">
+            {(["Audience", "Design", "Test and send"] as const).map((label, index) => (
+              <li key={label}><button type="button" aria-current={step === index + 1 ? "step" : undefined} onClick={() => setStep((index + 1) as 1 | 2 | 3)}>{index + 1} {label}</button></li>
+            ))}
+          </ol>
+          {step === 1 ? <section className="lf-admin-funnel" aria-labelledby="offers-who">
             <div className="lf-admin-funnel-head"><h2 id="offers-who">1. Who</h2>{segments.length ? (
               <select aria-label="Use a saved audience" value="" onChange={(event) => { const saved = segments.find((item) => item.id === event.target.value); if (saved?.definition) setSegment(saved.definition); }}>
                 <option value="">Use a saved audience…</option>
@@ -224,47 +273,62 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
               <input className="lf-admin-offer-inline" aria-label="Name for this audience" placeholder="Name, e.g. No Will, estate over £1m" value={segmentName} maxLength={120} onChange={(event) => setSegmentName(event.target.value)} />
               <button type="button" className="lf-admin-row-button" disabled={!segmentName.trim()} onClick={() => void saveSegment()}>Save this audience</button>
             </div>
-          </section>
+            <div className="lf-admin-offer-actions"><button type="button" className="lf-primary-btn" onClick={() => setStep(2)}>Next: design the email</button></div>
+          </section> : null}
 
-          <section className="lf-admin-funnel" aria-labelledby="offers-what">
-            <div className="lf-admin-funnel-head"><h2 id="offers-what">2. The email</h2></div>
-            {activeProviders.length ? (
-              <label className="lf-admin-offer-field">Provider<select data-field="provider" value={draft.providerId} onChange={(event) => setDraft({ ...draft, providerId: event.target.value })}>
-                <option value="">Choose…</option>
-                {activeProviders.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.website_host})</option>)}
-              </select></label>
-            ) : <p className="lf-admin-muted">Add an approved provider first (Providers tab).</p>}
-            <label className="lf-admin-offer-field">Campaign name (only admins see this)<input value={draft.name} maxLength={120} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label>
-            <label className="lf-admin-offer-field">Subject<input value={draft.subject} maxLength={150} onChange={(event) => setDraft({ ...draft, subject: event.target.value })} placeholder="e.g. Making a Will is easier than you think" /></label>
-            <label className="lf-admin-offer-field">Heading (optional)<input value={draft.heading} maxLength={150} onChange={(event) => setDraft({ ...draft, heading: event.target.value })} /></label>
-            <label className="lf-admin-offer-field">Message<textarea value={draft.body} maxLength={5000} rows={7} onChange={(event) => setDraft({ ...draft, body: event.target.value })} placeholder="Plain words. Don't mention anyone's records or amounts; everyone in the audience gets the same email." /></label>
-            <label className="lf-admin-offer-field">Picture (optional, PNG or JPEG up to 2 MB)<input type="file" accept="image/png,image/jpeg" onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file, "campaign"); }} /></label>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {draft.imageUrl ? <img src={draft.imageUrl} alt="" className="lf-admin-offer-image" /> : null}
-            <label className="lf-admin-offer-field">Offer code (optional; shown on the offer page when someone presses &ldquo;Get my offer code&rdquo;)<input value={draft.offerCode} maxLength={30} onChange={(event) => setDraft({ ...draft, offerCode: event.target.value.toUpperCase() })} placeholder="e.g. LFWILL12" /></label>
-            <label className="lf-admin-offer-field">Offer details (optional, on the offer page)<textarea value={draft.offerDetails} maxLength={1000} rows={3} onChange={(event) => setDraft({ ...draft, offerDetails: event.target.value })} placeholder="e.g. 20% off a single Will until 31 January." /></label>
-            <fieldset className="lf-admin-offer-links"><legend>Links to {chosenProvider ? chosenProvider.website_host : "the provider"} (each one is counted)</legend>
-              {links.map((link, index) => (
-                <div key={index} className="lf-admin-offer-link-row">
-                  <input aria-label={`Link ${index + 1} label`} placeholder="Button text, e.g. Book a call" value={link.label} maxLength={60} onChange={(event) => setLinks(links.map((item, i) => (i === index ? { ...item, label: event.target.value } : item)))} />
-                  <input aria-label={`Link ${index + 1} address`} placeholder={chosenProvider ? `https://${chosenProvider.website_host}/…` : "https://…"} value={link.url} onChange={(event) => setLinks(links.map((item, i) => (i === index ? { ...item, url: event.target.value } : item)))} />
-                  {links.length > 1 ? <button type="button" className="lf-admin-row-button" aria-label={`Remove link ${index + 1}`} onClick={() => setLinks(links.filter((_, i) => i !== index))}><Icon name="close" size={16} /></button> : null}
-                </div>
-              ))}
-              {links.length < 4 ? <button type="button" className="lf-admin-row-button" onClick={() => setLinks([...links, { label: "", url: "" }])}>Add a link</button> : null}
-            </fieldset>
-            <p className="lf-admin-muted">Every email gets a &ldquo;See the offer&rdquo; button (opens the Legacy Fortress offer page), an unsubscribe link and a link to their choices.</p>
-            <div className="lf-admin-offer-actions">
-              <button type="button" className="lf-admin-row-button" onClick={() => void showPreview()}>Preview</button>
-              <button type="button" className="lf-primary-btn" disabled={!canSave || busy} onClick={() => void saveCampaign()}>Save draft</button>
-            </div>
-            {preview !== null ? (
-              <div className="lf-admin-offer-preview">
-                <div className="lf-admin-offer-preview-head"><strong>Preview</strong><button type="button" className="lf-admin-row-button" onClick={() => setPreview(null)}>Close</button></div>
-                <iframe title="Email preview" sandbox="" srcDoc={preview} />
+          {step === 2 ? (
+            <section className="lf-admin-funnel" aria-labelledby="offers-design">
+              <div className="lf-admin-funnel-head"><h2 id="offers-design">2. Design</h2>
+                <select aria-label="Start from a template" value="" onChange={(event) => {
+                  const built = BUILT_IN_TEMPLATES.find((item) => `built:${item.key}` === event.target.value);
+                  const saved = templates.find((item) => `saved:${item.id}` === event.target.value);
+                  if (built) setBlocks(built.blocks());
+                  if (saved) setBlocks(saved.blocks.map((block) => ({ ...block, id: Math.random().toString(36).slice(2, 10) })));
+                }}>
+                  <option value="">Start from a template…</option>
+                  {BUILT_IN_TEMPLATES.map((item) => <option key={item.key} value={`built:${item.key}`}>{item.name}</option>)}
+                  {templates.map((item) => <option key={item.id} value={`saved:${item.id}`}>{item.name} (saved)</option>)}
+                </select>
               </div>
-            ) : null}
-          </section>
+              {activeProviders.length ? (
+                <label className="lf-admin-offer-field">Provider<select data-field="provider" value={draft.providerId} onChange={(event) => setDraft({ ...draft, providerId: event.target.value })}>
+                  <option value="">Choose…</option>
+                  {activeProviders.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.website_host})</option>)}
+                </select></label>
+              ) : <p className="lf-admin-muted">Add an approved provider first (Providers tab).</p>}
+              <label className="lf-admin-offer-field">Subject<input value={draft.subject} maxLength={150} onChange={(event) => setDraft({ ...draft, subject: event.target.value })} placeholder="Making a Will is easier than you think" /></label>
+              <label className="lf-admin-offer-field">Preview text (shown under the subject in inboxes)<input value={preheader} maxLength={150} onChange={(event) => setPreheader(event.target.value)} placeholder="20% off for Legacy Fortress members this month" /></label>
+              <label className="lf-admin-offer-field">If we don&apos;t know someone&apos;s first name, say<input value={fallback} maxLength={40} onChange={(event) => setFallback(event.target.value)} /></label>
+              <OfferEmailDesigner blocks={blocks} setBlocks={setBlocks} upload={uploadImage} preview={previewBlocks} providerHost={chosenProvider?.website_host ?? null} />
+              <div className="lf-admin-offer-actions">
+                <input className="lf-admin-offer-inline" aria-label="Template name" placeholder="Save this design as a template" value={templateName} maxLength={120} onChange={(event) => setTemplateName(event.target.value)} />
+                <button type="button" className="lf-admin-row-button" disabled={!templateName.trim() || !available} onClick={() => void saveTemplate()}>Save template</button>
+              </div>
+              <div className="lf-admin-offer-actions">
+                <button type="button" className="lf-admin-row-button" onClick={() => setStep(1)}>Back</button>
+                <button type="button" className="lf-primary-btn" onClick={() => setStep(3)}>Next: test and send</button>
+              </div>
+            </section>
+          ) : null}
+
+          {step === 3 ? (
+            <section className="lf-admin-funnel" aria-labelledby="offers-check">
+              <div className="lf-admin-funnel-head"><h2 id="offers-check">3. Test and send</h2></div>
+              <label className="lf-admin-offer-field">Campaign name (only admins see this)<input value={draft.name} maxLength={120} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label>
+              <label className="lf-admin-offer-field">Offer code (shown on the offer page when someone presses &ldquo;Get my offer code&rdquo;)<input value={draft.offerCode} maxLength={30} onChange={(event) => setDraft({ ...draft, offerCode: event.target.value.toUpperCase() })} placeholder="LFWILL12" /></label>
+              <label className="lf-admin-offer-field">Offer details (on the offer page)<textarea value={draft.offerDetails} maxLength={1000} rows={3} onChange={(event) => setDraft({ ...draft, offerDetails: event.target.value })} placeholder="20% off a single Will until 31 January." /></label>
+              <p className="lf-admin-segment-sentence"><strong>{count?.summary ?? "Everyone"}</strong> · {count?.eligible.label ?? "–"} can be sent now</p>
+              <ul className="lf-admin-checklist" aria-label="Before sending">
+                {checks.map((item) => <li key={item.key} className={item.ok ? "is-ok" : "is-todo"}><Icon name={item.ok ? "check_circle" : "radio_button_unchecked"} size={18} /> {item.label}</li>)}
+                <li className={count?.canSend ? "is-ok" : "is-todo"}><Icon name={count?.canSend ? "check_circle" : "radio_button_unchecked"} size={18} /> At least 10 people can receive it</li>
+              </ul>
+              <p className="lf-admin-muted">Save the draft, then on Campaigns: Send me a test, Send for approval. A second admin approves before it can be sent.</p>
+              <div className="lf-admin-offer-actions">
+                <button type="button" className="lf-admin-row-button" onClick={() => setStep(2)}>Back</button>
+                <button type="button" className="lf-primary-btn" disabled={!canSave || busy} onClick={() => void saveCampaign()}>Save draft</button>
+              </div>
+            </section>
+          ) : null}
         </>
       ) : null}
 
@@ -299,7 +363,9 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
                 ) : null}
                 {item.status === "sent" && item.report.links.length ? <p className="lf-admin-muted">Clicks: {item.report.links.map((link) => `${link.label} ${link.clicks}`).join(" · ")}{item.report.notSent !== "0" ? ` · Not sent: ${item.report.notSent}` : ""}</p> : null}
                 <div className="lf-admin-offer-actions">
+                  {["draft", "awaiting_approval", "approved"].includes(item.status) ? <button type="button" className="lf-admin-row-button" disabled={busy} onClick={() => void sendTest(item)}>Send me a test</button> : null}
                   {item.status === "draft" ? <button type="button" className="lf-admin-row-button" disabled={busy} onClick={() => void act(item, "submit")}>Send for approval</button> : null}
+                  <button type="button" className="lf-admin-row-button" onClick={() => void reuseDesign(item)}>Use this design again</button>
                   {item.status === "awaiting_approval" && !item.mine ? <button type="button" className="lf-admin-row-button" disabled={busy} onClick={() => void act(item, "approve")}>Approve</button> : null}
                   {item.status === "awaiting_approval" && item.mine ? <span className="lf-admin-muted">Waiting for another admin to approve</span> : null}
                   {item.status === "approved" ? <button type="button" className="lf-primary-btn" disabled={busy} onClick={() => void act(item, "send")}>Send now</button> : null}

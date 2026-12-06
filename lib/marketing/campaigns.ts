@@ -5,6 +5,7 @@ import { validateStagingSender } from "../auth/sendEmailHook.ts";
 import { appBaseUrl } from "../summaryEmail/service.ts";
 import { MIN_GROUP } from "../admin/analytics.ts";
 import { parseSegment, resolveSegment, usesVaultDetails, type SegmentDefinition } from "./audience.ts";
+import { blocksToText, collectLinks, renderDesignedEmail, validateBlocks, type EmailBlock } from "./emailBlocks.ts";
 
 /**
  * Offer campaigns (owner, 5–6 Dec 2026).
@@ -22,6 +23,8 @@ export type LinkInput = { label: string; url: string };
 export type CampaignInput = {
   name: string; subject: string; heading: string | null; body: string; imagePath: string | null;
   providerId: string; offerCode: string | null; offerDetails: string | null; segment: SegmentDefinition; links: LinkInput[];
+  /** Designer emails (owner, 6 Dec 2026): blocks replace the single message; links come from the blocks. */
+  blocks: unknown[] | null; preheader: string | null; firstNameFallback: string;
 };
 
 /** A link is allowed only on the provider's own website (its host or a subdomain), over https. */
@@ -45,13 +48,17 @@ export function parseCampaignInput(body: Record<string, unknown>): CampaignInput
   const links = Array.isArray(body.links) ? (body.links as Array<Record<string, unknown>>).slice(0, 4).map((link) => ({ label: text(link.label, 60), url: text(link.url, 2000) })).filter((link) => link.label || link.url) : [];
   if (!name || name.length > 120) return "Give the campaign a name (up to 120 characters).";
   if (!subject || subject.length > 150) return "Add a subject (up to 150 characters).";
-  if (!message || message.length > 5000) return "Add the message (up to 5,000 characters).";
+  const blocks = Array.isArray(body.blocks) ? body.blocks as unknown[] : null;
+  const preheader = text(body.preheader, 150);
+  const firstNameFallback = text(body.firstNameFallback, 40) || "there";
+  if (!blocks && (!message || message.length > 5000)) return "Add the message (up to 5,000 characters).";
+  if (preheader.length > 150 || firstNameFallback.length > 40) return "The preview text or name fallback is too long.";
   if (heading.length > 150 || offerDetails.length > 1000) return "The heading or offer details are too long.";
   if (offerCode && !/^[A-Z0-9-]{3,30}$/.test(offerCode)) return "Offer codes use letters, numbers and dashes (3–30).";
   if (!providerId) return "Choose the provider.";
   if (!segment) return "Choose the audience.";
   if (links.some((link) => !link.label || !link.url || link.label.length > 60)) return "Each link needs a label (up to 60 characters) and a web address.";
-  return { name, subject, heading: heading || null, body: message, imagePath, providerId, offerCode: offerCode || null, offerDetails: offerDetails || null, segment, links };
+  return { name, subject, heading: heading || null, body: message, imagePath, providerId, offerCode: offerCode || null, offerDetails: offerDetails || null, segment, links, blocks, preheader: preheader || null, firstNameFallback };
 }
 
 export function publicImageUrl(path: string | null) {
@@ -86,21 +93,54 @@ export function renderOfferEmail(input: {
 type Account = { id: string; email?: string | null; created_at?: string | null };
 type CampaignRow = {
   id: string; created_by: string; subject: string; heading: string | null; body_text: string; image_path: string | null; provider_id: string;
-  page_token: string; audience: SegmentDefinition; status: string;
+  page_token: string; audience: SegmentDefinition; status: string; content_blocks: EmailBlock[] | null; preheader: string | null; first_name_fallback: string | null;
 };
+
+/** First names from accounts only (never from a Vault), for {{first_name}}. */
+export async function firstNames(client: SupabaseClient, userIds: string[]) {
+  const names = new Map<string, string>();
+  for (let start = 0; start < userIds.length; start += 300) {
+    const res = await client.from("user_profiles").select("user_id,first_name").in("user_id", userIds.slice(start, start + 300));
+    for (const row of (res.data ?? []) as Array<{ user_id: string; first_name: string | null }>) if (row.first_name?.trim()) names.set(row.user_id, row.first_name.trim().slice(0, 40));
+  }
+  return names;
+}
+
+/** One designed email, ready to send or preview. */
+export function buildDesignedEmail(row: Pick<CampaignRow, "content_blocks" | "preheader" | "first_name_fallback" | "page_token">, provider: { name: string; logo_path: string | null }, links: Array<{ token: string }>, input: { firstName: string | null; base: string; unsubscribeUrl: string }) {
+  return renderDesignedEmail({
+    blocks: row.content_blocks ?? [],
+    preheader: row.preheader ?? "",
+    context: {
+      firstName: input.firstName, fallback: row.first_name_fallback ?? "there", logoUrl: publicImageUrl(provider.logo_path), providerName: provider.name,
+      imageUrl: (path) => publicImageUrl(path), linkHref: (index) => (links[index] ? `${input.base}/o/${links[index].token}` : `${input.base}/offers/${row.page_token}`),
+      offerPageUrl: `${input.base}/offers/${row.page_token}`,
+    },
+    unsubscribeUrl: input.unsubscribeUrl, settingsUrl: `${input.base}/account/marketing-preference`,
+  });
+}
 
 export async function loadProvider(client: SupabaseClient, id: string) {
   const res = await client.from("offer_providers").select("id,name,website_url,website_host,logo_path,status").eq("id", id).maybeSingle();
   return (res.data ?? null) as { id: string; name: string; website_url: string; website_host: string; logo_path: string | null; status: string } | null;
 }
 
-export async function createCampaign(client: SupabaseClient, adminUserId: string, input: CampaignInput) {
+export async function createCampaign(client: SupabaseClient, adminUserId: string, campaignInput: CampaignInput) {
+  let input = campaignInput;
   const provider = await loadProvider(client, input.providerId);
   if (!provider || provider.status !== "active") return { ok: false as const, message: "Choose an approved provider." };
+  let blocks: EmailBlock[] | null = null;
+  if (input.blocks) {
+    const checked = validateBlocks(input.blocks, provider.website_host);
+    if (typeof checked === "string") return { ok: false as const, message: checked };
+    blocks = checked;
+    input = { ...input, links: collectLinks(checked), body: blocksToText(checked, { firstName: null, fallback: input.firstNameFallback }) || input.subject };
+  }
   if (input.links.some((link) => !linkAllowed(link.url, provider.website_host))) return { ok: false as const, message: `Links must go to ${provider.website_host}.` };
   const created = await client.from("admin_offer_campaigns").insert({
-    created_by: adminUserId, name: input.name, subject: input.subject, heading: input.heading, body_text: input.body, image_path: input.imagePath,
+    created_by: adminUserId, name: input.name, subject: input.subject, heading: input.heading, body_text: input.body.slice(0, 5000), image_path: input.imagePath,
     provider_id: provider.id, offer_code: input.offerCode, offer_details: input.offerDetails, page_token: token(), audience: input.segment, uses_vault_details: usesVaultDetails(input.segment),
+    content_blocks: blocks, preheader: input.preheader, first_name_fallback: blocks ? input.firstNameFallback : null,
   }).select("id").single();
   if (created.error) return { ok: false as const, message: "The campaign could not be saved. Please try again." };
   if (input.links.length) {
@@ -132,7 +172,7 @@ export async function moveCampaign(client: SupabaseClient, campaignId: string, a
 
 export async function sendCampaign(client: SupabaseClient, accounts: Account[], input: { campaignId: string; adminUserId: string; now?: Date }) {
   const now = input.now ?? new Date();
-  const campaign = await client.from("admin_offer_campaigns").select("id,created_by,subject,heading,body_text,image_path,provider_id,page_token,audience,status").eq("id", input.campaignId).maybeSingle();
+  const campaign = await client.from("admin_offer_campaigns").select("id,created_by,subject,heading,body_text,image_path,provider_id,page_token,audience,status,content_blocks,preheader,first_name_fallback").eq("id", input.campaignId).maybeSingle();
   const row = (campaign.data ?? null) as CampaignRow | null;
   if (campaign.error || !row) return { ok: false as const, reason: "not_found" };
   if (row.status !== "approved") return { ok: false as const, reason: "not_approved" };
@@ -148,6 +188,7 @@ export async function sendCampaign(client: SupabaseClient, accounts: Account[], 
   const base = appBaseUrl();
   const apiKey = String(process.env.RESEND_API_KEY ?? "").trim();
   const from = apiKey ? validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? "")) : "";
+  const names = row.content_blocks ? await firstNames(client, eligible.map((account) => account.id)) : new Map<string, string>();
   let sent = 0;
   let notSent = 0;
   for (const account of eligible) {
@@ -155,11 +196,14 @@ export async function sendCampaign(client: SupabaseClient, accounts: Account[], 
     const deliverable = isDeliverableAddress(account.email) && Boolean(apiKey);
     let status: "sent" | "failed" | "suppressed_test" = deliverable ? "failed" : "suppressed_test";
     if (deliverable) {
-      const message = renderOfferEmail({
-        subject: row.subject, heading: row.heading, body: row.body_text, imageUrl: publicImageUrl(row.image_path), logoUrl: publicImageUrl(provider.logo_path), providerName: provider.name,
-        offerPageUrl: `${base}/offers/${row.page_token}`, links: links.map((link) => ({ label: link.label, href: `${base}/o/${link.token}` })),
-        unsubscribeUrl: `${base}${UNSUBSCRIBE_PATH}?token=${unsubscribe}`, settingsUrl: `${base}/account/marketing-preference`,
-      });
+      const unsubscribeUrl = `${base}${UNSUBSCRIBE_PATH}?token=${unsubscribe}`;
+      const message = row.content_blocks
+        ? { subject: row.subject, ...buildDesignedEmail(row, provider, links, { firstName: names.get(account.id) ?? null, base, unsubscribeUrl }), headers: { "List-Unsubscribe": `<${unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }
+        : renderOfferEmail({
+          subject: row.subject, heading: row.heading, body: row.body_text, imageUrl: publicImageUrl(row.image_path), logoUrl: publicImageUrl(provider.logo_path), providerName: provider.name,
+          offerPageUrl: `${base}/offers/${row.page_token}`, links: links.map((link) => ({ label: link.label, href: `${base}/o/${link.token}` })),
+          unsubscribeUrl, settingsUrl: `${base}/account/marketing-preference`,
+        });
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `lf-offer/${row.id}/${account.id}` },
@@ -191,4 +235,33 @@ export async function unsubscribeByToken(client: SupabaseClient, unsubscribeToke
 /** Report figures; any count from 1 to 4 shows as "Fewer than 5". */
 export function reportCount(value: number) {
   return value > 0 && value < 5 ? "Fewer than 5" : value.toLocaleString("en-GB");
+}
+
+/** Sends one copy of a draft to the admin's own address, marked as a test. Not counted, not tracked as a send. */
+export async function sendTestEmail(client: SupabaseClient, input: { campaignId: string; toEmail: string; firstName: string | null }) {
+  const campaign = await client.from("admin_offer_campaigns").select("id,subject,content_blocks,preheader,first_name_fallback,page_token,provider_id,heading,body_text,image_path").eq("id", input.campaignId).maybeSingle();
+  const row = campaign.data as (Pick<CampaignRow, "id" | "subject" | "content_blocks" | "preheader" | "first_name_fallback" | "page_token" | "provider_id" | "heading" | "body_text" | "image_path">) | null;
+  if (!row) return { ok: false as const, message: "That campaign wasn't found." };
+  if (!isDeliverableAddress(input.toEmail)) return { ok: false as const, message: "Your admin email address can't receive email (test address)." };
+  const apiKey = String(process.env.RESEND_API_KEY ?? "").trim();
+  if (!apiKey) return { ok: false as const, message: "Email sending isn't set up on this site." };
+  const provider = await loadProvider(client, row.provider_id);
+  if (!provider) return { ok: false as const, message: "The provider is missing." };
+  const links = ((await client.from("admin_offer_campaign_links").select("label,token,target_url,position").eq("campaign_id", row.id).order("position")).data ?? []) as Array<{ label: string; token: string; target_url: string }>;
+  const base = appBaseUrl();
+  // Test copies link straight to the provider: tracked links only count (and work) once the campaign is sent.
+  const direct = links.map((link) => ({ ...link, token: "" }));
+  const message = row.content_blocks
+    ? renderDesignedEmail({
+      blocks: row.content_blocks, preheader: row.preheader ?? "",
+      context: { firstName: input.firstName, fallback: row.first_name_fallback ?? "there", logoUrl: publicImageUrl(provider.logo_path), providerName: provider.name, imageUrl: (path) => publicImageUrl(path), linkHref: (index) => direct[index]?.target_url ?? base, offerPageUrl: `${base}/offers/${row.page_token}` },
+      unsubscribeUrl: `${base}/account/marketing-preference`, settingsUrl: `${base}/account/marketing-preference`,
+    })
+    : renderOfferEmail({ subject: row.subject, heading: row.heading, body: row.body_text, imageUrl: publicImageUrl(row.image_path), logoUrl: publicImageUrl(provider.logo_path), providerName: provider.name, offerPageUrl: `${base}/offers/${row.page_token}`, links: links.map((link) => ({ label: link.label, href: `${base}/o/${link.token}` })), unsubscribeUrl: `${base}/account/marketing-preference`, settingsUrl: `${base}/account/marketing-preference` });
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? "")), to: [input.toEmail], subject: `[Test] ${row.subject}`, text: message.text, html: message.html }),
+  }).catch(() => null);
+  return response?.ok ? { ok: true as const } : { ok: false as const, message: "The test email couldn't be sent. Please try again." };
 }

@@ -1262,3 +1262,52 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 .lf-admin-tracked-links li span { display: grid; gap: 2px; min-width: 0; }
 .lf-admin-tracked-links code { font-size: 12px; overflow-wrap: anywhere; }
 .lf-admin-segment-label { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Offer email designer (owner, 6 Dec 2026). */
+.lf-admin-steps { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; flex-wrap: wrap; }
+.lf-admin-steps button { min-height: 40px; padding: 0 14px; border: 1px solid var(--lf-border); border-radius: 999px; background: var(--lf-surface-card); font: inherit; font-size: 14px; cursor: pointer; }
+.lf-admin-steps button[aria-current="step"] { background: #1F1A17; color: #fff; border-color: #1F1A17; }
+.lf-designer { display: grid; grid-template-columns: 200px minmax(0, 1fr) 400px; gap: 14px; align-items: start; }
+.lf-designer-palette { display: grid; gap: 6px; position: sticky; top: 12px; }
+.lf-designer-palette button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px; border: 1px solid var(--lf-border); border-radius: 10px; background: var(--lf-surface-card); font: inherit; font-size: 14px; cursor: grab; text-align: left; }
+.lf-designer-palette button:hover { background: #F6EFEA; }
+.lf-designer-hint { margin: 0; font-size: 12px; color: var(--lf-text-secondary); }
+.lf-designer-canvas { display: grid; gap: 0; min-width: 0; }
+.lf-designer-drop { min-height: 14px; display: flex; justify-content: center; border-radius: 8px; transition: background-color 120ms; }
+.lf-designer-drop.is-over { min-height: 36px; background: #F6EFEA; outline: 2px dashed #8C4A32; }
+.lf-designer-add { opacity: 0; min-height: 28px; padding: 0 10px; border: 1px dashed var(--lf-border); border-radius: 999px; background: var(--lf-surface-card); font: inherit; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.lf-designer-drop:hover .lf-designer-add, .lf-designer-add:focus-visible { opacity: 1; }
+.lf-designer-chooser { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border: 1px solid var(--lf-border); border-radius: 12px; background: var(--lf-surface-card); }
+.lf-designer-chooser button { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 10px; border: 1px solid var(--lf-border); border-radius: 999px; background: transparent; font: inherit; font-size: 13px; cursor: pointer; }
+.lf-designer-block { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--lf-border); border-radius: 12px; background: var(--lf-surface-card); }
+.lf-designer-block.is-selected { border-color: #8C4A32; box-shadow: 0 0 0 1px #8C4A32; }
+.lf-designer-block header { display: flex; align-items: center; gap: 8px; }
+.lf-designer-block header strong { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; flex: 1; }
+.lf-designer-handle { cursor: grab; color: var(--lf-text-secondary); display: inline-flex; }
+.lf-designer-tools { display: inline-flex; gap: 2px; }
+.lf-designer-tools button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; color: var(--lf-text-secondary); }
+.lf-designer-tools button:hover { background: #F6EFEA; }
+.lf-designer-tools button:disabled { opacity: 0.35; cursor: default; }
+.lf-designer-summary { margin: 0; font-size: 13px; color: var(--lf-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-designer-fields { display: grid; gap: 8px; }
+.lf-designer-fields > input, .lf-designer-fields > textarea { min-height: 44px; padding: 10px 12px; border: 1px solid var(--lf-border); border-radius: 12px; font: inherit; background: var(--lf-surface-card); }
+.lf-designer-toolbar { display: flex; gap: 4px; flex-wrap: wrap; }
+.lf-designer-toolbar button { display: inline-grid; place-items: center; min-width: 36px; height: 36px; padding: 0 8px; border: 1px solid var(--lf-border); border-radius: 8px; background: var(--lf-surface-card); cursor: pointer; font: inherit; font-size: 13px; }
+.lf-designer-token { color: #1F5FA8; }
+.lf-designer-preview { display: grid; gap: 8px; position: sticky; top: 12px; }
+.lf-designer-device { display: inline-flex; gap: 4px; }
+.lf-designer-device button { display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 10px; border: 1px solid var(--lf-border); border-radius: 999px; background: var(--lf-surface-card); font: inherit; font-size: 13px; cursor: pointer; }
+.lf-designer-device button[aria-pressed="true"] { background: #1F1A17; color: #fff; border-color: #1F1A17; }
+.lf-designer-preview iframe { width: 100%; height: 640px; border: 1px solid var(--lf-border); border-radius: 18px; background: #fff; }
+.lf-designer-preview iframe.is-phone { max-width: 390px; }
+.lf-admin-checklist { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.lf-admin-checklist li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.lf-admin-checklist li.is-ok .material-symbols-rounded { color: #2F8A4E; }
+.lf-admin-checklist li.is-todo { color: var(--lf-text-secondary); }
+@media (max-width: 1100px) {
+  .lf-designer { grid-template-columns: minmax(0, 1fr); }
+  .lf-designer-palette { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lf-designer-preview { position: static; }
+  .lf-designer-add { opacity: 1; }
+  .lf-designer-preview iframe { height: 560px; }
+}

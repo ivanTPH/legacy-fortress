@@ -167,17 +167,32 @@ test("platform admin remains in admin context while using users, invitations, or
   if (audienceShot) console.log(`Phone-shot: admin-offers-audience ${audienceShot.toString("base64")}`);
   const providerRow = await adminClient.from("offer_providers").select("id").eq("name", `Synthetic Will Co ${RUN_MARKER.slice(-6)}`).single();
   if (providerRow.error || !providerRow.data) throw providerRow.error ?? new Error("provider_missing");
+  // Step 2: design from blocks (owner, 6 Dec 2026).
+  await page.getByRole("button", { name: "Next: design the email" }).click();
+  await page.getByLabel("Start from a template").selectOption("built:announcement");
   await page.locator('select[data-field="provider"]').selectOption(providerRow.data.id);
-  await page.getByLabel("Campaign name (only admins see this)").fill(`Synthetic campaign ${RUN_MARKER.slice(-6)}`);
-  await page.getByLabel("Subject").fill("Synthetic offer");
-  await page.getByLabel("Message").fill("Synthetic acceptance only.");
-  await page.getByLabel(/^Offer code/).fill("LFTEST1");
-  await page.getByLabel("Link 1 label").fill("Book a call");
-  await page.getByLabel("Link 1 address").fill("https://wills.example.com/book");
-  await page.getByRole("button", { name: "Preview" }).click();
-  await expect(page.frameLocator('iframe[title="Email preview"]').getByText("See the offer")).toBeVisible({ timeout: 30_000 });
+  await page.getByLabel("Subject", { exact: true }).fill("Synthetic offer");
+  await page.getByLabel(/^Preview text/).fill("Synthetic preview text");
+  await page.locator(".lf-designer-block").filter({ hasText: "Text" }).first().click();
+  await page.getByLabel("Text", { exact: true }).fill("Synthetic acceptance only. [Read more](https://wills.example.com/more)");
+  await page.locator(".lf-designer-block").filter({ hasText: "Button to the provider" }).first().click();
+  await page.getByLabel("Web address").fill("https://wills.example.com/book");
+  await page.getByLabel("Button text").fill("Book a call");
+  await page.locator(".lf-designer-palette").getByRole("button", { name: /See the offer/ }).click();
+  await expect(page.frameLocator('iframe[title="Email preview"]').getByText("Hi Sam")).toBeVisible({ timeout: 30_000 });
+  await expect(page.frameLocator('iframe[title="Email preview"]').getByText("Book a call")).toBeVisible();
+  const designShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css", fullPage: false }).catch(() => null);
+  if (designShot) console.log(`Phone-shot: admin-offers-design ${designShot.toString("base64")}`);
+  await page.locator(".lf-designer-preview").scrollIntoViewIfNeeded();
   const previewShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
   if (previewShot) console.log(`Phone-shot: admin-offers-preview ${previewShot.toString("base64")}`);
+  // Step 3: name, code, checklist.
+  await page.getByRole("button", { name: "Next: test and send" }).click();
+  await page.getByLabel("Campaign name (only admins see this)").fill(`Synthetic campaign ${RUN_MARKER.slice(-6)}`);
+  await page.getByLabel(/^Offer code/).fill("LFTEST1");
+  await expect(page.locator(".lf-admin-checklist li.is-todo")).toHaveCount(0, { timeout: 30_000 });
+  const checklistShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
+  if (checklistShot) console.log(`Phone-shot: admin-offers-checklist ${checklistShot.toString("base64")}`);
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText("Saved as a draft.")).toBeVisible({ timeout: 30_000 });
   const card = page.locator(".lf-admin-campaign").filter({ hasText: `Synthetic campaign ${RUN_MARKER.slice(-6)}` });
@@ -210,7 +225,7 @@ test("platform admin remains in admin context while using users, invitations, or
   if (offerShot) console.log(`Phone-shot: offer-page ${offerShot.toString("base64")}`);
   const redirect = await visitor.request.get(linkUrl, { maxRedirects: 0 });
   expect(redirect.status()).toBe(302);
-  expect(redirect.headers().location).toBe("https://wills.example.com/book");
+  expect(redirect.headers().location).toBe("https://wills.example.com/more");
   await visitor.close();
   const sends = await adminClient.from("admin_offer_campaign_sends").select("status,unsubscribe_token").eq("campaign_id", campaignRow.data.id);
   expect((sends.data ?? []).every((row) => row.status === "suppressed_test"), "test addresses are never emailed").toBe(true);
@@ -226,7 +241,7 @@ test("platform admin remains in admin context while using users, invitations, or
   if (reportShot) console.log(`Phone-shot: admin-offers-report ${reportShot.toString("base64")}`);
   const counted = await adminClient.from("admin_offer_campaigns").select("page_views,claims,unsubscribes,sent_count").eq("id", campaignRow.data.id).single();
   expect(counted.data).toMatchObject({ page_views: 1, claims: 1, unsubscribes: 1, sent_count: 0 });
-  const clicks = await adminClient.from("admin_offer_campaign_links").select("clicks").eq("campaign_id", campaignRow.data.id);
+  const clicks = await adminClient.from("admin_offer_campaign_links").select("clicks").eq("campaign_id", campaignRow.data.id).order("position");
   expect(clicks.data?.[0]?.clicks).toBe(1);
   // Customer page: each count opens its details; names and file details are never shown (16 Nov 2026).
   await page.goto(`${BASE_URL}/admin/users/${encodeURIComponent(users[0].id)}`, { waitUntil: "domcontentloaded" });
