@@ -1,8 +1,8 @@
 {
-  "approvedBy": "Ivan (owner), 3 Dec 2026 19:49: Approved: joint_copies_for_records sha256 d4480bcb122d887323cf85c916d62f377fd4e7388afc3c3094b87c10f114988b",
+  "approvedBy": "Ivan (owner), 6 Dec 2026 11:32: Approved: offers_campaigns_tracking sha256 494c6240f63a2555a764888687a0905f6db049e046f210c1696372a10ca77c76",
   "mode": "apply",
-  "attempt": 39,
+  "attempt": 40,
   "files": [
-    { "file": "20261203190000_joint_copies_for_records.sql", "sha256": "d4480bcb122d887323cf85c916d62f377fd4e7388afc3c3094b87c10f114988b" }
+    { "file": "20261206110000_offers_campaigns_tracking.sql", "sha256": "494c6240f63a2555a764888687a0905f6db049e046f210c1696372a10ca77c76" }
   ]
 }
