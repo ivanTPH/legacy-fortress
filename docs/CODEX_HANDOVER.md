@@ -1,5 +1,18 @@
 # Codex Handover
 
+## Admin, analytics and Offers — 3 to 6 December 2026
+
+Owner decisions (live on TEST). Migrations applied only after the owner approved the exact file and sha256.
+
+- **Joint copies for records** (`20261203190000_joint_copies_for_records.sql`, sha `d4480bcb…988b`): investments, cards and loans can be offered as joint copies (identifying numbers stripped); also fixed accepting a joint copy (notice link was NULL).
+- **Hosted journeys acceptance** (`scripts/staging/run-journeys-acceptance.mjs`, every release): death then probate, attorney request with evidence and objection, adviser suggested change, joint copy. Synthetic users only; grants revoked afterwards.
+- **Admin Overview** (`components/admin/AdminControlPlaneWorkspace.tsx`): one menu on phones (bottom bar: Inbox, Overview, Cases, Checks, Menu); Today strip; Needs a decision first (ID checks, probate, attorney requests, owner objections, invitation issues, offer campaigns to approve); compact sign-ups card with steps behind Show steps; tiles two per row. Every number opens a filtered customer list (`?segment=`, `lib/admin/userSegments.ts`); lists show account facts only. Period picker (4/12/26/52 weeks), Viewing picker (all or one partner, `?org=`), test-account banner, counts-only CSV download, history per item (`/admin/audit?resource=<id>`).
+- **Analytics** (`lib/admin/analytics.ts`): what customers have recorded, sharing and legal access, estate values as bands only (10+ customers, bands under 5 shown as "Fewer than 5", never per customer, never a list). The no-will count includes Wills stored as records and pages past 1,000 rows.
+- **Partner portal**: the Vault card adds Getting started percentages and value bands, same rules, members who agreed to organisation reporting only (`lib/enterprise/vaultMix.ts`).
+- **Offer consent**: Settings › Offers and updates and the first sign-up screen ask "Send me offers" (`marketing_preferences`) and "Use my Vault details to personalise offers" (`privacy_consents`, purpose `personalised_offers`); both off by default (`lib/marketing/consent.ts`).
+- **Offers** (Admin › Customers › Offers; `20261206110000_offers_campaigns_tracking.sql`, sha `494c6240…ca77c76`): audience from one answer per question (Will incl. over 5 years, executor, estate band, plan, signed up, set-up, partner, also-has), all must match, read back as a sentence, counts only (<10 hidden, can't send), saved audiences, 30-day limit. Approved providers (official logos), picture, message, offer code, up to 4 links that must go to the provider's site. Second admin must approve (DB check). Tracking counts only: offer page views and claims, clicks per tracked link (`/o/<token>`), unsubscribes; links are generated per campaign and shown on the campaign card. Vault-detail answers need both consents. Test accounts are never emailed; on TEST only they are counted (shown as not sent) so the flow can be tried.
+- **Open**: privacy-notice wording for offers (adviser), penetration test, production TLS (hybrid post-quantum) and sending-domain checks, tidy accumulated TEST fixture data.
+
 ## People, access and the legal process — 30 November to 3 December 2026
 
 Owner decisions (all live on TEST unless marked). Each migration was applied only after the owner approved the exact file and sha256.

@@ -74,9 +74,18 @@ const DAY = 24 * 60 * 60 * 1000;
 export const FREQUENCY_DAYS = 30;
 
 /** Who is in the audience and who may receive an offer now. Server only. */
-export async function resolveSegment(client: SupabaseClient, accounts: Account[], segment: SegmentDefinition, now = Date.now()) {
+/**
+ * On the TEST site only, test accounts are included so the whole flow can be tried (owner, 6 Dec 2026: every
+ * TEST account is a test account). They are still never emailed: their addresses are not deliverable, so each
+ * shows as "not sent". Everywhere else test accounts are left out.
+ */
+export function includeTestAccountsInOffers() {
+  return process.env.VERCEL_ENV === "staging";
+}
+
+export async function resolveSegment(client: SupabaseClient, accounts: Account[], segment: SegmentDefinition, now = Date.now(), includeTests = includeTestAccountsInOffers()) {
   const members = segment.organisationId ? await organisationMembers(client, segment.organisationId) : null;
-  let pool = accounts.filter((account) => !isTestAccountEmail(account.email) && (!members || members.has(account.id)));
+  let pool = accounts.filter((account) => (includeTests || !isTestAccountEmail(account.email)) && (!members || members.has(account.id)));
   const keep = (set: Set<string>, wanted = true) => { pool = pool.filter((account) => set.has(account.id) === wanted); };
   const created = (account: Account) => Date.parse(String(account.created_at ?? "")) || 0;
 

@@ -144,18 +144,90 @@ test("platform admin remains in admin context while using users, invitations, or
   await expect(page.locator(".lf-admin-segment")).toContainText("Customers with no Will recorded", { timeout: 60_000 });
   const segmentShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
   if (segmentShot) console.log(`Phone-shot: admin-no-will-list ${segmentShot.toString("base64")}`);
-  // Offers (owner, 5 Dec 2026): counts only; a small or unconsented group can't be sent to.
+  // Offers end to end (owner, 5–6 Dec 2026), synthetic people only. On TEST, test accounts are included but never
+  // emailed, so the campaign records them as "not sent" while links, the offer page and claims are still counted.
+  const offerPeople = await seedOfferRecipients(10);
   await page.goto(`${BASE_URL}/admin/offers`, { waitUntil: "domcontentloaded" });
-  const offersHeading = page.getByRole("heading", { name: "1. Choose who" });
-  if (await offersHeading.isVisible({ timeout: 20_000 }).catch(() => false)) {
-    await page.getByLabel("No Will recorded").check();
-    await expect(page.locator(".lf-admin-offer-count strong").first()).not.toHaveText("…", { timeout: 60_000 });
-    await expect(page.locator(".lf-admin-offer-count strong").first()).not.toHaveText("–");
-    const offersShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
-    if (offersShot) console.log(`Phone-shot: admin-offers ${offersShot.toString("base64")}`);
-  } else {
-    console.log("Offers not shown for this admin role");
-  }
+  await expect(page.getByRole("tab", { name: "New campaign" })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("tab", { name: "Providers" }).click();
+  await page.getByLabel("Name", { exact: true }).fill(`Synthetic Will Co ${RUN_MARKER.slice(-6)}`);
+  await page.getByLabel("Website").fill("https://wills.example.com");
+  await page.getByRole("button", { name: "Add provider" }).click();
+  await expect(page.getByText("Provider added.")).toBeVisible({ timeout: 30_000 });
+  const providersShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
+  if (providersShot) console.log(`Phone-shot: admin-offers-providers ${providersShot.toString("base64")}`);
+  await page.getByRole("tab", { name: "New campaign" }).click();
+  await page.locator('select[data-question="signedUp"]').selectOption("30d");
+  await page.locator('select[data-question="will"]').selectOption("none");
+  await expect(page.locator(".lf-admin-segment-sentence")).toContainText("no Will", { timeout: 30_000 });
+  await page.locator('select[data-question="will"]').selectOption("any");
+  await expect(page.locator(".lf-admin-offer-count strong").nth(2)).not.toHaveText(/…|–|Fewer than 10/, { timeout: 90_000 });
+  const audienceShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
+  if (audienceShot) console.log(`Phone-shot: admin-offers-audience ${audienceShot.toString("base64")}`);
+  const providerRow = await adminClient.from("offer_providers").select("id").eq("name", `Synthetic Will Co ${RUN_MARKER.slice(-6)}`).single();
+  if (providerRow.error || !providerRow.data) throw providerRow.error ?? new Error("provider_missing");
+  await page.getByLabel("Provider", { exact: true }).selectOption(providerRow.data.id);
+  await page.getByLabel("Campaign name (only admins see this)").fill(`Synthetic campaign ${RUN_MARKER.slice(-6)}`);
+  await page.getByLabel("Subject").fill("Synthetic offer");
+  await page.getByLabel("Message").fill("Synthetic acceptance only.");
+  await page.getByLabel(/^Offer code/).fill("LFTEST1");
+  await page.getByLabel("Link 1 label").fill("Book a call");
+  await page.getByLabel("Link 1 address").fill("https://wills.example.com/book");
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.frameLocator('iframe[title="Email preview"]').getByText("See the offer")).toBeVisible({ timeout: 30_000 });
+  const previewShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
+  if (previewShot) console.log(`Phone-shot: admin-offers-preview ${previewShot.toString("base64")}`);
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Saved as a draft.")).toBeVisible({ timeout: 30_000 });
+  const card = page.locator(".lf-admin-campaign").filter({ hasText: `Synthetic campaign ${RUN_MARKER.slice(-6)}` });
+  await card.getByRole("button", { name: "Send for approval" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Send for approval" }).click();
+  await expect(card.getByText("Waiting for another admin to approve")).toBeVisible({ timeout: 30_000 });
+  await expect(card.getByRole("button", { name: "Approve" })).toHaveCount(0);
+  // A second person approves (fixture: the database refuses the writer as approver).
+  const campaignRow = await adminClient.from("admin_offer_campaigns").select("id,created_by,page_token").eq("name", `Synthetic campaign ${RUN_MARKER.slice(-6)}`).single();
+  if (campaignRow.error || !campaignRow.data) throw campaignRow.error ?? new Error("campaign_missing");
+  const selfApproval = await adminClient.from("admin_offer_campaigns").update({ status: "approved", approved_by: campaignRow.data.created_by, approved_at: new Date().toISOString() }).eq("id", campaignRow.data.id);
+  expect(selfApproval.error, "the writer must not be able to approve").toBeTruthy();
+  const approval = await adminClient.from("admin_offer_campaigns").update({ status: "approved", approved_by: users[1].id, approved_at: new Date().toISOString() }).eq("id", campaignRow.data.id);
+  if (approval.error) throw approval.error;
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByRole("tab", { name: /^Campaigns/ }).click();
+  await card.getByRole("button", { name: "Send now" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Send now" }).click();
+  await expect(page.getByText(/^Sent to /)).toBeVisible({ timeout: 120_000 });
+  await card.locator(".lf-admin-tracked-links summary").click();
+  const offerPageUrl = await card.locator(".lf-admin-tracked-links code").first().innerText();
+  const linkUrl = await card.locator(".lf-admin-tracked-links code").nth(1).innerText();
+  expect(offerPageUrl).toContain(`/offers/${campaignRow.data.page_token}`);
+  // Someone opens the offer, takes the code and goes to the provider (counted, never who).
+  const visitor = await page.context().browser()!.newPage({ viewport: { width: 390, height: 844 } });
+  await visitor.goto(offerPageUrl, { waitUntil: "domcontentloaded" });
+  await visitor.getByRole("button", { name: "Get my offer code" }).click();
+  await expect(visitor.getByText("LFTEST1")).toBeVisible({ timeout: 30_000 });
+  const offerShot = await visitor.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
+  if (offerShot) console.log(`Phone-shot: offer-page ${offerShot.toString("base64")}`);
+  const redirect = await visitor.request.get(linkUrl, { maxRedirects: 0 });
+  expect(redirect.status()).toBe(302);
+  expect(redirect.headers().location).toBe("https://wills.example.com/book");
+  await visitor.close();
+  const sends = await adminClient.from("admin_offer_campaign_sends").select("status,unsubscribe_token").eq("campaign_id", campaignRow.data.id);
+  expect((sends.data ?? []).every((row) => row.status === "suppressed_test"), "test addresses are never emailed").toBe(true);
+  expect((sends.data ?? []).length).toBeGreaterThanOrEqual(10);
+  const unsubscribe = await fetch(`${BASE_URL}/api/offers/unsubscribe?token=${sends.data![0].unsubscribe_token}`, { method: "POST" });
+  expect(unsubscribe.status).toBe(200);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByRole("tab", { name: /^Campaigns/ }).click();
+  const report = card.locator(".lf-admin-campaign-report");
+  await expect(report).toContainText("Fewer than 5", { timeout: 30_000 });
+  await card.scrollIntoViewIfNeeded();
+  const reportShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
+  if (reportShot) console.log(`Phone-shot: admin-offers-report ${reportShot.toString("base64")}`);
+  const counted = await adminClient.from("admin_offer_campaigns").select("page_views,claims,unsubscribes,sent_count").eq("id", campaignRow.data.id).single();
+  expect(counted.data).toMatchObject({ page_views: 1, claims: 1, unsubscribes: 1, sent_count: 0 });
+  const clicks = await adminClient.from("admin_offer_campaign_links").select("clicks").eq("campaign_id", campaignRow.data.id);
+  expect(clicks.data?.[0]?.clicks).toBe(1);
+  void offerPeople;
   // Customer page: each count opens its details; names and file details are never shown (16 Nov 2026).
   await page.goto(`${BASE_URL}/admin/users/${encodeURIComponent(users[0].id)}`, { waitUntil: "domcontentloaded" });
   const peopleTile = page.getByRole("button", { name: /^People/ });
@@ -551,6 +623,20 @@ async function createUser(role: string) {
   const profile = await adminClient.from("user_profiles").insert({ user_id: result.data.user.id, display_name: `Staging ${role === "personal" ? "Personal User" : `${role[0].toUpperCase()}${role.slice(1)} Admin`}` });
   if (profile.error) throw profile.error;
   return { id: result.data.user.id, email };
+}
+
+/** Synthetic people who chose "Send me offers", so an Offers audience on TEST reaches the minimum of 10. */
+async function seedOfferRecipients(count: number) {
+  const ids: string[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const email = `${RUN_MARKER}-offers-${index}@example.test`;
+    const result = await adminClient.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true });
+    if (result.error || !result.data.user) throw result.error ?? new Error("offer_recipient_missing");
+    const preference = await adminClient.from("marketing_preferences").upsert({ user_id: result.data.user.id, marketing_opt_in: true, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (preference.error) throw preference.error;
+    ids.push(result.data.user.id);
+  }
+  return ids;
 }
 
 async function seedCompletedPersonalOnboarding(userId: string) {

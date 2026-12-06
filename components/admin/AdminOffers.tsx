@@ -15,7 +15,7 @@ type Segment = { organisationId: string | null; has: string[] } & Record<string,
 type Provider = { id: string; name: string; website_url: string; website_host: string; logo_url: string | null; status: string };
 type SavedSegment = { id: string; name: string; definition: Segment | null; summary: string };
 type Report = { eligible: string; sent: string; notSent: string; opened: string; claimed: string; toProvider: string; unsubscribed: string; links: Array<{ label: string; clicks: string }> };
-type Campaign = { id: string; name: string; subject: string; status: string; offerCode: string | null; usesVaultDetails: boolean; provider: string; audience: string; mine: boolean; createdAt: string; sentAt: string | null; report: Report };
+type Campaign = { id: string; name: string; subject: string; status: string; offerCode: string | null; usesVaultDetails: boolean; provider: string; audience: string; mine: boolean; createdAt: string; sentAt: string | null; report: Report; trackedLinks: Array<{ label: string; url: string }> };
 type Count = { summary: string; usesVaultDetails: boolean; audience: { label: string }; consenting: { label: string }; eligible: { label: string }; canSend: boolean };
 type Tab = "new" | "campaigns" | "audiences" | "providers";
 
@@ -30,6 +30,8 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
   const [segments, setSegments] = useState<SavedSegment[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [available, setAvailable] = useState(true);
+  const [testSite, setTestSite] = useState(false);
+  const [copied, setCopied] = useState("");
   const [segment, setSegment] = useState<Segment | null>(null);
   const [count, setCount] = useState<Count | null>(null);
   const [counting, setCounting] = useState(false);
@@ -59,6 +61,7 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
     setSegments((json.segments ?? []) as SavedSegment[]);
     setCampaigns((json.campaigns ?? []) as Campaign[]);
     setAvailable(json.available !== false);
+    setTestSite(json.testSite === true);
     setSegment((current) => current ?? (json.emptySegment as Segment));
   }, [authFetch]);
 
@@ -200,7 +203,7 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
               ) : null}
               {Object.entries(questions).map(([key, question]) => (
                 <label key={key}>{question.label}{question.vault ? <Icon name="lock" size={14} /> : null}
-                  <select value={String(segment[key] ?? "any")} onChange={(event) => update(key, event.target.value)}>
+                  <select data-question={key} value={String(segment[key] ?? "any")} onChange={(event) => update(key, event.target.value)}>
                     {Object.entries(question.options).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </label>
@@ -216,7 +219,7 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
               <span className="lf-admin-offer-count"><strong>{counting ? "…" : count?.eligible.label ?? "–"}</strong><span>Can be sent now (no offer in 30 days)</span></span>
             </div>
             {count && !count.canSend ? <p className="lf-admin-muted">Fewer than 10 can be sent to now, so this audience can&apos;t be used yet.</p> : null}
-            <p className="lf-admin-muted"><Icon name="lock" size={14} /> uses Vault details: only reaches people who allowed it. Test accounts are never included.</p>
+            <p className="lf-admin-muted"><Icon name="lock" size={14} /> uses Vault details: only reaches people who allowed it. {testSite ? "On this TEST site, test accounts are included so you can try the whole flow; they are never emailed and show as \u201cnot sent\u201d." : "Test accounts are never included."}</p>
             <div className="lf-admin-offer-actions">
               <input className="lf-admin-offer-inline" aria-label="Name for this audience" placeholder="Name, e.g. No Will, estate over £1m" value={segmentName} maxLength={120} onChange={(event) => setSegmentName(event.target.value)} />
               <button type="button" className="lf-admin-row-button" disabled={!segmentName.trim()} onClick={() => void saveSegment()}>Save this audience</button>
@@ -283,6 +286,16 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
                     <li><strong>{item.report.toProvider}</strong><span>Went to the provider</span></li>
                     <li><strong>{item.report.unsubscribed}</strong><span>Unsubscribed</span></li>
                   </ol>
+                ) : null}
+                {["approved", "sending", "sent"].includes(item.status) && item.trackedLinks.length ? (
+                  <details className="lf-admin-tracked-links">
+                    <summary>Tracked links ({item.trackedLinks.length}){item.status === "sent" ? "" : " · count once sent"}</summary>
+                    <p className="lf-admin-muted">These links are made for this campaign. Every click on them is counted here, wherever you use them.</p>
+                    <ul>{item.trackedLinks.map((link) => (
+                      <li key={link.url}><span><strong>{link.label}</strong><code>{link.url}</code></span>
+                        <button type="button" className="lf-admin-row-button" onClick={() => { void navigator.clipboard?.writeText(link.url).then(() => { setCopied(link.url); window.setTimeout(() => setCopied(""), 2000); }); }}>{copied === link.url ? "Copied" : "Copy"}</button></li>
+                    ))}</ul>
+                  </details>
                 ) : null}
                 {item.status === "sent" && item.report.links.length ? <p className="lf-admin-muted">Clicks: {item.report.links.map((link) => `${link.label} ${link.clicks}`).join(" · ")}{item.report.notSent !== "0" ? ` · Not sent: ${item.report.notSent}` : ""}</p> : null}
                 <div className="lf-admin-offer-actions">
