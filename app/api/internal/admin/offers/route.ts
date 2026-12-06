@@ -3,8 +3,9 @@ import { requireAdminAccess, requireAdminCapability } from "@/lib/admin/access";
 import { recordAdminAuditEvent } from "@/lib/admin/audit";
 import { loadAccounts } from "@/lib/admin/testAccounts";
 import { listPartners } from "@/lib/admin/analytics";
-import { describeSegment, displayCount, EMPTY_SEGMENT, HAS_RECORDED, parseSegment, resolveSegment, SEGMENT_QUESTIONS, usesVaultDetails } from "@/lib/marketing/audience";
+import { describeSegment, displayCount, EMPTY_SEGMENT, HAS_RECORDED, includeTestAccountsInOffers, parseSegment, resolveSegment, SEGMENT_QUESTIONS, usesVaultDetails } from "@/lib/marketing/audience";
 import { createCampaign, moveCampaign, parseCampaignInput, publicImageUrl, renderOfferEmail, reportCount, sendCampaign } from "@/lib/marketing/campaigns";
+import { appBaseUrl } from "@/lib/summaryEmail/service";
 
 /**
  * Offers (owner, 5–6 Dec 2026): providers, saved audiences, campaigns with two-person approval, and reports.
@@ -27,13 +28,14 @@ export async function GET(request: Request) {
     listPartners(client),
     client.from("offer_providers").select("id,name,website_url,website_host,logo_path,status").order("name"),
     client.from("offer_segments").select("id,name,definition,created_at").is("archived_at", null).order("created_at", { ascending: false }).limit(50),
-    client.from("admin_offer_campaigns").select("id,created_by,name,subject,status,provider_id,offer_code,uses_vault_details,audience,audience_count,eligible_count,sent_count,not_sent_count,page_views,claims,unsubscribes,created_at,sent_at,approved_at").order("created_at", { ascending: false }).limit(50),
-    client.from("admin_offer_campaign_links").select("campaign_id,label,clicks,position").order("position"),
+    client.from("admin_offer_campaigns").select("id,created_by,name,subject,status,provider_id,offer_code,uses_vault_details,audience,audience_count,eligible_count,sent_count,not_sent_count,page_views,claims,unsubscribes,created_at,sent_at,approved_at,page_token").order("created_at", { ascending: false }).limit(50),
+    client.from("admin_offer_campaign_links").select("campaign_id,label,clicks,position,token,target_url").order("position"),
   ]);
   const partnerName = (id: string | null | undefined) => partners.find((item) => item.id === id)?.name ?? null;
   return NextResponse.json({
     ok: true,
     available: !campaigns.error,
+    testSite: includeTestAccountsInOffers(),
     questions: SEGMENT_QUESTIONS,
     hasRecorded: HAS_RECORDED,
     emptySegment: EMPTY_SEGMENT,
@@ -58,6 +60,12 @@ export async function GET(request: Request) {
           opened: reportCount(Number(row.page_views)), claimed: reportCount(Number(row.claims)), toProvider: reportCount(clicks), unsubscribed: reportCount(Number(row.unsubscribes)),
           links: campaignLinks.map((link) => ({ label: link.label, clicks: reportCount(Number(link.clicks ?? 0)) })),
         },
+        // The campaign's own counted links (owner, 6 Dec 2026: "the link is generated in admin campaigns"), to use
+        // in the email or anywhere else; every click on them is counted for this campaign. Live once sent.
+        trackedLinks: [
+          { label: "Offer page", url: `${appBaseUrl()}/offers/${row.page_token}` },
+          ...campaignLinks.map((link) => ({ label: `${link.label} → ${new URL(String(link.target_url)).hostname}`, url: `${appBaseUrl()}/o/${link.token}` })),
+        ],
       };
     }),
   });

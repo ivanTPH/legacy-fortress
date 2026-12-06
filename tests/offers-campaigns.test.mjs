@@ -47,7 +47,8 @@ test("consent: two choices off by default; Vault answers need both; test account
   assert.match(page, /Send me offers/);
   assert.match(page, /Use my Vault details to personalise offers/);
   assert.match(audience, /optedIn\.has\(account\.id\) && !suppressed\.has\(account\.id\) && \(!consents \|\| consents\.has\(account\.id\)\)/);
-  assert.match(audience, /!isTestAccountEmail\(account\.email\)/);
+  assert.match(audience, /\(includeTests \|\| !isTestAccountEmail\(account\.email\)\)/);
+  assert.match(audience, /return process\.env\.VERCEL_ENV === "staging";/);
   assert.match(audience, /FREQUENCY_DAYS = 30/);
 });
 
