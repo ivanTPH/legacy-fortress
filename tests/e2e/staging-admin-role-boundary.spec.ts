@@ -38,6 +38,8 @@ test.beforeAll(async () => {
   const personal = await createUser("personal");
   await seedCompletedPersonalOnboarding(personal.id);
   await createUser("signout"); // users[3]: only for the "Sign out on every device" support action (20 Nov 2026)
+  // Offers check: created before any Admin page loads, because the account list is cached for a minute.
+  await seedOfferRecipients(10);
 
   const adminRow = await adminClient.from("admin_users").insert({
     email_normalized: platform.email,
@@ -146,7 +148,6 @@ test("platform admin remains in admin context while using users, invitations, or
   if (segmentShot) console.log(`Phone-shot: admin-no-will-list ${segmentShot.toString("base64")}`);
   // Offers end to end (owner, 5–6 Dec 2026), synthetic people only. On TEST, test accounts are included but never
   // emailed, so the campaign records them as "not sent" while links, the offer page and claims are still counted.
-  const offerPeople = await seedOfferRecipients(10);
   await page.goto(`${BASE_URL}/admin/offers`, { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("tab", { name: "New campaign" })).toBeVisible({ timeout: 30_000 });
   await page.getByRole("tab", { name: "Providers" }).click();
@@ -166,7 +167,7 @@ test("platform admin remains in admin context while using users, invitations, or
   if (audienceShot) console.log(`Phone-shot: admin-offers-audience ${audienceShot.toString("base64")}`);
   const providerRow = await adminClient.from("offer_providers").select("id").eq("name", `Synthetic Will Co ${RUN_MARKER.slice(-6)}`).single();
   if (providerRow.error || !providerRow.data) throw providerRow.error ?? new Error("provider_missing");
-  await page.getByLabel("Provider", { exact: true }).selectOption(providerRow.data.id);
+  await page.locator('select[data-field="provider"]').selectOption(providerRow.data.id);
   await page.getByLabel("Campaign name (only admins see this)").fill(`Synthetic campaign ${RUN_MARKER.slice(-6)}`);
   await page.getByLabel("Subject").fill("Synthetic offer");
   await page.getByLabel("Message").fill("Synthetic acceptance only.");
@@ -227,7 +228,6 @@ test("platform admin remains in admin context while using users, invitations, or
   expect(counted.data).toMatchObject({ page_views: 1, claims: 1, unsubscribes: 1, sent_count: 0 });
   const clicks = await adminClient.from("admin_offer_campaign_links").select("clicks").eq("campaign_id", campaignRow.data.id);
   expect(clicks.data?.[0]?.clicks).toBe(1);
-  void offerPeople;
   // Customer page: each count opens its details; names and file details are never shown (16 Nov 2026).
   await page.goto(`${BASE_URL}/admin/users/${encodeURIComponent(users[0].id)}`, { waitUntil: "domcontentloaded" });
   const peopleTile = page.getByRole("button", { name: /^People/ });
