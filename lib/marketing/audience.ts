@@ -44,24 +44,24 @@ export function usesVaultDetails(segment: SegmentDefinition) {
   return segment.has.length > 0 || (Object.keys(SEGMENT_QUESTIONS) as Array<keyof Questions>).some((key) => SEGMENT_QUESTIONS[key].vault && segment[key] !== "any");
 }
 
-/** The audience read back in plain words: "People with no Will AND an estate over £1m". */
+/** The audience read back in plain words: "People who have no Will AND have an estate over £1m". */
 export function describeSegment(segment: SegmentDefinition, partnerName?: string | null) {
   const parts: string[] = [];
   const words: Record<string, Record<string, string>> = {
-    will: { has: "a Will", has_old: "a Will over 5 years old", none: "no Will" },
-    executor: { named: "an executor named", none: "no executor named" },
-    estate: { under_250k: "an estate under £250k", over_250k: "an estate over £250k", over_500k: "an estate over £500k", over_1m: "an estate over £1m" },
-    plan: { free: "the free plan", premium: "Premium" },
+    will: { has: "have a Will", has_old: "have a Will over 5 years old", none: "have no Will" },
+    executor: { named: "have an executor named", none: "have no executor named" },
+    estate: { under_250k: "have an estate under £250k", over_250k: "have an estate over £250k", over_500k: "have an estate over £500k", over_1m: "have an estate over £1m" },
+    plan: { free: "are on the free plan", premium: "are on Premium" },
     signedUp: { "30d": "signed up in the last 30 days", "12w": "signed up in the last 12 weeks", over_1y: "signed up over a year ago" },
-    setUp: { done: "set-up finished", not_done: "set-up not finished" },
+    setUp: { done: "finished set-up", not_done: "haven't finished set-up" },
   };
   for (const key of Object.keys(words)) {
     const answer = String(segment[key as keyof Questions]);
     if (answer !== "any") parts.push(words[key][answer]);
   }
-  for (const item of segment.has) parts.push(HAS_RECORDED[item]);
-  const who = partnerName ? `${partnerName} customers` : "Everyone";
-  return parts.length ? `${partnerName ? `${partnerName} customers` : "People"} with ${parts.join(" AND ")}` : who;
+  for (const item of segment.has) parts.push(`have ${HAS_RECORDED[item]} recorded`);
+  const who = partnerName ? `${partnerName} customers` : "People";
+  return parts.length ? `${who} who ${parts.join(" AND ")}` : partnerName ? `All ${partnerName} customers` : "Everyone";
 }
 
 /** Counts shown to Admin: below the minimum group size only "Fewer than 10", and no sending. */

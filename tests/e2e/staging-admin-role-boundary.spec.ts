@@ -160,7 +160,7 @@ test("platform admin remains in admin context while using users, invitations, or
   await page.getByRole("tab", { name: "New campaign" }).click();
   await page.locator('select[data-question="signedUp"]').selectOption("30d");
   await page.locator('select[data-question="will"]').selectOption("none");
-  await expect(page.locator(".lf-admin-segment-sentence")).toContainText("no Will", { timeout: 30_000 });
+  await expect(page.locator(".lf-admin-segment-sentence")).toContainText("have no Will", { timeout: 30_000 });
   await page.locator('select[data-question="will"]').selectOption("any");
   await expect(page.locator(".lf-admin-offer-count strong").nth(2)).not.toHaveText(/…|–|Fewer than 10/, { timeout: 90_000 });
   const audienceShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
