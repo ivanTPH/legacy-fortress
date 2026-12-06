@@ -21,7 +21,8 @@ export async function GET(request: Request) {
   const organisationId = /^[0-9a-f-]{36}$/i.test(url.searchParams.get("org") ?? "") ? url.searchParams.get("org") : null;
   if (url.searchParams.get("part") === "funnel") {
     const members = organisationId ? await organisationMembers(admin.adminClient, organisationId).catch(() => new Set<string>()) : null;
-    return NextResponse.json({ ok: true, funnel: await loadAdminFunnel(admin.adminClient, { includeTests: includeTestsFrom(request), onlyIds: members }) });
+    const weeks = [4, 12, 26, 52].includes(Number(url.searchParams.get("weeks"))) ? Number(url.searchParams.get("weeks")) : 12;
+    return NextResponse.json({ ok: true, funnel: await loadAdminFunnel(admin.adminClient, { includeTests: includeTestsFrom(request), onlyIds: members, windowWeeks: weeks }) });
   }
   // ?part=analytics: counts across all customers or one partner's members; values only as bands (10+ customers).
   if (url.searchParams.get("part") === "analytics") {

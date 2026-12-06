@@ -494,11 +494,14 @@ export async function listAdminUsers(client: AnySupabaseClient) {
   return rows.sort((a, b) => Number(b.is_master) - Number(a.is_master) || a.email_normalized.localeCompare(b.email_normalized));
 }
 
-export async function loadAuditHistory(client: AnySupabaseClient, limit: number) {
+export async function loadAuditHistory(client: AnySupabaseClient, limit: number, resourceId: string | null = null) {
   const boundedLimit = normalizeAuditHistoryLimit(limit);
-  const res = await client
+  // ?resource= (owner, 6 Dec 2026): one item's history, e.g. a campaign, customer, organisation or licence.
+  let query = client
     .from("audit_events")
-    .select("id,category,action,result,actor_email_normalized,actor_role,resource_type,resource_label,route,policy_decision,created_at")
+    .select("id,category,action,result,actor_email_normalized,actor_role,resource_type,resource_label,route,policy_decision,created_at");
+  if (resourceId) query = query.eq("resource_id", resourceId);
+  const res = await query
     .order("created_at", { ascending: false })
     .limit(boundedLimit) as AdminRowsResponse;
 

@@ -53,8 +53,8 @@ export function buildFunnel(input: {
   };
 }
 
-export async function loadActivationFunnel(client: SupabaseClient, users: Array<{ id: string; created_at?: string | null }>, now = new Date()): Promise<ActivationFunnel> {
-  const since = new Date(now.getTime() - 12 * WEEK).toISOString();
+export async function loadActivationFunnel(client: SupabaseClient, users: Array<{ id: string; created_at?: string | null }>, now = new Date(), windowWeeks = 12): Promise<ActivationFunnel> {
+  const since = new Date(now.getTime() - windowWeeks * WEEK).toISOString();
   const ids = users.filter((user) => user.created_at && user.created_at >= since).map((user) => user.id);
   const setUp = new Set<string>(), withRecord = new Set<string>(), invited = new Set<string>(), premium = new Set<string>();
   const chunks: string[][] = [];
@@ -75,5 +75,5 @@ export async function loadActivationFunnel(client: SupabaseClient, users: Array<
       for (const row of (billing.data ?? []) as Array<{ user_id: string }>) premium.add(row.user_id);
     }));
   }
-  return buildFunnel({ users, setUp, withRecord, invited, premium, now });
+  return buildFunnel({ windowWeeks, users, setUp, withRecord, invited, premium, now });
 }

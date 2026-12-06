@@ -1248,3 +1248,10 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 .lf-setup-offers label input { margin-top: 3px; width: 20px; height: 20px; flex: 0 0 auto; }
 .lf-setup-offers label.is-off { opacity: 0.55; }
 .lf-setup-offers small { color: var(--lf-text-secondary); }
+
+.lf-admin-viewing-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lf-admin-test-banner { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; border-radius: 12px; background: #FFF4D6; color: #6B4E00; font-size: 14px; }
+.lf-admin-history-link { display: inline-block; margin-top: 6px; color: var(--lf-link, #8C4A32); font-weight: 600; font-size: 14px; }
+.lf-admin-offer-confirm { display: grid; gap: 10px; padding: 16px; border: 2px solid #8C4A32; border-radius: 14px; background: var(--lf-surface-card); }
+.lf-admin-offer-confirm p { margin: 0; font-weight: 600; }
+.lf-admin-offer-inline { min-height: 40px; min-width: 220px; flex: 1; padding: 0 12px; border: 1px solid var(--lf-border); border-radius: 12px; font: inherit; }

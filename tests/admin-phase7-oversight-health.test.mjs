@@ -53,7 +53,7 @@ test("audit history remains read-only and uses the canonical audit endpoint", ()
   assert.match(auditRoute, /export async function GET/);
   assert.doesNotMatch(auditRoute, /export async function POST|export async function PUT|export async function PATCH|export async function DELETE/);
   assert.match(auditRoute, /requireAdminCapability\(admin\.access, "audit:read"\)/);
-  assert.match(workspace, /\/api\/internal\/admin\/audit-history\?limit=50/);
+  assert.match(workspace, /\/api\/internal\/admin\/audit-history\?limit=\$\{auditResource \? 200 : 50\}/);
   assert.match(workspace, /No events match this search/);
 });
 

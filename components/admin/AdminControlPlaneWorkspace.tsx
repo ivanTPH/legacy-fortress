@@ -623,6 +623,16 @@ export default function AdminControlPlaneWorkspace({
   const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
   // "Viewing": all customers or one partner's members (owner, 5 Dec 2026). Kept in the address as ?org=.
   const [viewingOrg, setViewingOrgState] = useState<string>(() => (typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("org") ?? ""));
+  const [viewingWeeks, setViewingWeeksState] = useState<number>(() => {
+    const value = typeof window === "undefined" ? 12 : Number(new URLSearchParams(window.location.search).get("weeks"));
+    return [4, 12, 26, 52].includes(value) ? value : 12;
+  });
+  const setViewingWeeks = useCallback((value: number) => {
+    setViewingWeeksState(value);
+    const url = new URL(window.location.href);
+    if (value !== 12) url.searchParams.set("weeks", String(value)); else url.searchParams.delete("weeks");
+    window.history.replaceState(null, "", url.toString());
+  }, []);
   const setViewingOrg = useCallback((value: string) => {
     setViewingOrgState(value);
     const url = new URL(window.location.href);
@@ -787,7 +797,7 @@ export default function AdminControlPlaneWorkspace({
     const org = viewingOrg ? `&org=${encodeURIComponent(viewingOrg)}` : "";
     setFunnel(null);
     setAnalytics(null);
-    void authFetch(`/api/internal/admin/dashboard-summary?part=funnel${org}`)
+    void authFetch(`/api/internal/admin/dashboard-summary?part=funnel${org}&weeks=${viewingWeeks}`)
       .then(async (res) => (res.ok ? ((await res.json().catch(() => ({}))) as { funnel?: ActivationFunnel | null }).funnel ?? null : null))
       .then((value) => { if (live) setFunnel(value); })
       .catch(() => undefined);
@@ -796,7 +806,7 @@ export default function AdminControlPlaneWorkspace({
       .then((value) => { if (live) setAnalytics(value); })
       .catch(() => undefined);
     return () => { live = false; };
-  }, [state, section, admin, authFetch, includeTestAccounts, viewingOrg]);
+  }, [state, section, admin, authFetch, includeTestAccounts, viewingOrg, viewingWeeks]);
 
   async function signOut() {
     const { error } = await supabase.auth.signOut();
@@ -831,7 +841,8 @@ export default function AdminControlPlaneWorkspace({
     const params = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
     const org = params.get("org") ?? "";
     const segment = params.get("segment") ?? (org ? "all" : "");
-    const res = await authFetch(`/api/internal/admin/users?q=${encodeURIComponent(trimmed)}${segment ? `&segment=${encodeURIComponent(segment)}` : ""}${org ? `&org=${encodeURIComponent(org)}` : ""}`).finally(() => setLookupLoading(false));
+    const weeksParam = params.get("weeks") ? `&weeks=${encodeURIComponent(params.get("weeks") ?? "")}` : "";
+    const res = await authFetch(`/api/internal/admin/users?q=${encodeURIComponent(trimmed)}${segment ? `&segment=${encodeURIComponent(segment)}` : ""}${org ? `&org=${encodeURIComponent(org)}` : ""}${weeksParam}`).finally(() => setLookupLoading(false));
     const json = (await res.json().catch(() => ({}))) as { ok?: boolean; users?: LookupUser[]; newThisWeek?: number | null; message?: string; segment?: { key: string; title: string; total: number } | null };
     if (!res.ok || !json.ok) {
       setMessage(json.message || "Could not search users.");
@@ -1245,7 +1256,7 @@ export default function AdminControlPlaneWorkspace({
           <label className="lf-admin-test-toggle lf-admin-page-test-toggle"><input type="checkbox" checked={includeTestAccounts} onChange={(event) => setIncludeTestAccounts(event.target.checked)} /> Show test accounts</label>
         ) : null}
         {section === "inbox" ? <AdminInbox authFetch={authFetch} /> : null}
-        {section === "overview" ? renderOverview(metrics, support, verificationQueue, probateCases, enterprisePortfolio, capabilities, funnel, metricsLoading, analytics, viewingOrg, setViewingOrg) : null}
+        {section === "overview" ? renderOverview(metrics, support, verificationQueue, probateCases, enterprisePortfolio, capabilities, funnel, metricsLoading, analytics, viewingOrg, setViewingOrg, viewingWeeks, setViewingWeeks, includeTestAccounts) : null}
         {section === "organisations" ? renderPlatformOrganisations(enterpriseViews, {
           search: enterpriseSearch,
           status: enterpriseStatusFilter,
@@ -1299,7 +1310,8 @@ function requestsForSection(section: AdminControlPlaneSection, capabilities: str
     requests.push({ key: "estate", url: "/api/internal/admin/estate-cases" });
   }
   if (["audit", "admin-user-detail"].includes(section) && capabilities.includes("audit:read")) {
-    requests.push({ key: "audit", url: "/api/internal/admin/audit-history?limit=50" });
+    const auditResource = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("resource") ?? "";
+    requests.push({ key: "audit", url: `/api/internal/admin/audit-history?limit=${auditResource ? 200 : 50}${auditResource ? `&resource=${encodeURIComponent(auditResource)}` : ""}` });
   }
   if (["organisations", "organisation-detail", "organisation-users", "organisation-invitations", "organisation-licences", "licences", "licence-detail", "overview", "invitations"].includes(section) && capabilities.includes("organisation:view")) {
     requests.push({ key: "enterprise", url: "/api/internal/admin/enterprise" });
@@ -1475,6 +1487,28 @@ function AnalyticsCards({ analytics, withOrg, canVerify }: { analytics: AdminAna
   );
 }
 
+/** "Download counts (CSV)" (owner, 6 Dec 2026): the numbers on the Overview, counts only, no names. */
+function downloadOverviewCsv(input: { funnel: ActivationFunnel | null; analytics: AdminAnalytics | null; metrics: DashboardMetric[]; viewingWeeks: number; partner: string | null; includeTests: boolean }) {
+  const rows: string[][] = [["Section", "Measure", "Value"]];
+  rows.push(["Scope", "Customers of", input.partner ?? "All customers"], ["Scope", "Period (weeks)", String(input.viewingWeeks)], ["Scope", "Test accounts included", input.includeTests ? "Yes" : "No"]);
+  for (const week of input.funnel?.weeks ?? []) rows.push(["Sign-ups by week", week.weekStart, String(week.signUps)]);
+  for (const step of input.funnel?.steps ?? []) rows.push(["Sign-up steps", step.label, String(step.count)]);
+  for (const type of input.analytics?.types ?? []) rows.push(["Recorded", type.label, String(type.customers)]);
+  if (input.analytics) {
+    const sharing = input.analytics.sharing;
+    rows.push(["Sharing", "Sharing records after death", String(sharing.nominating)], ["Sharing", "Joint copies offered", String(sharing.jointOffered)], ["Sharing", "Joint copies accepted", String(sharing.jointAccepted)], ["Sharing", "Suggested changes waiting", String(sharing.suggestionsWaiting)], ["Legal access", "Attorney requests waiting", String(sharing.attorneyWaiting)], ["Legal access", "Owner objections", String(sharing.attorneyObjected)], ["Legal access", "Powers of attorney in effect", String(sharing.authoritiesInEffect)]);
+    for (const band of input.analytics.values?.bands ?? []) rows.push(["Estate values", band.label, band.count === null ? "Fewer than 5" : String(band.count)]);
+  }
+  if (!input.partner) for (const metric of input.metrics) if (metric.available) rows.push(["Across all Vaults", metric.label, String(metric.value ?? "")]);
+  const csvText = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const url = URL.createObjectURL(new Blob([csvText], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `legacy-fortress-overview-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /** Where each Overview tile opens: the list an admin can act on (owner, 5 Dec 2026). */
 function metricDestination(key: string) {
   const destinations: Record<string, string> = {
@@ -1513,8 +1547,12 @@ function OverviewTile({ metric }: { metric: { key: string; label: string; defini
   );
 }
 
-function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | null, verification: VerificationItem[], probate: ProbateCase[], _portfolio: EnterprisePortfolio | null, capabilities: string[], funnel: ActivationFunnel | null = null, metricsLoading = false, analytics: AdminAnalytics | null = null, viewingOrg = "", setViewingOrg: (value: string) => void = () => undefined) {
-  const withOrg = (href: string) => (viewingOrg && href.startsWith("/admin/users") ? `${href}${href.includes("?") ? "&" : "?"}org=${encodeURIComponent(viewingOrg)}` : href);
+function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | null, verification: VerificationItem[], probate: ProbateCase[], _portfolio: EnterprisePortfolio | null, capabilities: string[], funnel: ActivationFunnel | null = null, metricsLoading = false, analytics: AdminAnalytics | null = null, viewingOrg = "", setViewingOrg: (value: string) => void = () => undefined, viewingWeeks = 12, setViewingWeeks: (value: number) => void = () => undefined, includeTests = false) {
+  const withOrg = (href: string) => {
+    if (!href.startsWith("/admin/users")) return href;
+    const extra = [viewingOrg ? `org=${encodeURIComponent(viewingOrg)}` : "", viewingWeeks !== 12 ? `weeks=${viewingWeeks}` : ""].filter(Boolean).join("&");
+    return extra ? `${href}${href.includes("?") ? "&" : "?"}${extra}` : href;
+  };
   const canVerify = capabilities.includes("verification:read");
   const canViewInvitations = capabilities.includes("support:read");
   const canSeeCustomers = capabilities.includes("users:lookup");
@@ -1526,6 +1564,7 @@ function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | n
     canVerify && probateToReview > 0 ? { icon: "gavel", label: "Probate evidence to review", detail: `${probateToReview === 1 ? "1 case" : `${probateToReview} cases`} awaiting a decision`, count: probateToReview, href: "/admin/probate" } : null,
     canVerify && (analytics?.sharing.attorneyWaiting ?? 0) > 0 ? { icon: "balance", label: "Attorney requests to review", detail: "Evidence of need waiting for a decision", count: analytics?.sharing.attorneyWaiting ?? 0, href: "/admin/authorities" } : null,
     canVerify && (analytics?.sharing.attorneyObjected ?? 0) > 0 ? { icon: "report", label: "Owner objected to an attorney request", detail: "Access stays off; check the request", count: analytics?.sharing.attorneyObjected ?? 0, href: "/admin/authorities" } : null,
+    (analytics?.campaignsAwaitingApproval ?? 0) > 0 && capabilities.includes("partner.campaign.manage") ? { icon: "campaign", label: "Offer campaigns to approve", detail: "A second admin must approve before sending", count: analytics?.campaignsAwaitingApproval ?? 0, href: "/admin/offers" } : null,
     canViewInvitations && (support?.counts.invitationIssues ?? 0) > 0 ? { icon: "forward_to_inbox", label: "Invitation issues", detail: "Delivery or acceptance problems", count: support?.counts.invitationIssues ?? 0, href: "/admin/access" } : null,
   ].filter((item): item is { icon: string; label: string; detail: string; count: number; href: string } => item !== null);
   // "Saved but not sent" is the customer's choice, not an admin decision (owner, 5 Dec 2026): a tile, not a decision.
@@ -1542,6 +1581,19 @@ function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | n
   ].filter((item): item is { label: string; value: number; href: string } => item !== null);
   return (
     <div style={stackStyle} className="lf-admin-overview">
+      {includeTests ? <p className="lf-admin-test-banner" role="status"><Icon name="science" size={18} /> Including test accounts. Untick &ldquo;Show test accounts&rdquo; for real customers only.</p> : null}
+      <div className="lf-admin-viewing-row">
+      <label className="lf-admin-viewing">
+        <span>Period</span>
+        <select value={viewingWeeks} onChange={(event) => setViewingWeeks(Number(event.target.value))}>
+          <option value={4}>Last 4 weeks</option>
+          <option value={12}>Last 12 weeks</option>
+          <option value={26}>Last 6 months</option>
+          <option value={52}>Last 12 months</option>
+        </select>
+      </label>
+      {analytics || funnel ? <button type="button" className="lf-admin-row-button" onClick={() => downloadOverviewCsv({ funnel, analytics, metrics, viewingWeeks, partner: analytics?.partners.find((item) => item.id === viewingOrg)?.name ?? null, includeTests })}><Icon name="download" size={16} /> Download counts (CSV)</button> : null}
+      </div>
       {analytics?.partners.length ? (
         <label className="lf-admin-viewing">
           <span>Viewing</span>
@@ -2217,6 +2269,7 @@ function renderUserOperationalDetail(detail: UserOperationalDetail | null, loadi
           <h2>{detail.displayName}</h2>
           <p>{detail.email || "No email recorded"} · joined {formatDate(detail.createdAt)} · last signed in {detail.lastSignInAt ? formatDate(detail.lastSignInAt) : "never"}</p>
           <AdminAccountTags origin={detail.origin} isTest={detail.isTest} />
+          <a href={`/admin/audit?resource=${userId}`} className="lf-admin-history-link">View history for this customer</a>
         </div>
         <AdminStatusBadge status={detail.commercial.planStatus} label={sentenceCaseStatus(detail.commercial.accountPlan)} />
       </header>
@@ -2921,7 +2974,11 @@ function renderProbateDetail(
 }
 
 function renderAudit(events: AuditEvent[], filter: string, setFilter: (value: string) => void) {
-  return <AuditLog events={events} filter={filter} setFilter={setFilter} />;
+  const oneItem = typeof window !== "undefined" && Boolean(new URLSearchParams(window.location.search).get("resource"));
+  return <>
+    {oneItem ? <p className="lf-admin-segment" role="status"><span><strong>History for one item</strong> · {events.length} {events.length === 1 ? "event" : "events"}</span><a href="/admin/audit" className="lf-admin-row-button">Show all activity</a></p> : null}
+    <AuditLog events={events} filter={filter} setFilter={setFilter} />
+  </>;
 }
 
 const AUDIT_SOURCES: Array<{ key: "all" | "admin" | "commercial" | "probate" | "vaults" | "failed"; label: string; matches: (item: AuditEvent) => boolean }> = [

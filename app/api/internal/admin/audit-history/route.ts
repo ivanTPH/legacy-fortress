@@ -15,6 +15,8 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const limit = normalizeAuditHistoryLimit(url.searchParams.get("limit"));
-  const events = await loadAuditHistory(admin.adminClient, limit);
-  return NextResponse.json({ ok: true, events, limit });
+  const raw = String(url.searchParams.get("resource") ?? "");
+  const resourceId = raw.split(":").pop()?.match(/^[0-9a-f-]{36}$/i)?.[0] ?? null;
+  const events = await loadAuditHistory(admin.adminClient, limit, resourceId);
+  return NextResponse.json({ ok: true, events, limit, resourceId });
 }

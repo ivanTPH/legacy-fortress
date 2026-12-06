@@ -39,6 +39,9 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [provider, setProvider] = useState({ name: "", websiteUrl: "", logoPath: "" });
+  // In-app confirmation (Admin never uses browser pop-ups for actions).
+  const [confirming, setConfirming] = useState<{ text: string; yes: string; run: () => void } | null>(null);
+  const [segmentName, setSegmentName] = useState("");
 
   const post = useCallback(async (payload: Record<string, unknown>) => {
     const res = await authFetch("/api/internal/admin/offers", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
@@ -120,7 +123,11 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
       cancel: `Cancel "${campaign.name}"?`,
       send: `Send "${campaign.subject}" now to the people in this audience who chose to receive offers? This can't be undone.`,
     };
-    if (!window.confirm(questionText[action])) return;
+    setConfirming({ text: questionText[action], yes: action === "send" ? "Send now" : action === "approve" ? "Approve" : action === "submit" ? "Send for approval" : "Cancel campaign", run: () => void runAction(campaign, action) });
+  }
+
+  async function runAction(campaign: Campaign, action: "submit" | "approve" | "cancel" | "send") {
+    setConfirming(null);
     setBusy(true); setMessage("");
     const { res, json } = await post({ action, id: campaign.id });
     setBusy(false);
@@ -130,9 +137,10 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
   }
 
   async function saveSegment() {
-    const name = window.prompt("Name this audience (e.g. No Will, estate over £1m)");
-    if (!name) return;
+    const name = segmentName.trim();
+    if (!name) { setMessage("Give the audience a name first."); return; }
     const { res, json } = await post({ action: "segment_save", name, segment });
+    if (res.ok && json.ok) setSegmentName("");
     if (!res.ok || !json.ok) { setMessage(String(json.message ?? "It could not be saved.")); return; }
     setMessage("Audience saved.");
     void load();
@@ -164,6 +172,15 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
       </div>
       {!available ? <p className="lf-admin-offer-message" role="status">Campaigns aren&apos;t switched on yet on this site (the database change is waiting for approval). You can still count audiences.</p> : null}
       {message ? <p role="status" className="lf-admin-offer-message">{message}</p> : null}
+      {confirming ? (
+        <div className="lf-admin-offer-confirm" role="alertdialog" aria-modal="true" aria-labelledby="offers-confirm-text">
+          <p id="offers-confirm-text">{confirming.text}</p>
+          <div className="lf-admin-offer-actions">
+            <button type="button" className="lf-primary-btn" onClick={confirming.run} autoFocus>{confirming.yes}</button>
+            <button type="button" className="lf-admin-row-button" onClick={() => setConfirming(null)}>Go back</button>
+          </div>
+        </div>
+      ) : null}
 
       {tab === "new" ? (
         <>
@@ -200,7 +217,10 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
             </div>
             {count && !count.canSend ? <p className="lf-admin-muted">Fewer than 10 can be sent to now, so this audience can&apos;t be used yet.</p> : null}
             <p className="lf-admin-muted"><Icon name="lock" size={14} /> uses Vault details: only reaches people who allowed it. Test accounts are never included.</p>
-            <button type="button" className="lf-admin-row-button" onClick={() => void saveSegment()}>Save this audience</button>
+            <div className="lf-admin-offer-actions">
+              <input className="lf-admin-offer-inline" aria-label="Name for this audience" placeholder="Name, e.g. No Will, estate over £1m" value={segmentName} maxLength={120} onChange={(event) => setSegmentName(event.target.value)} />
+              <button type="button" className="lf-admin-row-button" disabled={!segmentName.trim()} onClick={() => void saveSegment()}>Save this audience</button>
+            </div>
           </section>
 
           <section className="lf-admin-funnel" aria-labelledby="offers-what">
@@ -271,6 +291,7 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
                   {item.status === "awaiting_approval" && item.mine ? <span className="lf-admin-muted">Waiting for another admin to approve</span> : null}
                   {item.status === "approved" ? <button type="button" className="lf-primary-btn" disabled={busy} onClick={() => void act(item, "send")}>Send now</button> : null}
                   {["draft", "awaiting_approval", "approved"].includes(item.status) ? <button type="button" className="lf-admin-row-button" disabled={busy} onClick={() => void act(item, "cancel")}>Cancel</button> : null}
+                  <a href={`/admin/audit?resource=${item.id}`} className="lf-admin-row-button">History</a>
                 </div>
               </article>
             ))}

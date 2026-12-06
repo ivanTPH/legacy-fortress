@@ -98,6 +98,7 @@ export type AdminAnalytics = {
   sharing: { nominating: number; jointOffered: number; jointAccepted: number; suggestionsWaiting: number; attorneyWaiting: number; attorneyObjected: number; authoritiesInEffect: number };
   values: ReturnType<typeof bandValues>;
   minGroup: number;
+  campaignsAwaitingApproval: number;
 };
 
 export async function loadAdminAnalytics(client: SupabaseClient, accounts: Array<{ id: string }>, organisationId: string | null): Promise<AdminAnalytics> {
@@ -131,6 +132,7 @@ export async function loadAdminAnalytics(client: SupabaseClient, accounts: Array
     countRows("legal_authorities", (query) => query.eq("status", "confirmed").not("activated_at", "is", null)),
     recordedTotalsByOwner(client, customers).then((totals) => [...totals.values()]).catch(() => [] as number[]),
   ]);
+  const awaiting = await client.from("admin_offer_campaigns").select("id", { count: "exact", head: true }).eq("status", "awaiting_approval");
   return {
     scope: { organisationId, customers: customers.size },
     partners,
@@ -139,5 +141,6 @@ export async function loadAdminAnalytics(client: SupabaseClient, accounts: Array
     sharing: { nominating: within(nominating), jointOffered, jointAccepted, suggestionsWaiting, attorneyWaiting, attorneyObjected, authoritiesInEffect },
     values: bandValues(totals),
     minGroup: MIN_GROUP,
+    campaignsAwaitingApproval: awaiting.error ? 0 : Number(awaiting.count ?? 0),
   };
 }
