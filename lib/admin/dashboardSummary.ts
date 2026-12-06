@@ -250,9 +250,9 @@ function buildRiskFlagCount(values: Array<number | ReturnType<typeof unavailable
 }
 
 /** Activation funnel (UX review 2): counts only, test accounts left out unless asked. Fetched after the Overview shows. */
-export async function loadAdminFunnel(client: AnySupabaseClient, options: { includeTests?: boolean; onlyIds?: Set<string> | null } = {}) {
+export async function loadAdminFunnel(client: AnySupabaseClient, options: { includeTests?: boolean; onlyIds?: Set<string> | null; windowWeeks?: number } = {}) {
   const accounts = await loadAccounts(client).catch(() => null);
   if (!accounts) return null;
   const customers = accounts.all.filter((user) => (options.includeTests || !accounts.testIds.has(user.id)) && (!options.onlyIds || options.onlyIds.has(user.id)));
-  return loadActivationFunnel(client, customers).catch(() => null);
+  return loadActivationFunnel(client, customers, new Date(), options.windowWeeks ?? 12).catch(() => null);
 }

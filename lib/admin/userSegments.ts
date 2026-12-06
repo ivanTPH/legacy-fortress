@@ -27,7 +27,8 @@ export function parseSegment(value: string | null | undefined): SegmentKey | nul
 }
 
 /** Plain words for the list heading. Counts and account facts only. */
-export function segmentTitle(segment: SegmentKey): string {
+export function segmentTitle(segment: SegmentKey, windowWeeks = 12): string {
+  const period = windowWeeks === 52 ? "12 months" : windowWeeks === 26 ? "6 months" : `${windowWeeks} weeks`;
   if (segment.startsWith("week:")) {
     const date = new Date(`${segment.slice(5)}T00:00:00Z`);
     return `Signed up in the week of ${date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`;
@@ -35,10 +36,10 @@ export function segmentTitle(segment: SegmentKey): string {
   const titles: Record<string, string> = {
     today: "Signed up today",
     new7: "Signed up in the last 7 days",
-    no_record: "Signed up in the last 12 weeks, no record added yet",
-    not_invited: "Signed up in the last 12 weeks, nobody invited yet",
-    not_set_up: "Signed up in the last 12 weeks, set-up not finished",
-    not_premium: "Signed up in the last 12 weeks, still on the free plan",
+    no_record: `Signed up in the last ${period}, no record added yet`,
+    not_invited: `Signed up in the last ${period}, nobody invited yet`,
+    not_set_up: `Signed up in the last ${period}, set-up not finished`,
+    not_premium: `Signed up in the last ${period}, still on the free plan`,
     no_will: "Customers with no Will recorded",
     no_executor: "Customers with no executor named",
     incomplete: "Customers who haven't finished set-up",
@@ -102,11 +103,11 @@ export async function ownersWithExecutor(client: SupabaseClient) {
 }
 
 /** The customers in a segment, newest first. `accounts` is already filtered for test accounts. */
-export async function segmentUserIds(client: SupabaseClient, segment: SegmentKey, accounts: Account[], now = Date.now()): Promise<string[]> {
+export async function segmentUserIds(client: SupabaseClient, segment: SegmentKey, accounts: Account[], now = Date.now(), windowWeeks = 12): Promise<string[]> {
   const created = (account: Account) => Date.parse(String(account.created_at ?? "")) || 0;
   const newest = [...accounts].sort((a, b) => created(b) - created(a));
   const pick = (test: (account: Account) => boolean) => newest.filter(test).map((account) => account.id);
-  const recent = (account: Account) => created(account) >= now - 12 * WEEK;
+  const recent = (account: Account) => created(account) >= now - windowWeeks * WEEK;
   const without = (set: Set<string>, scope: (account: Account) => boolean = () => true) => pick((account) => scope(account) && !set.has(account.id));
 
   const having = async (set: Promise<Set<string>>) => { const found = await set; return pick((account) => found.has(account.id)); };

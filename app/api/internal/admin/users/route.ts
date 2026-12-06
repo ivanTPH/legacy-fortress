@@ -26,12 +26,13 @@ export async function GET(request: Request) {
   // ?org=: only one partner's members (the Overview's "Viewing" choice).
   const organisationId = /^[0-9a-f-]{36}$/i.test(url.searchParams.get("org") ?? "") ? url.searchParams.get("org") : null;
   let organisationName: string | null = null;
+  const weeks = [4, 12, 26, 52].includes(Number(url.searchParams.get("weeks"))) ? Number(url.searchParams.get("weeks")) : 12;
   if (segment) {
     const accounts = await loadAccounts(admin.adminClient);
     const members = organisationId ? await organisationMembers(admin.adminClient, organisationId).catch(() => new Set<string>()) : null;
     if (organisationId) organisationName = (await listPartners(admin.adminClient)).find((item) => item.id === organisationId)?.name ?? "Selected partner";
     const customers = accounts.all.filter((user) => (includeTests || !accounts.testIds.has(user.id)) && (!members || members.has(user.id)));
-    segmentIds = await segmentUserIds(admin.adminClient, segment, customers).catch(() => null);
+    segmentIds = await segmentUserIds(admin.adminClient, segment, customers, Date.now(), weeks).catch(() => null);
     if (!segmentIds) return NextResponse.json({ ok: false, message: "That list could not be loaded. Please try again." }, { status: 503 });
   }
   const users = await lookupUsers(admin.adminClient, query, includeTests, segmentIds);
@@ -46,5 +47,5 @@ export async function GET(request: Request) {
     route: "/api/internal/admin/users",
     metadata: { query_present: Boolean(query.trim()), segment: segment ?? null, result_count: users.length, include_tests: includeTests },
   });
-  return NextResponse.json({ ok: true, users, newThisWeek, segment: segment ? { key: segment, title: `${segmentTitle(segment)}${organisationName ? ` · ${organisationName}` : ""}`, total: segmentIds?.length ?? 0 } : null });
+  return NextResponse.json({ ok: true, users, newThisWeek, segment: segment ? { key: segment, title: `${segmentTitle(segment, weeks)}${organisationName ? ` · ${organisationName}` : ""}`, total: segmentIds?.length ?? 0 } : null });
 }
