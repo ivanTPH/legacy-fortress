@@ -889,6 +889,15 @@ function PartnerVaultMix({ mix }: { mix: VaultMix | null | undefined }) {
     {mix.status === "ready" ? <>
       <p>Share of the {mix.counted.toLocaleString("en-GB")} members who agreed to be counted. Percentages only: nobody’s details are ever shown.</p>
       <ul>{mix.items.map((item) => <li key={item.key}><span>{item.label}</span><span className="lf-partner-mix-bar" aria-hidden="true"><span style={{ width: `${item.percent}%` }} /></span><strong>{item.percent}%</strong></li>)}</ul>
+      {mix.steps?.length ? <>
+        <h3>Getting started</h3>
+        <ul>{mix.steps.map((item) => <li key={item.key}><span>{item.label}</span><span className="lf-partner-mix-bar" aria-hidden="true"><span style={{ width: `${item.percent}%` }} /></span><strong>{item.percent}%</strong></li>)}</ul>
+      </> : null}
+      <h3>Estate values</h3>
+      {mix.values ? <>
+        <p>Typical: {mix.values.typicalBand}. Bands only; a band with fewer than 5 members isn&apos;t counted exactly.</p>
+        <ul>{mix.values.bands.map((band) => <li key={band.key}><span>{band.label}</span><span className="lf-partner-mix-bar" aria-hidden="true"><span style={{ width: `${band.count ? Math.round((band.count / Math.max(1, mix.values!.customers)) * 100) : 0}%` }} /></span><strong>{band.count === null ? "Fewer than 5" : band.count.toLocaleString("en-GB")}</strong></li>)}</ul>
+      </> : <p>Shown once at least 10 counted members have recorded values.</p>}
     </> : <p>{mix.status === "too_few" ? `This appears once at least ${mix.minimum} members have agreed to be counted, so no one can be identified.` : "Your organisation hasn’t turned on reporting, so nothing is counted."}</p>}
   </section>;
 }
