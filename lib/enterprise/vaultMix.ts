@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { bandValues } from "../admin/analytics.ts";
 
 /**
  * Anonymous Vault mix for the Partner Portal (owner decision 18 Nov 2026): what share of an organisation's
@@ -18,8 +19,10 @@ export const VAULT_MIX_ITEMS = [
 ] as const;
 
 export type VaultMixKey = (typeof VAULT_MIX_ITEMS)[number]["key"];
+export type VaultMixSteps = Array<{ key: "set_up" | "first_record" | "invited"; label: string; percent: number }>;
+export type VaultMixBands = { customers: number; typicalBand: string; bands: Array<{ key: string; label: string; count: number | null }> } | null;
 export type VaultMix =
-  | { status: "ready"; counted: number; items: Array<{ key: VaultMixKey; label: string; percent: number }> }
+  | { status: "ready"; counted: number; items: Array<{ key: VaultMixKey; label: string; percent: number }>; steps?: VaultMixSteps; values?: VaultMixBands }
   | { status: "too_few"; minimum: number }
   | { status: "no_consent" };
 
@@ -75,5 +78,39 @@ export async function loadVaultMix(client: SupabaseClient, input: { memberUserId
     }
     for (const row of (nominations.data ?? []) as Array<{ owner_user_id: string }>) perMember.get(row.owner_user_id)?.add("named");
   }
-  return summariseVaultMix(perMember, input.minimum);
+  const mix = summariseVaultMix(perMember, input.minimum);
+  if (mix.status !== "ready") return mix;
+  // Partner analytics (owner, 6 Dec 2026): the same steps and value bands Admin sees, for consenting members only.
+  // Percentages for steps; values only as bands for 10+ members, bands under 5 not counted exactly.
+  const setUp = new Set<string>();
+  const withRecord = new Set<string>();
+  const invited = new Set<string>();
+  const totals = new Map<string, number>();
+  for (let start = 0; start < ids.length; start += 300) {
+    const chunk = ids.slice(start, start + 300);
+    const [onboarding, assets, records, invitations] = await Promise.all([
+      client.from("user_onboarding_state").select("user_id").in("user_id", chunk).eq("is_completed", true),
+      client.from("assets").select("owner_user_id,category_key,value_minor").in("owner_user_id", chunk).is("deleted_at", null),
+      client.from("records").select("owner_user_id,category_key,value_minor").in("owner_user_id", chunk),
+      client.from("contact_invitations").select("owner_user_id").in("owner_user_id", chunk),
+    ]);
+    for (const row of (onboarding.data ?? []) as Array<{ user_id: string }>) setUp.add(row.user_id);
+    for (const row of (invitations.data ?? []) as Array<{ owner_user_id: string }>) invited.add(row.owner_user_id);
+    for (const row of [...(assets.data ?? []), ...(records.data ?? [])] as Array<{ owner_user_id: string; category_key: string | null; value_minor: number | string | null }>) {
+      withRecord.add(row.owner_user_id);
+      if (row.value_minor === null || row.value_minor === undefined) continue;
+      const value = Number(row.value_minor) || 0;
+      totals.set(row.owner_user_id, (totals.get(row.owner_user_id) ?? 0) + (row.category_key === "debts" ? -value : value));
+    }
+  }
+  const percent = (set: Set<string>) => Math.round(([...set].filter((id) => perMember.has(id)).length / mix.counted) * 100);
+  return {
+    ...mix,
+    steps: [
+      { key: "first_record", label: "Added a first record", percent: percent(withRecord) },
+      { key: "invited", label: "Invited someone", percent: percent(invited) },
+      { key: "set_up", label: "Finished set-up", percent: percent(setUp) },
+    ].sort((a, b) => b.percent - a.percent) as VaultMixSteps,
+    values: bandValues([...totals.values()]),
+  };
 }

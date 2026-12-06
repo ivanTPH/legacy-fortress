@@ -811,6 +811,7 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 /* Partner Portal growth (UX review 2; owner decisions 18 Nov 2026). */
 .lf-partner-usage, .lf-partner-mix, .lf-partner-start { display: grid; gap: 10px; padding: 18px 20px; border: 1px solid var(--lf-border); border-radius: 14px; background: var(--lf-surface-card); }
 .lf-partner-usage h2, .lf-partner-mix h2, .lf-partner-start h2 { margin: 0; font-size: 17px; }
+.lf-partner-mix h3 { margin: 8px 0 0; font-size: 15px; }
 .lf-partner-usage-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .lf-partner-usage-head strong { font-size: 17px; }
 .lf-partner-usage-bar, .lf-partner-mix-bar { display: block; height: 10px; border-radius: 999px; background: var(--lf-surface-sidebar); overflow: hidden; }

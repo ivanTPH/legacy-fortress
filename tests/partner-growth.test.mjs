@@ -23,7 +23,9 @@ test("rows are classified by kind only", () => {
   assert.equal(classifyVaultRow({ section_key: "finances", category_key: "bank" }), "bank");
   assert.equal(classifyVaultRow({ section_key: "digital", category_key: "social" }), null);
   const source = fs.readFileSync("lib/enterprise/vaultMix.ts", "utf8");
-  assert.doesNotMatch(source, /select\("[^"]*(title|value|provider|metadata|notes)/, "only owner, section and category are read");
+  // Values are read only to place members in bands (owner approved 5-6 Dec 2026: bands for 10+, small bands hidden).
+  assert.doesNotMatch(source, /select\("[^"]*(title|provider|metadata|notes|estimated_value)/, "no titles, providers, details or notes are read");
+  assert.match(source, /values: bandValues\(/);
 });
 
 test("partner overview: registrations against the licence with 80% and 95% warnings; QR code and email; get started", () => {
