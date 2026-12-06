@@ -184,6 +184,7 @@ test("platform admin remains in admin context while using users, invitations, or
   const designShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css", fullPage: false }).catch(() => null);
   if (designShot) console.log(`Phone-shot: admin-offers-design ${designShot.toString("base64")}`);
   await page.locator(".lf-designer-preview").scrollIntoViewIfNeeded();
+  await expect(page.frameLocator('iframe[title="Email preview"]').getByText("See the offer")).toBeVisible({ timeout: 30_000 });
   const previewShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
   if (previewShot) console.log(`Phone-shot: admin-offers-preview ${previewShot.toString("base64")}`);
   // Step 3: name, code, checklist.
