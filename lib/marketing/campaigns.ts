@@ -4,57 +4,162 @@ import { isDeliverableAddress } from "../email/deliverable.ts";
 import { validateStagingSender } from "../auth/sendEmailHook.ts";
 import { appBaseUrl } from "../summaryEmail/service.ts";
 import { MIN_GROUP } from "../admin/analytics.ts";
-import { resolveAudience, usesVaultDetails, type AudienceDefinition } from "./audience.ts";
+import { parseSegment, resolveSegment, usesVaultDetails, type SegmentDefinition } from "./audience.ts";
 
 /**
- * Offer campaigns (owner, 5 Dec 2026). Admin writes the words and picks the audience; the server alone knows who
- * receives it. Plain text from Admin (no merge fields, so no record details can be inserted), an unsubscribe link
- * in every email, test addresses never emailed, and every step audited by the caller.
+ * Offer campaigns (owner, 5–6 Dec 2026).
+ * - Admin writes the words; no merge fields, so no record details can be put in an email.
+ * - Links only to the chosen approved provider's website, each through a Legacy Fortress link that counts clicks.
+ * - The main button opens the Legacy Fortress offer page, which counts views and claims (taking the code).
+ * - A second admin must approve; groups under 10 can't be sent; test addresses are never emailed.
+ * Counts only: nothing records who clicked or claimed.
  */
+export const OFFER_IMAGE_BUCKET = "offer-images";
 export const UNSUBSCRIBE_PATH = "/api/offers/unsubscribe";
+export const token = (bytes = 18) => randomBytes(bytes).toString("base64url");
 
-export function renderOfferEmail(input: { subject: string; body: string; unsubscribeUrl: string; settingsUrl: string }) {
-  const footer = `You're receiving this because you chose "Send me offers" in Legacy Fortress.\nUnsubscribe: ${input.unsubscribeUrl}\nChange your choices: ${input.settingsUrl}`;
-  const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+export type LinkInput = { label: string; url: string };
+export type CampaignInput = {
+  name: string; subject: string; heading: string | null; body: string; imagePath: string | null;
+  providerId: string; offerCode: string | null; offerDetails: string | null; segment: SegmentDefinition; links: LinkInput[];
+};
+
+/** A link is allowed only on the provider's own website (its host or a subdomain), over https. */
+export function linkAllowed(url: string, providerHost: string) {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    return parsed.protocol === "https:" && !parsed.username && !parsed.password && (host === providerHost || host.endsWith(`.${providerHost}`));
+  } catch {
+    return false;
+  }
+}
+
+export function parseCampaignInput(body: Record<string, unknown>): CampaignInput | string {
+  const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max + 1) : "");
+  const name = text(body.name, 120), subject = text(body.subject, 150), heading = text(body.heading, 150), message = text(body.body, 5000);
+  const offerCode = text(body.offerCode, 30).toUpperCase(), offerDetails = text(body.offerDetails, 1000);
+  const imagePath = typeof body.imagePath === "string" && /^campaigns\/[A-Za-z0-9/_.-]+$/.test(body.imagePath) ? body.imagePath : null;
+  const providerId = typeof body.providerId === "string" && /^[0-9a-f-]{36}$/i.test(body.providerId) ? body.providerId : "";
+  const segment = parseSegment(body.segment);
+  const links = Array.isArray(body.links) ? (body.links as Array<Record<string, unknown>>).slice(0, 4).map((link) => ({ label: text(link.label, 60), url: text(link.url, 2000) })).filter((link) => link.label || link.url) : [];
+  if (!name || name.length > 120) return "Give the campaign a name (up to 120 characters).";
+  if (!subject || subject.length > 150) return "Add a subject (up to 150 characters).";
+  if (!message || message.length > 5000) return "Add the message (up to 5,000 characters).";
+  if (heading.length > 150 || offerDetails.length > 1000) return "The heading or offer details are too long.";
+  if (offerCode && !/^[A-Z0-9-]{3,30}$/.test(offerCode)) return "Offer codes use letters, numbers and dashes (3–30).";
+  if (!providerId) return "Choose the provider.";
+  if (!segment) return "Choose the audience.";
+  if (links.some((link) => !link.label || !link.url || link.label.length > 60)) return "Each link needs a label (up to 60 characters) and a web address.";
+  return { name, subject, heading: heading || null, body: message, imagePath, providerId, offerCode: offerCode || null, offerDetails: offerDetails || null, segment, links };
+}
+
+export function publicImageUrl(path: string | null) {
+  if (!path) return null;
+  const base = String(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
+  return base ? `${base}/storage/v1/object/public/${OFFER_IMAGE_BUCKET}/${path}` : null;
+}
+
+const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export function renderOfferEmail(input: {
+  subject: string; heading: string | null; body: string; imageUrl: string | null; logoUrl: string | null; providerName: string;
+  offerPageUrl: string; links: Array<{ label: string; href: string }>; unsubscribeUrl: string; settingsUrl: string;
+}) {
   const paragraphs = input.body.split(/\n{2,}/).map((part) => `<p style="margin:0 0 14px">${escape(part).replace(/\n/g, "<br>")}</p>`).join("");
+  const button = (label: string, href: string, primary: boolean) => `<a href="${escape(href)}" style="display:inline-block;margin:0 8px 10px 0;padding:12px 20px;border-radius:12px;text-decoration:none;font-weight:600;${primary ? "background:#8C4A32;color:#ffffff" : "border:1px solid #8C4A32;color:#8C4A32"}">${escape(label)}</a>`;
+  const footer = `You're receiving this because you chose "Send me offers" in Legacy Fortress. Legacy Fortress never shares your records with ${input.providerName}.`;
   return {
     subject: input.subject,
-    text: `${input.body}\n\n—\n${footer}`,
-    html: `<div style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;color:#1F1A17">${paragraphs}<hr style="border:0;border-top:1px solid #EBE4DE;margin:20px 0"><p style="font-size:12px;color:#6B625C">You're receiving this because you chose "Send me offers" in Legacy Fortress.<br><a href="${escape(input.unsubscribeUrl)}">Unsubscribe</a> · <a href="${escape(input.settingsUrl)}">Change your choices</a></p></div>`,
+    text: [input.heading, input.body, `See the offer: ${input.offerPageUrl}`, ...input.links.map((link) => `${link.label}: ${link.href}`), "—", footer, `Unsubscribe: ${input.unsubscribeUrl}`, `Change your choices: ${input.settingsUrl}`].filter(Boolean).join("\n\n"),
+    html: `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5;color:#1F1A17;max-width:560px;margin:0 auto">`
+      + (input.logoUrl ? `<img src="${escape(input.logoUrl)}" alt="${escape(input.providerName)}" style="max-height:48px;max-width:200px;margin:0 0 16px">` : "")
+      + (input.imageUrl ? `<img src="${escape(input.imageUrl)}" alt="" style="width:100%;max-width:560px;border-radius:12px;margin:0 0 16px">` : "")
+      + (input.heading ? `<h1 style="font-size:22px;line-height:1.25;margin:0 0 12px">${escape(input.heading)}</h1>` : "")
+      + paragraphs
+      + `<p style="margin:18px 0 8px">${button("See the offer", input.offerPageUrl, true)}${input.links.map((link) => button(link.label, link.href, false)).join("")}</p>`
+      + `<hr style="border:0;border-top:1px solid #EBE4DE;margin:20px 0"><p style="font-size:12px;color:#6B625C">${escape(footer)}<br><a href="${escape(input.unsubscribeUrl)}">Unsubscribe</a> · <a href="${escape(input.settingsUrl)}">Change your choices</a></p></div>`,
     headers: { "List-Unsubscribe": `<${input.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
   };
 }
 
 type Account = { id: string; email?: string | null; created_at?: string | null };
+type CampaignRow = {
+  id: string; created_by: string; subject: string; heading: string | null; body_text: string; image_path: string | null; provider_id: string;
+  page_token: string; audience: SegmentDefinition; status: string;
+};
 
-export async function countAudience(client: SupabaseClient, accounts: Account[], definition: AudienceDefinition) {
-  const { audienceIds, eligible } = await resolveAudience(client, accounts, definition);
-  return { audience: audienceIds.length, eligible: eligible.length, usesVaultDetails: usesVaultDetails(definition), canSend: eligible.length >= MIN_GROUP };
+export async function loadProvider(client: SupabaseClient, id: string) {
+  const res = await client.from("offer_providers").select("id,name,website_url,website_host,logo_path,status").eq("id", id).maybeSingle();
+  return (res.data ?? null) as { id: string; name: string; website_url: string; website_host: string; logo_path: string | null; status: string } | null;
 }
 
-/** Sends a draft campaign once. Returns counts only. */
+export async function createCampaign(client: SupabaseClient, adminUserId: string, input: CampaignInput) {
+  const provider = await loadProvider(client, input.providerId);
+  if (!provider || provider.status !== "active") return { ok: false as const, message: "Choose an approved provider." };
+  if (input.links.some((link) => !linkAllowed(link.url, provider.website_host))) return { ok: false as const, message: `Links must go to ${provider.website_host}.` };
+  const created = await client.from("admin_offer_campaigns").insert({
+    created_by: adminUserId, name: input.name, subject: input.subject, heading: input.heading, body_text: input.body, image_path: input.imagePath,
+    provider_id: provider.id, offer_code: input.offerCode, offer_details: input.offerDetails, page_token: token(), audience: input.segment, uses_vault_details: usesVaultDetails(input.segment),
+  }).select("id").single();
+  if (created.error) return { ok: false as const, message: "The campaign could not be saved. Please try again." };
+  if (input.links.length) {
+    const links = await client.from("admin_offer_campaign_links").insert(input.links.map((link, position) => ({ campaign_id: created.data.id, label: link.label, target_url: link.url, token: token(), position })));
+    if (links.error) {
+      await client.from("admin_offer_campaigns").update({ status: "cancelled" }).eq("id", created.data.id);
+      return { ok: false as const, message: "The links could not be saved. Please try again." };
+    }
+  }
+  return { ok: true as const, campaignId: created.data.id as string };
+}
+
+/** Draft → awaiting approval → approved (by someone else) → sent. Returns a plain reason when refused. */
+export async function moveCampaign(client: SupabaseClient, campaignId: string, adminUserId: string, action: "submit" | "approve" | "cancel") {
+  const res = await client.from("admin_offer_campaigns").select("id,created_by,status").eq("id", campaignId).maybeSingle();
+  const row = res.data as { id: string; created_by: string; status: string } | null;
+  if (!row) return "That campaign wasn't found.";
+  const change = async (from: string[], values: Record<string, unknown>) => {
+    const updated = await client.from("admin_offer_campaigns").update(values).eq("id", row.id).in("status", from).select("id").maybeSingle();
+    return updated.error || !updated.data ? "That campaign has moved on; refresh to see where it is." : null;
+  };
+  if (action === "submit") return change(["draft"], { status: "awaiting_approval" });
+  if (action === "approve") {
+    if (row.created_by === adminUserId) return "Someone else must approve a campaign you wrote.";
+    return change(["awaiting_approval"], { status: "approved", approved_by: adminUserId, approved_at: new Date().toISOString() });
+  }
+  return change(["draft", "awaiting_approval", "approved"], { status: "cancelled", approved_by: null, approved_at: null });
+}
+
 export async function sendCampaign(client: SupabaseClient, accounts: Account[], input: { campaignId: string; adminUserId: string; now?: Date }) {
   const now = input.now ?? new Date();
-  const campaign = await client.from("admin_offer_campaigns").select("id,subject,body_text,audience,status").eq("id", input.campaignId).maybeSingle();
-  if (campaign.error || !campaign.data) return { ok: false as const, reason: "not_found" };
-  const row = campaign.data as { id: string; subject: string; body_text: string; audience: AudienceDefinition; status: string };
-  if (row.status !== "draft") return { ok: false as const, reason: "already_sent" };
-  const { audienceIds, eligible } = await resolveAudience(client, accounts, row.audience);
+  const campaign = await client.from("admin_offer_campaigns").select("id,created_by,subject,heading,body_text,image_path,provider_id,page_token,audience,status").eq("id", input.campaignId).maybeSingle();
+  const row = (campaign.data ?? null) as CampaignRow | null;
+  if (campaign.error || !row) return { ok: false as const, reason: "not_found" };
+  if (row.status !== "approved") return { ok: false as const, reason: "not_approved" };
+  const segment = parseSegment(row.audience);
+  const provider = await loadProvider(client, row.provider_id);
+  if (!segment || !provider) return { ok: false as const, reason: "not_found" };
+  const { audienceIds, eligible } = await resolveSegment(client, accounts, segment, now.getTime());
   if (eligible.length < MIN_GROUP) return { ok: false as const, reason: "too_small" };
-  // Claim the campaign first so a second press can't send twice.
   const claim = await client.from("admin_offer_campaigns").update({ status: "sending", sent_at: now.toISOString(), sent_by: input.adminUserId, audience_count: audienceIds.length, eligible_count: eligible.length })
-    .eq("id", row.id).eq("status", "draft").select("id").maybeSingle();
-  if (claim.error || !claim.data) return { ok: false as const, reason: "already_sent" };
+    .eq("id", row.id).eq("status", "approved").select("id").maybeSingle();
+  if (claim.error || !claim.data) return { ok: false as const, reason: "not_approved" };
+  const links = ((await client.from("admin_offer_campaign_links").select("label,token,position").eq("campaign_id", row.id).order("position")).data ?? []) as Array<{ label: string; token: string }>;
+  const base = appBaseUrl();
   const apiKey = String(process.env.RESEND_API_KEY ?? "").trim();
   const from = apiKey ? validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? "")) : "";
   let sent = 0;
-  let suppressed = 0;
+  let notSent = 0;
   for (const account of eligible) {
-    const token = randomBytes(24).toString("base64url");
+    const unsubscribe = token(24);
     const deliverable = isDeliverableAddress(account.email) && Boolean(apiKey);
     let status: "sent" | "failed" | "suppressed_test" = deliverable ? "failed" : "suppressed_test";
     if (deliverable) {
-      const message = renderOfferEmail({ subject: row.subject, body: row.body_text, unsubscribeUrl: `${appBaseUrl()}${UNSUBSCRIBE_PATH}?token=${token}`, settingsUrl: `${appBaseUrl()}/account/marketing-preference` });
+      const message = renderOfferEmail({
+        subject: row.subject, heading: row.heading, body: row.body_text, imageUrl: publicImageUrl(row.image_path), logoUrl: publicImageUrl(provider.logo_path), providerName: provider.name,
+        offerPageUrl: `${base}/offers/${row.page_token}`, links: links.map((link) => ({ label: link.label, href: `${base}/o/${link.token}` })),
+        unsubscribeUrl: `${base}${UNSUBSCRIBE_PATH}?token=${unsubscribe}`, settingsUrl: `${base}/account/marketing-preference`,
+      });
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `lf-offer/${row.id}/${account.id}` },
@@ -62,20 +167,28 @@ export async function sendCampaign(client: SupabaseClient, accounts: Account[], 
       }).catch(() => null);
       status = response?.ok ? "sent" : "failed";
     }
-    if (status === "sent") sent += 1; else suppressed += 1;
-    await client.from("admin_offer_campaign_sends").insert({ campaign_id: row.id, user_id: account.id, status, unsubscribe_token: token });
+    if (status === "sent") sent += 1; else notSent += 1;
+    await client.from("admin_offer_campaign_sends").insert({ campaign_id: row.id, user_id: account.id, status, unsubscribe_token: unsubscribe });
   }
-  await client.from("admin_offer_campaigns").update({ status: "sent", sent_count: sent, suppressed_count: suppressed }).eq("id", row.id);
-  return { ok: true as const, audience: audienceIds.length, eligible: eligible.length, sent, suppressed };
+  await client.from("admin_offer_campaigns").update({ status: "sent", sent_count: sent, not_sent_count: notSent }).eq("id", row.id);
+  return { ok: true as const, audience: audienceIds.length, eligible: eligible.length, sent, notSent };
 }
 
-/** One-click unsubscribe: turns "Send me offers" off (they can turn it back on in Settings). Never reveals who the token was. */
-export async function unsubscribeByToken(client: SupabaseClient, token: string, now = new Date()) {
-  if (!/^[A-Za-z0-9_-]{32,}$/.test(token)) return false;
-  const send = await client.from("admin_offer_campaign_sends").select("id,user_id").eq("unsubscribe_token", token).maybeSingle();
-  const row = send.data as { id: string; user_id: string } | null;
+/** Unsubscribe: turns "Send me offers" off (they can turn it back on in Settings). Counts it; never reveals who. */
+export async function unsubscribeByToken(client: SupabaseClient, unsubscribeToken: string, now = new Date()) {
+  if (!/^[A-Za-z0-9_-]{32,}$/.test(unsubscribeToken)) return false;
+  const send = await client.from("admin_offer_campaign_sends").select("id,user_id,campaign_id,status").eq("unsubscribe_token", unsubscribeToken).maybeSingle();
+  const row = send.data as { id: string; user_id: string; campaign_id: string; status: string } | null;
   if (send.error || !row) return false;
   await client.from("marketing_preferences").upsert({ user_id: row.user_id, marketing_opt_in: false, updated_at: now.toISOString() }, { onConflict: "user_id" });
-  await client.from("admin_offer_campaign_sends").update({ status: "unsubscribed", unsubscribed_at: now.toISOString() }).eq("id", row.id);
+  if (row.status !== "unsubscribed") {
+    await client.from("admin_offer_campaign_sends").update({ status: "unsubscribed", unsubscribed_at: now.toISOString() }).eq("id", row.id);
+    await client.rpc("lf_offer_count_page", { p_token: row.campaign_id, p_kind: "unsubscribe" });
+  }
   return true;
+}
+
+/** Report figures; any count from 1 to 4 shows as "Fewer than 5". */
+export function reportCount(value: number) {
+  return value > 0 && value < 5 ? "Fewer than 5" : value.toLocaleString("en-GB");
 }
