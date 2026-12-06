@@ -202,7 +202,7 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
                 </select></label>
               ) : null}
               {Object.entries(questions).map(([key, question]) => (
-                <label key={key}>{question.label}{question.vault ? <Icon name="lock" size={14} /> : null}
+                <label key={key}><span className="lf-admin-segment-label">{question.label}{question.vault ? <Icon name="lock" size={14} /> : null}</span>
                   <select data-question={key} value={String(segment[key] ?? "any")} onChange={(event) => update(key, event.target.value)}>
                     {Object.entries(question.options).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
