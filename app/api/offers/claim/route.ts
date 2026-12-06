@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+
+// Relative redirects: behind the hosting proxy request.url carries the internal address, not the public one.
+const seeOther = (path: string) => new Response(null, { status: 303, headers: { location: path, "cache-control": "no-store" } });
 import { createSupabaseAdminClient } from "@/lib/supabaseAdmin";
 
 /**
@@ -15,9 +18,9 @@ export async function POST(request: Request) {
     ? (await admin.from("admin_offer_campaigns").select("offer_code,status").eq("page_token", token).maybeSingle()).data as { offer_code: string | null; status: string } | null
     : null;
   if (!admin || !row || row.status !== "sent") {
-    return isForm ? NextResponse.redirect(new URL("/offers/ended", request.url), 303) : NextResponse.json({ ok: false }, { status: 404 });
+    return isForm ? seeOther("/offers/ended") : NextResponse.json({ ok: false }, { status: 404 });
   }
   await admin.rpc("lf_offer_count_page", { p_token: token, p_kind: "claim" });
-  if (isForm) return NextResponse.redirect(new URL(`/offers/${token}/code`, request.url), 303);
+  if (isForm) return seeOther(`/offers/${token}/code`);
   return NextResponse.json({ ok: true, code: row.offer_code }, { headers: { "cache-control": "no-store" } });
 }
