@@ -4,7 +4,8 @@ import { recordAdminAuditEvent } from "@/lib/admin/audit";
 import { loadAccounts } from "@/lib/admin/testAccounts";
 import { listPartners } from "@/lib/admin/analytics";
 import { describeSegment, displayCount, EMPTY_SEGMENT, HAS_RECORDED, includeTestAccountsInOffers, parseSegment, resolveSegment, SEGMENT_QUESTIONS, usesVaultDetails } from "@/lib/marketing/audience";
-import { createCampaign, moveCampaign, parseCampaignInput, publicImageUrl, renderOfferEmail, reportCount, sendCampaign } from "@/lib/marketing/campaigns";
+import { createCampaign, moveCampaign, parseCampaignInput, publicImageUrl, renderOfferEmail, reportCount, sendCampaign, sendTestEmail } from "@/lib/marketing/campaigns";
+import { renderDesignedEmail, validateBlocks } from "@/lib/marketing/emailBlocks";
 import { appBaseUrl } from "@/lib/summaryEmail/service";
 
 /**
@@ -24,12 +25,13 @@ export async function GET(request: Request) {
   if ("error" in checked) return checked.error;
   const { admin } = checked;
   const client = admin.adminClient;
-  const [partners, providers, segments, campaigns, links] = await Promise.all([
+  const [partners, providers, segments, campaigns, links, templates] = await Promise.all([
     listPartners(client),
     client.from("offer_providers").select("id,name,website_url,website_host,logo_path,status").order("name"),
     client.from("offer_segments").select("id,name,definition,created_at").is("archived_at", null).order("created_at", { ascending: false }).limit(50),
     client.from("admin_offer_campaigns").select("id,created_by,name,subject,status,provider_id,offer_code,uses_vault_details,audience,audience_count,eligible_count,sent_count,not_sent_count,page_views,claims,unsubscribes,created_at,sent_at,approved_at,page_token").order("created_at", { ascending: false }).limit(50),
     client.from("admin_offer_campaign_links").select("campaign_id,label,clicks,position,token,target_url").order("position"),
+    client.from("offer_email_templates").select("id,name,blocks,created_at").is("archived_at", null).order("created_at", { ascending: false }).limit(50),
   ]);
   const partnerName = (id: string | null | undefined) => partners.find((item) => item.id === id)?.name ?? null;
   return NextResponse.json({
@@ -38,6 +40,8 @@ export async function GET(request: Request) {
     testSite: includeTestAccountsInOffers(),
     questions: SEGMENT_QUESTIONS,
     hasRecorded: HAS_RECORDED,
+    templates: (templates.data ?? []).map((row) => ({ id: row.id, name: row.name, blocks: row.blocks })),
+    designer: !templates.error,
     emptySegment: EMPTY_SEGMENT,
     partners,
     providers: (providers.data ?? []).map((row) => ({ ...row, logo_url: publicImageUrl(row.logo_path as string | null) })),
@@ -126,6 +130,49 @@ export async function POST(request: Request) {
     await client.from("offer_providers").update({ status: "archived", updated_at: new Date().toISOString() }).eq("id", id);
     await audit("Offer provider archived");
     return NextResponse.json({ ok: true });
+  }
+  if (action === "preview_blocks") {
+    // Live preview from the designer: sample name, links shown but not live.
+    const provider = typeof body.providerId === "string" && /^[0-9a-f-]{36}$/i.test(body.providerId)
+      ? (await client.from("offer_providers").select("name,logo_path,website_host").eq("id", body.providerId).maybeSingle()).data as { name: string; logo_path: string | null; website_host: string } | null
+      : null;
+    const blocks = validateBlocks(body.blocks, null);
+    if (typeof blocks === "string") return fail(blocks);
+    const sampleName = typeof body.sampleName === "string" ? body.sampleName.slice(0, 40) : "Sam";
+    const email = renderDesignedEmail({
+      blocks, preheader: typeof body.preheader === "string" ? body.preheader.slice(0, 150) : "",
+      context: { firstName: sampleName || null, fallback: typeof body.firstNameFallback === "string" && body.firstNameFallback.trim() ? body.firstNameFallback.slice(0, 40) : "there", logoUrl: publicImageUrl(provider?.logo_path ?? null), providerName: provider?.name ?? "the provider", imageUrl: (path) => publicImageUrl(path), linkHref: () => "#link", offerPageUrl: "#offer" },
+      unsubscribeUrl: "#unsubscribe", settingsUrl: "#settings",
+    });
+    return NextResponse.json({ ok: true, html: email.html });
+  }
+  if (action === "template_save") {
+    const name = String(body.name ?? "").trim();
+    const blocks = validateBlocks(body.blocks, null);
+    if (!name || name.length > 120) return fail("Name the template (up to 120 characters).");
+    if (typeof blocks === "string") return fail(blocks);
+    const saved = await client.from("offer_email_templates").insert({ name, blocks, created_by: admin.access.user.id }).select("id").single();
+    if (saved.error) return fail("The template could not be saved.", 503);
+    await audit("Offer email template saved", {}, saved.data.id);
+    return NextResponse.json({ ok: true, id: saved.data.id });
+  }
+  if (action === "template_archive" && id) {
+    await client.from("offer_email_templates").update({ archived_at: new Date().toISOString() }).eq("id", id);
+    await audit("Offer email template removed");
+    return NextResponse.json({ ok: true });
+  }
+  if (action === "load_design" && id) {
+    const row = (await client.from("admin_offer_campaigns").select("subject,preheader,content_blocks,offer_code,offer_details,provider_id,audience,first_name_fallback").eq("id", id).maybeSingle()).data;
+    if (!row) return fail("That campaign wasn't found.", 404);
+    return NextResponse.json({ ok: true, design: { subject: row.subject, preheader: row.preheader ?? "", blocks: row.content_blocks ?? null, offerCode: row.offer_code ?? "", offerDetails: row.offer_details ?? "", providerId: row.provider_id, segment: parseSegment(row.audience), firstNameFallback: row.first_name_fallback ?? "there" } });
+  }
+  if (action === "test_send" && id) {
+    const email = admin.access.user.email ?? "";
+    const profile = (await client.from("user_profiles").select("first_name").eq("user_id", admin.access.user.id).maybeSingle()).data as { first_name?: string | null } | null;
+    const result = await sendTestEmail(client, { campaignId: id, toEmail: email, firstName: profile?.first_name ?? null }).catch(() => ({ ok: false as const, message: "The test email couldn't be sent." }));
+    if (!result.ok) return fail(result.message, 409);
+    await audit("Offer test email sent to self");
+    return NextResponse.json({ ok: true, to: email.replace(/^(.).*(@.*)$/, "$1…$2") });
   }
   if (action === "preview") {
     const input = parseCampaignInput(body);
