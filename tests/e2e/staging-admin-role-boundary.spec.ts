@@ -204,7 +204,7 @@ test("platform admin remains in admin context while using users, invitations, or
   // Someone opens the offer, takes the code and goes to the provider (counted, never who).
   const visitor = await page.context().browser()!.newPage({ viewport: { width: 390, height: 844 } });
   await visitor.goto(offerPageUrl, { waitUntil: "domcontentloaded" });
-  await visitor.getByRole("button", { name: "Get my offer code" }).click();
+  await Promise.all([visitor.waitForURL(/\/offers\/[^/]+\/code$/, { timeout: 30_000 }), visitor.getByRole("button", { name: "Get my offer code" }).click()]);
   await expect(visitor.locator(".lf-offer-code")).toContainText("LFTEST1", { timeout: 30_000 });
   const offerShot = await visitor.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
   if (offerShot) console.log(`Phone-shot: offer-page ${offerShot.toString("base64")}`);
