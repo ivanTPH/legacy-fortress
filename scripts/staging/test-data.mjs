@@ -191,9 +191,11 @@ if (request.mode === "inventory") {
     }
     return found;
   };
-  const campaigns = await admin.from("admin_offer_campaigns").select("id,name,status,created_by").like("name", "Synthetic campaign %");
-  const providers = await admin.from("offer_providers").select("id,name").like("name", "Synthetic Will Co %");
-  const templates = await admin.from("offer_email_templates").select("id,name").like("name", "Synthetic%");
+  // Offer data made by release checks, also limited to before the cut-off (later runs' data stays until a later tidy).
+  const before = new Date(cutoff).toISOString();
+  const campaigns = await admin.from("admin_offer_campaigns").select("id,name,status,created_by").like("name", "Synthetic campaign %").lt("created_at", before);
+  const providers = await admin.from("offer_providers").select("id,name").like("name", "Synthetic Will Co %").lt("created_at", before);
+  const templates = await admin.from("offer_email_templates").select("id,name").like("name", "Synthetic%").lt("created_at", before);
   const counts = {
     accounts: throwaway.length,
     attorney_requests: await inIds("legal_authority_use_requests", "owner_user_id"),
