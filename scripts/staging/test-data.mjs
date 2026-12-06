@@ -25,6 +25,9 @@ function groupOf(email) {
   if (/^ivanyardley\+/i.test(local)) return "Your ivanyardley+ test aliases";
   if (/^phase3b-idv-|-(owner|recipient|attacker)$/.test(local)) return "Release ID-check runs (throwaway)";
   if (/vault-access|probate|quorum|va-|pq-/.test(local)) return "Release access and probate runs (throwaway)";
+  if (/^journeys-\d+-[0-9a-f]{8}-/.test(local)) return "Release journeys runs (throwaway)";
+  if (/^staging-admin-boundary-\d+-offers-\d+$/.test(local)) return "Release Offers recipients (throwaway)";
+  if (/^staging-admin-boundary-\d+/.test(local)) return "Release Admin check runs (throwaway)";
   if (/\.synthetic$/.test(local)) return "Synthetic demo people";
   if (/^example\.(test|com|net|org)$/.test(domain) || /\.(test|invalid|localhost)$/.test(domain)) return "Other test addresses";
   return null;
@@ -168,6 +171,59 @@ if (request.mode === "inventory") {
     const links = await admin.from("record_links").select("record_id,role,removed_at").eq("owner_user_id", owner.id).eq("person_id", row.id);
     const grants = await admin.from("account_access_grants").select("activation_status").eq("owner_user_id", owner.id).eq("contact_id", row.id);
     console.log(`TestData: Bob Smith contact invite_status=${row.invite_status} invitations=${JSON.stringify((inv.data ?? []).map((x) => ({ status: x.invitation_status, created: x.created_at, sent: x.sent_at, email_domain: String(x.contact_email ?? "").split("@")[1] ?? "" })))} roles=${JSON.stringify((links.data ?? []).map((x) => ({ role: x.role, active: !x.removed_at })))} access=${JSON.stringify((grants.data ?? []).map((x) => x.activation_status))}`);
+  }
+} else if (request.mode === "synthetic-inventory" || request.mode === "synthetic-tidy") {
+  // Owner request (6 Dec 2026, "Yes" to tidying TEST): leftovers from automatic release checks only.
+  // inventory: read only, counts and names of what a tidy would remove. tidy: removes exactly those, and only
+  // throwaway release accounts older than two hours (a check may be using newer ones). Never kept accounts,
+  // never the owner's own accounts or aliases, never "Other test addresses" or "Synthetic demo people".
+  const THROWAWAY = new Set([...groups.keys()].filter((group) => /throwaway/.test(group)));
+  const cutoff = Date.now() - 2 * 60 * 60 * 1000;
+  const throwaway = [...groups].filter(([group]) => THROWAWAY.has(group)).flatMap(([, rows]) => rows).filter((row) => Date.parse(row.createdAt) < cutoff && !isKept(row.email));
+  const ids = new Set(throwaway.map((row) => row.id));
+  const inIds = async (table, column, select = "id") => {
+    let found = 0;
+    const list = [...ids];
+    for (let start = 0; start < list.length; start += 200) {
+      const res = await admin.from(table).select(select, { count: "exact", head: true }).in(column, list.slice(start, start + 200));
+      if (!res.error) found += res.count ?? 0;
+    }
+    return found;
+  };
+  const campaigns = await admin.from("admin_offer_campaigns").select("id,name,status,created_by").like("name", "Synthetic campaign %");
+  const providers = await admin.from("offer_providers").select("id,name").like("name", "Synthetic Will Co %");
+  const templates = await admin.from("offer_email_templates").select("id,name").like("name", "Synthetic%");
+  const counts = {
+    accounts: throwaway.length,
+    attorney_requests: await inIds("legal_authority_use_requests", "owner_user_id"),
+    powers_of_attorney: await inIds("legal_authorities", "owner_user_id"),
+    joint_copies: await inIds("joint_record_copies", "owner_user_id"),
+    nominations: await inIds("vault_nominations", "owner_user_id"),
+    suggestions: await inIds("record_suggestions", "owner_user_id"),
+    death_reports: await inIds("death_reports", "owner_user_id"),
+    probate_cases: await inIds("probate_cases", "owner_user_id"),
+    records: await inIds("records", "owner_user_id"),
+    assets: await inIds("assets", "owner_user_id"),
+    offer_campaigns: (campaigns.data ?? []).length,
+    offer_providers: (providers.data ?? []).length,
+    offer_templates: (templates.data ?? []).length,
+  };
+  for (const [group, rows] of [...groups].filter(([group]) => THROWAWAY.has(group)).sort()) console.log(`TestData: throwaway group "${group}" older_than_2h=${rows.filter((row) => Date.parse(row.createdAt) < cutoff).length} newer=${rows.filter((row) => Date.parse(row.createdAt) >= cutoff).length}`);
+  console.log(`TestData: would_remove ${Object.entries(counts).map(([key, value]) => `${key}=${value}`).join(" ")}`);
+  console.log(`TestData: campaigns ${(campaigns.data ?? []).map((row) => `${row.name} [${row.status}]`).join("; ") || "none"}`);
+  console.log(`TestData: providers ${(providers.data ?? []).map((row) => row.name).join("; ") || "none"}`);
+  console.log(`TestData: not touched: ${[...groups.keys()].filter((group) => !THROWAWAY.has(group)).map((group) => `${group}=${groups.get(group).length}`).join(", ")}; kept=${kept.length}; real_or_unmatched=${real}`);
+  if (request.mode === "synthetic-tidy") {
+    if (request.expect && Number(request.expect.accounts) !== counts.accounts) throw new Error(`refused: expected ${request.expect.accounts} accounts, found ${counts.accounts}`);
+    let removedCampaigns = 0; let removedProviders = 0; let removedTemplates = 0; let removedAccounts = 0; let failedAccounts = 0;
+    for (const row of campaigns.data ?? []) { const gone = await admin.from("admin_offer_campaigns").delete().eq("id", row.id); if (!gone.error) removedCampaigns += 1; }
+    for (const row of providers.data ?? []) { const gone = await admin.from("offer_providers").delete().eq("id", row.id); if (!gone.error) removedProviders += 1; }
+    for (const row of templates.data ?? []) { const gone = await admin.from("offer_email_templates").delete().eq("id", row.id); if (!gone.error) removedTemplates += 1; }
+    for (const row of throwaway) {
+      const result = await admin.auth.admin.deleteUser(row.id);
+      if (result.error) { failedAccounts += 1; if (failedAccounts <= 5) console.log(`TestData: could not remove one account (${result.error.message.slice(0, 100)})`); } else removedAccounts += 1;
+    }
+    console.log(`TestData: removed campaigns=${removedCampaigns} providers=${removedProviders} templates=${removedTemplates} accounts=${removedAccounts} accounts_not_removed=${failedAccounts}`);
   }
 } else if (request.mode === "tidy-demo-blank-contacts") {
   // Owner request (3 Dec 2026, "Do all please"): remove the blank "Contact" people left by earlier phone checks on the
