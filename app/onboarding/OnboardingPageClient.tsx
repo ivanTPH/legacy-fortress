@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { PERSONALISE_PURPOSE, saveOfferChoices } from "@/lib/marketing/consent";
 import Icon from "../../components/ui/Icon";
 import { bootstrapAuthenticatedUser } from "../../lib/auth/bootstrap";
 import { supabase } from "../../lib/supabaseClient";
@@ -55,6 +56,9 @@ export default function OnboardingPageClient() {
   const [nameKnown, setNameKnown] = useState(false);
   const [keep, setKeep] = useState<KeepKey[]>([]);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
+  // Offer choices at sign-up (owner, 6 Dec 2026): both unticked; the same choices as Settings › Offers and updates.
+  const [personaliseOffers, setPersonaliseOffers] = useState(false);
+  const personaliseBefore = useRef<boolean | null>(null);
   const preferencesRef = useRef<VaultPreferences | null>(null);
   const profileRef = useRef<LoadedProfileWorkspace | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
@@ -85,7 +89,16 @@ export default function OnboardingPageClient() {
 
       preferencesRef.current = preferences;
       profileRef.current = profile;
-      setMarketingOptIn(onboarding.marketing_opt_in);
+      // Offer choices already made (e.g. in Settings) are shown as they are, not reset.
+      const [savedOffers, savedPersonalise] = await Promise.all([
+        supabase.from("marketing_preferences").select("marketing_opt_in").eq("user_id", user.id).maybeSingle(),
+        supabase.from("privacy_consents").select("status").eq("user_id", user.id).eq("purpose", PERSONALISE_PURPOSE).order("captured_at", { ascending: false }).limit(1).maybeSingle(),
+      ]);
+      if (!mounted) return;
+      const personaliseStatus = (savedPersonalise.data as { status?: string } | null)?.status ?? null;
+      personaliseBefore.current = personaliseStatus === null ? null : personaliseStatus === "given";
+      setMarketingOptIn(Boolean((savedOffers.data as { marketing_opt_in?: boolean } | null)?.marketing_opt_in ?? onboarding.marketing_opt_in));
+      setPersonaliseOffers(personaliseStatus === "given");
       const first = profile?.form.first_name || String(user.user_metadata?.first_name ?? user.user_metadata?.given_name ?? "");
       const last = profile?.form.last_name || String(user.user_metadata?.last_name ?? user.user_metadata?.family_name ?? "");
       setFirstName(first.trim());
@@ -121,6 +134,7 @@ export default function OnboardingPageClient() {
   // recorded as before. The name is saved when both parts are there.
   async function saveNameAndTerms(userId: string) {
     await saveTermsAcceptance(supabase, userId, { accepted: true, source: "onboarding" });
+    await saveOfferChoices(supabase, userId, { offers: marketingOptIn, personalise: personaliseOffers, previousPersonalise: personaliseBefore.current, source: "onboarding" });
     const first = firstName.trim();
     const last = lastName.trim();
     const profile = profileRef.current;
@@ -255,6 +269,12 @@ export default function OnboardingPageClient() {
               <span>Last name</span>
               <input value={lastName} onChange={(event) => setLastName(event.target.value)} autoComplete="family-name" required />
             </label>
+            <fieldset className="lf-setup-offers">
+              <legend>Offers and updates</legend>
+              <label><input type="checkbox" checked={marketingOptIn} onChange={(event) => setMarketingOptIn(event.target.checked)} /> <span>Send me offers, for example from trusted Will writers</span></label>
+              <label className={marketingOptIn ? "" : "is-off"}><input type="checkbox" checked={marketingOptIn && personaliseOffers} disabled={!marketingOptIn} onChange={(event) => setPersonaliseOffers(event.target.checked)} /> <span>Use my Vault details to personalise offers. Nobody at Legacy Fortress sees your records, and providers never get them.</span></label>
+              <small>You can change these at any time in Settings.</small>
+            </fieldset>
             <button type="submit" className="lf-setup-primary" disabled={saving}>{saving ? "Saving…" : nameKnown ? "Yes, continue" : "Continue"}</button>
             <p className="lf-setup-legal">
               By continuing or skipping, you agree to our <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy policy</Link>.

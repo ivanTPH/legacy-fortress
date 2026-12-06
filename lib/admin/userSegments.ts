@@ -81,10 +81,12 @@ export async function ownerIds(
   return found;
 }
 
-export async function ownersWithWill(client: SupabaseClient, olderThanIso?: string) {
+export async function ownersWithWill(client: SupabaseClient, olderThanIso?: string, newerThanIso?: string) {
   const narrow = (query: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-    const base = query.eq("section_key", "legal").eq("category_key", "wills").neq("status", "archived");
-    return olderThanIso ? base.lt("updated_at", olderThanIso) : base;
+    let base = query.eq("section_key", "legal").eq("category_key", "wills").neq("status", "archived");
+    if (olderThanIso) base = base.lt("updated_at", olderThanIso);
+    if (newerThanIso) base = base.gte("updated_at", newerThanIso);
+    return base;
   };
   // Wills live in records since the Vault records move; older ones may still be assets.
   const [records, assets] = await Promise.all([ownerIds(client, "records", "owner_user_id", narrow), ownerIds(client, "assets", "owner_user_id", narrow)]);

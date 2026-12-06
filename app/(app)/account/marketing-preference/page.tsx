@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { SettingsCard, SettingsPageShell, StatusNote, primaryBtn } from "../../components/settings/SettingsPrimitives";
 import { supabase } from "../../../../lib/supabaseClient";
 import { getSafeUserData } from "../../../../lib/auth/requireActiveUser";
-import { PERSONALISE_NOTICE_VERSION, PERSONALISE_PURPOSE } from "../../../../lib/marketing/consent";
+import { PERSONALISE_PURPOSE, saveOfferChoices } from "../../../../lib/marketing/consent";
 
 export default function MarketingPreferencePage() {
   const router = useRouter();
@@ -78,23 +78,9 @@ export default function MarketingPreferencePage() {
       { onConflict: "user_id" },
     );
 
-    let consentError: string | null = null;
-    const wantPersonalise = marketingAllowed && personalise;
-    if (!error && wantPersonalise !== savedPersonalise) {
-      const now = new Date().toISOString();
-      const consent = await supabase.from("privacy_consents").insert({
-        user_id: userData.user.id,
-        purpose: PERSONALISE_PURPOSE,
-        channel: "email",
-        status: wantPersonalise ? "given" : "withdrawn",
-        notice_version: PERSONALISE_NOTICE_VERSION,
-        notice_reference: "account/marketing-preference",
-        source: "settings",
-        withdrawn_at: wantPersonalise ? null : now,
-      });
-      consentError = consent.error?.message ?? null;
-      if (!consentError) { setSavedPersonalise(wantPersonalise); setPersonalise(wantPersonalise); }
-    }
+    const saved = error ? null : await saveOfferChoices(supabase, userData.user.id, { offers: marketingAllowed, personalise, previousPersonalise: savedPersonalise, source: "settings" });
+    if (saved?.ok) { setSavedPersonalise(saved.personalise); setPersonalise(saved.personalise); }
+    const consentError = saved && !saved.ok ? "not saved" : null;
     setSaving(false);
     setStatus(error || consentError ? "Your choice could not be saved. Please try again." : "Saved.");
   };
