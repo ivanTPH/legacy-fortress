@@ -20,7 +20,7 @@ export const VAULT_MIX_ITEMS = [
 
 export type VaultMixKey = (typeof VAULT_MIX_ITEMS)[number]["key"];
 export type VaultMixSteps = Array<{ key: "set_up" | "first_record" | "invited"; label: string; percent: number }>;
-export type VaultMixBands = { customers: number; typicalBand: string; bands: Array<{ key: string; label: string; count: number | null }> } | null;
+export type VaultMixBands = { customers: number; typicalBand: string | null; bands: Array<{ key: string; label: string; count: number | null }>; rounded: true } | null;
 export type VaultMix =
   | { status: "ready"; counted: number; items: Array<{ key: VaultMixKey; label: string; percent: number }>; steps?: VaultMixSteps; values?: VaultMixBands }
   | { status: "too_few"; minimum: number }

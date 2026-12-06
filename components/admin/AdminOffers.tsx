@@ -361,6 +361,7 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
                     ))}</ul>
                   </details>
                 ) : null}
+                {item.status === "sent" ? <p className="lf-admin-muted">Opened and clicks are close estimates: some email security systems open links before people do.</p> : null}
                 {item.status === "sent" && item.report.links.length ? <p className="lf-admin-muted">Clicks: {item.report.links.map((link) => `${link.label} ${link.clicks}`).join(" · ")}{item.report.notSent !== "0" ? ` · Not sent: ${item.report.notSent}` : ""}</p> : null}
                 <div className="lf-admin-offer-actions">
                   {["draft", "awaiting_approval", "approved"].includes(item.status) ? <button type="button" className="lf-admin-row-button" disabled={busy} onClick={() => void sendTest(item)}>Send me a test</button> : null}

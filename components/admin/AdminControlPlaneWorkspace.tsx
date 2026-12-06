@@ -1469,19 +1469,19 @@ function AnalyticsCards({ analytics, withOrg, canVerify }: { analytics: AdminAna
         ))}
       </section>
       <section className="lf-admin-funnel" aria-labelledby="admin-values-title">
-        <div className="lf-admin-funnel-head"><h2 id="admin-values-title">Estate values</h2>{analytics.values ? <span>Typical: {analytics.values.typicalBand}</span> : null}</div>
+        <div className="lf-admin-funnel-head"><h2 id="admin-values-title">Estate values</h2>{analytics.values?.typicalBand ? <span>Typical: {analytics.values.typicalBand}</span> : null}</div>
         {analytics.values ? (
           <ol className="lf-admin-funnel-steps">
             {analytics.values.bands.map((band) => (
               <li key={band.key}><span className="lf-admin-funnel-static">
                 <span className="lf-admin-funnel-label">{band.label}</span>
                 <span className="lf-admin-funnel-track" aria-hidden="true"><span style={{ width: `${((band.count ?? 0) / valuePeak) * 100}%` }} /></span>
-                <strong>{band.count === null ? "Fewer than 5" : band.count.toLocaleString("en-GB")}</strong><small />
+                <strong>{band.count === null ? "Fewer than 5" : `about ${band.count.toLocaleString("en-GB")}`}</strong><small />
               </span></li>
             ))}
           </ol>
         ) : <p className="lf-admin-muted">Not shown: fewer than {analytics.minGroup} customers have recorded values in this group.</p>}
-        <p className="lf-admin-funnel-note">Totals of recorded values, debts taken off. Bands only, for groups of {analytics.minGroup} or more; a band with fewer than 5 people isn&apos;t counted exactly. Never per customer, and never a list.</p>
+        <p className="lf-admin-funnel-note">Totals of recorded values, debts taken off. Bands only, for groups of {analytics.minGroup} or more; counts are rounded to the nearest 5 and a band with fewer than 5 people isn&apos;t counted. Never per customer, and never a list.</p>
       </section>
     </>
   );
@@ -1497,7 +1497,7 @@ function downloadOverviewCsv(input: { funnel: ActivationFunnel | null; analytics
   if (input.analytics) {
     const sharing = input.analytics.sharing;
     rows.push(["Sharing", "Sharing records after death", String(sharing.nominating)], ["Sharing", "Joint copies offered", String(sharing.jointOffered)], ["Sharing", "Joint copies accepted", String(sharing.jointAccepted)], ["Sharing", "Suggested changes waiting", String(sharing.suggestionsWaiting)], ["Legal access", "Attorney requests waiting", String(sharing.attorneyWaiting)], ["Legal access", "Owner objections", String(sharing.attorneyObjected)], ["Legal access", "Powers of attorney in effect", String(sharing.authoritiesInEffect)]);
-    for (const band of input.analytics.values?.bands ?? []) rows.push(["Estate values", band.label, band.count === null ? "Fewer than 5" : String(band.count)]);
+    for (const band of input.analytics.values?.bands ?? []) rows.push(["Estate values", band.label, band.count === null ? "Fewer than 5" : `about ${band.count}`]);
   }
   if (!input.partner) for (const metric of input.metrics) if (metric.available) rows.push(["Across all Vaults", metric.label, String(metric.value ?? "")]);
   const csvText = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");

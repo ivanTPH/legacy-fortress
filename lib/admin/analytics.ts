@@ -54,7 +54,13 @@ export async function listPartners(client: SupabaseClient) {
     .map((row) => ({ id: row.id, name: organisationDisplayName(row), status: row.status ?? null }));
 }
 
-/** Banded estate values: per customer, the total of recorded values (debts subtracted); only the band counts leave. */
+/**
+ * Banded estate values: per customer, the total of recorded values (debts subtracted); only band counts leave.
+ * Security review (6 Dec 2026): counts are rounded to the nearest 5 (1–4 shown as "Fewer than 5") and the group
+ * size to the nearest 10, so a hidden band can't be worked out by subtraction; the typical band is left out
+ * when its own band is hidden.
+ */
+export const roundTo = (value: number, step: number) => Math.round(value / step) * step;
 export function bandValues(totalsMinor: number[]) {
   if (totalsMinor.length < MIN_GROUP) return null;
   const counts = VALUE_BANDS.map((band) => ({ key: band.key, label: band.label, count: 0 }));
@@ -62,11 +68,12 @@ export function bandValues(totalsMinor: number[]) {
     const index = VALUE_BANDS.findIndex((band) => total < band.max);
     counts[index === -1 ? counts.length - 1 : index].count += 1;
   }
-  const shown = counts.map((band) => ({ ...band, count: band.count > 0 && band.count < MIN_CELL ? null : band.count }));
+  const shown = counts.map((band) => ({ ...band, count: band.count > 0 && band.count < MIN_CELL ? null : roundTo(band.count, 5) }));
   const sorted = [...totalsMinor].sort((a, b) => a - b);
   const median = sorted[Math.floor(sorted.length / 2)];
-  const medianBand = VALUE_BANDS.find((band) => median < band.max) ?? VALUE_BANDS[VALUE_BANDS.length - 1];
-  return { customers: totalsMinor.length, bands: shown, typicalBand: medianBand.label };
+  const medianIndex = Math.max(0, VALUE_BANDS.findIndex((band) => median < band.max));
+  const typicalBand = shown[medianIndex]?.count === null ? null : VALUE_BANDS[medianIndex].label;
+  return { customers: roundTo(totalsMinor.length, 10), bands: shown, typicalBand, rounded: true as const };
 }
 
 /** Per-customer totals of recorded values (debts taken off). Server only: never returned to a screen. */

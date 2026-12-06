@@ -24,7 +24,8 @@ test("audiences: one answer per question, all must match, read back in plain wor
 
 test("links only to the provider's own website over https", () => {
   assert.equal(linkAllowed("https://wills.example.com/offer", "wills.example.com"), true);
-  assert.equal(linkAllowed("https://book.wills.example.com/", "wills.example.com"), true);
+  assert.equal(linkAllowed("https://www.wills.example.com/", "wills.example.com"), true);
+  assert.equal(linkAllowed("https://book.wills.example.com/", "wills.example.com"), false, "exact host only");
   assert.equal(linkAllowed("http://wills.example.com/", "wills.example.com"), false);
   assert.equal(linkAllowed("https://wills.example.com.evil.test/", "wills.example.com"), false);
   assert.equal(linkAllowed("https://user:pw@wills.example.com/", "wills.example.com"), false);
@@ -48,7 +49,7 @@ test("consent: two choices off by default; Vault answers need both; test account
   assert.match(page, /Use my Vault details to personalise offers/);
   assert.match(audience, /optedIn\.has\(account\.id\) && !suppressed\.has\(account\.id\) && \(!consents \|\| consents\.has\(account\.id\)\)/);
   assert.match(audience, /\(includeTests \|\| !isTestAccountEmail\(account\.email\)\)/);
-  assert.match(audience, /return process\.env\.VERCEL_ENV === "staging";/);
+  assert.match(audience, /return isUatEnvironment\(\);/);
   assert.match(audience, /FREQUENCY_DAYS = 30/);
 });
 

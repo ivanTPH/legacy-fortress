@@ -895,8 +895,8 @@ function PartnerVaultMix({ mix }: { mix: VaultMix | null | undefined }) {
       </> : null}
       <h3>Estate values</h3>
       {mix.values ? <>
-        <p>Typical: {mix.values.typicalBand}. Bands only; a band with fewer than 5 members isn&apos;t counted exactly.</p>
-        <ul>{mix.values.bands.map((band) => <li key={band.key}><span>{band.label}</span><span className="lf-partner-mix-bar" aria-hidden="true"><span style={{ width: `${band.count ? Math.round((band.count / Math.max(1, mix.values!.customers)) * 100) : 0}%` }} /></span><strong>{band.count === null ? "Fewer than 5" : band.count.toLocaleString("en-GB")}</strong></li>)}</ul>
+        <p>{mix.values.typicalBand ? `Typical: ${mix.values.typicalBand}. ` : ""}Bands only, counts rounded to the nearest 5; a band with fewer than 5 members isn&apos;t counted.</p>
+        <ul>{mix.values.bands.map((band) => <li key={band.key}><span>{band.label}</span><span className="lf-partner-mix-bar" aria-hidden="true"><span style={{ width: `${band.count ? Math.round((band.count / Math.max(1, mix.values!.customers)) * 100) : 0}%` }} /></span><strong>{band.count === null ? "Fewer than 5" : `about ${band.count.toLocaleString("en-GB")}`}</strong></li>)}</ul>
       </> : <p>Shown once at least 10 counted members have recorded values.</p>}
     </> : <p>{mix.status === "too_few" ? `This appears once at least ${mix.minimum} members have agreed to be counted, so no one can be identified.` : "Your organisation hasn’t turned on reporting, so nothing is counted."}</p>}
   </section>;

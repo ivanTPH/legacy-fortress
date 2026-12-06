@@ -134,7 +134,10 @@ export default function OnboardingPageClient() {
   // recorded as before. The name is saved when both parts are there.
   async function saveNameAndTerms(userId: string) {
     await saveTermsAcceptance(supabase, userId, { accepted: true, source: "onboarding" });
-    await saveOfferChoices(supabase, userId, { offers: marketingOptIn, personalise: personaliseOffers, previousPersonalise: personaliseBefore.current, source: "onboarding" });
+    // Remember what was saved, so going Back and changing it records the change (security review, 6 Dec 2026).
+    const offerChoices = await saveOfferChoices(supabase, userId, { offers: marketingOptIn, personalise: personaliseOffers, previousPersonalise: personaliseBefore.current, source: "onboarding" });
+    if (!offerChoices.ok) throw new Error("Your offer choices couldn't be saved. Please try again.");
+    personaliseBefore.current = offerChoices.personalise;
     const first = firstName.trim();
     const last = lastName.trim();
     const profile = profileRef.current;
