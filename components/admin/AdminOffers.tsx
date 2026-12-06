@@ -229,7 +229,7 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
           <section className="lf-admin-funnel" aria-labelledby="offers-what">
             <div className="lf-admin-funnel-head"><h2 id="offers-what">2. The email</h2></div>
             {activeProviders.length ? (
-              <label className="lf-admin-offer-field">Provider<select value={draft.providerId} onChange={(event) => setDraft({ ...draft, providerId: event.target.value })}>
+              <label className="lf-admin-offer-field">Provider<select data-field="provider" value={draft.providerId} onChange={(event) => setDraft({ ...draft, providerId: event.target.value })}>
                 <option value="">Choose…</option>
                 {activeProviders.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.website_host})</option>)}
               </select></label>
