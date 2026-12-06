@@ -32,7 +32,8 @@ export function linkAllowed(url: string, providerHost: string) {
   try {
     const parsed = new URL(url);
     const host = parsed.hostname.toLowerCase();
-    return parsed.protocol === "https:" && !parsed.username && !parsed.password && (host === providerHost || host.endsWith(`.${providerHost}`));
+    // Exact host (with or without www): security review, 6 Dec 2026.
+    return parsed.protocol === "https:" && !parsed.username && !parsed.password && !parsed.port && (host === providerHost || host === `www.${providerHost}`);
   } catch {
     return false;
   }
@@ -42,7 +43,7 @@ export function parseCampaignInput(body: Record<string, unknown>): CampaignInput
   const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max + 1) : "");
   const name = text(body.name, 120), subject = text(body.subject, 150), heading = text(body.heading, 150), message = text(body.body, 5000);
   const offerCode = text(body.offerCode, 30).toUpperCase(), offerDetails = text(body.offerDetails, 1000);
-  const imagePath = typeof body.imagePath === "string" && /^campaigns\/[A-Za-z0-9/_.-]+$/.test(body.imagePath) ? body.imagePath : null;
+  const imagePath = typeof body.imagePath === "string" && /^campaigns\/[0-9a-f-]{36}\.(png|jpg)$/.test(body.imagePath) ? body.imagePath : null;
   const providerId = typeof body.providerId === "string" && /^[0-9a-f-]{36}$/i.test(body.providerId) ? body.providerId : "";
   const segment = parseSegment(body.segment);
   const links = Array.isArray(body.links) ? (body.links as Array<Record<string, unknown>>).slice(0, 4).map((link) => ({ label: text(link.label, 60), url: text(link.url, 2000) })).filter((link) => link.label || link.url) : [];
@@ -62,7 +63,7 @@ export function parseCampaignInput(body: Record<string, unknown>): CampaignInput
 }
 
 export function publicImageUrl(path: string | null) {
-  if (!path) return null;
+  if (!path || !/^(campaigns|providers)\/[0-9a-f-]{36}\.(png|jpg)$/.test(path)) return null;
   const base = String(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
   return base ? `${base}/storage/v1/object/public/${OFFER_IMAGE_BUCKET}/${path}` : null;
 }
@@ -179,6 +180,7 @@ export async function sendCampaign(client: SupabaseClient, accounts: Account[], 
   const segment = parseSegment(row.audience);
   const provider = await loadProvider(client, row.provider_id);
   if (!segment || !provider) return { ok: false as const, reason: "not_found" };
+  if (provider.status !== "active") return { ok: false as const, reason: "provider_archived" };
   const { audienceIds, eligible } = await resolveSegment(client, accounts, segment, now.getTime());
   if (eligible.length < MIN_GROUP) return { ok: false as const, reason: "too_small" };
   const claim = await client.from("admin_offer_campaigns").update({ status: "sending", sent_at: now.toISOString(), sent_by: input.adminUserId, audience_count: audienceIds.length, eligible_count: eligible.length })
@@ -191,7 +193,11 @@ export async function sendCampaign(client: SupabaseClient, accounts: Account[], 
   const names = row.content_blocks ? await firstNames(client, eligible.map((account) => account.id)) : new Map<string, string>();
   let sent = 0;
   let notSent = 0;
+  const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
   for (const account of eligible) {
+    // Re-check the 30-day limit person by person, in case another campaign reached them since the count.
+    const recent = await client.from("admin_offer_campaign_sends").select("id", { count: "exact", head: true }).eq("user_id", account.id).in("status", ["sent", "unsubscribed"]).gte("created_at", since);
+    if ((recent.count ?? 0) > 0) { notSent += 1; continue; }
     const unsubscribe = token(24);
     const deliverable = isDeliverableAddress(account.email) && Boolean(apiKey);
     let status: "sent" | "failed" | "suppressed_test" = deliverable ? "failed" : "suppressed_test";

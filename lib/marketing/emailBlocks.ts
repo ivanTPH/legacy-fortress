@@ -81,7 +81,7 @@ function hostAllowed(url: string, providerHost: string) {
   try {
     const parsed = new URL(url);
     const host = parsed.hostname.toLowerCase();
-    return parsed.protocol === "https:" && !parsed.username && !parsed.password && (host === providerHost || host.endsWith(`.${providerHost}`));
+    return parsed.protocol === "https:" && !parsed.username && !parsed.password && !parsed.port && (host === providerHost || host === `www.${providerHost}`);
   } catch {
     return false;
   }
@@ -91,8 +91,8 @@ function hostAllowed(url: string, providerHost: string) {
 export function validateBlocks(input: unknown, providerHost: string | null): EmailBlock[] | string {
   if (!Array.isArray(input) || input.length === 0) return "Add at least one block.";
   if (input.length > MAX_BLOCKS) return `Use up to ${MAX_BLOCKS} blocks.`;
-  const text = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\r/g, "").slice(0, max) : "");
-  const path = (value: unknown) => (typeof value === "string" && /^campaigns\/[A-Za-z0-9/_.-]+$/.test(value) ? value : "");
+  const text = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/[\r\u0000]/g, "").slice(0, max) : "");
+  const path = (value: unknown) => (typeof value === "string" && /^campaigns\/[0-9a-f-]{36}\.(png|jpg)$/.test(value) ? value : "");
   const colour = (value: unknown): ButtonColour => (typeof value === "string" && value in BUTTON_COLOURS ? value as ButtonColour : "brand");
   const out: EmailBlock[] = [];
   for (const raw of input as Array<Record<string, unknown>>) {
@@ -155,21 +155,31 @@ export type RenderContext = {
   offerPageUrl: string;
 };
 
-function personalise(text: string, context: RenderContext) {
-  const name = (context.firstName ?? "").trim() || context.fallback;
-  return text.split(FIRST_NAME_TOKEN).join(name);
-}
 
-/** Escaped text with **bold**, *italic*, [label](url) and line breaks; links take their tracked address. */
+/**
+ * Escaped text with **bold**, *italic*, [label](url) and line breaks; links take their tracked address.
+ * Links and formatting are read from the text as written, and the first name is put in last, already escaped,
+ * so a name can never add a link or formatting (security review, 6 Dec 2026).
+ */
+const NAME_MARK = "\u0000NAME\u0000";
+function withName(html: string, context: RenderContext) {
+  return html.split(NAME_MARK).join(escape((context.firstName ?? "").replace(/\s+/g, " ").trim().slice(0, 40) || context.fallback));
+}
+function format(text: string) {
+  return escape(text.split(FIRST_NAME_TOKEN).join(NAME_MARK)).replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>").replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+}
 function inline(text: string, context: RenderContext, linkIndex: { value: number }) {
-  let html = escape(personalise(text, context));
-  html = html.replace(/\[([^\]\n]{1,60})\]\((https:\/\/[^\s)]{1,500})\)/g, (_match, label: string) => {
+  let html = "";
+  let last = 0;
+  for (const match of text.matchAll(LINK)) {
+    html += format(text.slice(last, match.index));
     const href = context.linkHref(linkIndex.value);
     linkIndex.value += 1;
-    return `<a href="${escape(href)}" style="color:#8C4A32;font-weight:600">${label}</a>`;
-  });
-  html = html.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>").replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
-  return html.split(/\n{2,}/).map((part) => `<p style="margin:0 0 14px">${part.replace(/\n/g, "<br>")}</p>`).join("");
+    html += `<a href="${escape(href)}" style="color:#8C4A32;font-weight:600">${escape(match[1])}</a>`;
+    last = (match.index ?? 0) + match[0].length;
+  }
+  html += format(text.slice(last));
+  return withName(html, context).split(/\n{2,}/).map((part) => `<p style="margin:0 0 14px">${part.replace(/\n/g, "<br>")}</p>`).join("");
 }
 
 function button(label: string, href: string, colour: ButtonColour) {
@@ -181,7 +191,7 @@ export function renderBlocksHtml(blocks: EmailBlock[], context: RenderContext) {
   return blocks.map((block) => {
     switch (block.type) {
       case "logo": return context.logoUrl ? `<p style="margin:0 0 16px"><img src="${escape(context.logoUrl)}" alt="${escape(context.providerName)}" style="max-height:48px;max-width:200px"></p>` : "";
-      case "heading": return `<h1 style="font-size:24px;line-height:1.25;margin:0 0 12px">${escape(personalise(block.text, context))}</h1>`;
+      case "heading": return `<h1 style="font-size:24px;line-height:1.25;margin:0 0 12px">${withName(escape(block.text.split(FIRST_NAME_TOKEN).join(NAME_MARK)), context)}</h1>`;
       case "text": return inline(block.text, context, linkIndex);
       case "image": {
         const url = block.path ? context.imageUrl(block.path) : null;
@@ -208,7 +218,7 @@ export function renderBlocksHtml(blocks: EmailBlock[], context: RenderContext) {
 /** Plain-text version (for the text part of the email and the offer page). */
 export function blocksToText(blocks: EmailBlock[], context: Pick<RenderContext, "firstName" | "fallback">) {
   const name = (context.firstName ?? "").trim() || context.fallback;
-  const clean = (text: string) => text.split(FIRST_NAME_TOKEN).join(name).replace(LINK, "$1").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/\*([^*\n]+)\*/g, "$1");
+  const clean = (text: string) => text.replace(LINK, "$1").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/\*([^*\n]+)\*/g, "$1").split(FIRST_NAME_TOKEN).join(name.replace(/\s+/g, " "));
   return blocks.map((block) => (block.type === "heading" || block.type === "text" || block.type === "columns" ? clean(block.text) : "")).filter(Boolean).join("\n\n");
 }
 

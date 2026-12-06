@@ -3,6 +3,7 @@ import { isTestAccountEmail } from "../admin/operations.ts";
 import { organisationMembers, ownersWithType, recordedTotalsByOwner, MIN_GROUP } from "../admin/analytics.ts";
 import { ownerIds, ownersWithExecutor, ownersWithWill } from "../admin/userSegments.ts";
 import { PERSONALISE_PURPOSE } from "./consent.ts";
+import { isUatEnvironment } from "../environment/appEnvironment.ts";
 
 /**
  * Offer audiences (owner, 5–6 Dec 2026). One answer per question, all answers must match ("no Will AND estate
@@ -64,9 +65,14 @@ export function describeSegment(segment: SegmentDefinition, partnerName?: string
   return parts.length ? `${who} who ${parts.join(" AND ")}` : partnerName ? `All ${partnerName} customers` : "Everyone";
 }
 
-/** Counts shown to Admin: below the minimum group size only "Fewer than 10", and no sending. */
+/**
+ * Counts shown to Admin: below the minimum group size only "Fewer than 10"; otherwise rounded to the nearest 10
+ * (security review, 6 Dec 2026: exact counts let two overlapping audiences be subtracted to reveal one person).
+ */
 export function displayCount(count: number) {
-  return count < MIN_GROUP ? { value: null, label: `Fewer than ${MIN_GROUP}` } : { value: count, label: count.toLocaleString("en-GB") };
+  if (count < MIN_GROUP) return { value: null, label: `Fewer than ${MIN_GROUP}` };
+  const rounded = Math.round(count / 10) * 10;
+  return { value: rounded, label: `about ${rounded.toLocaleString("en-GB")}` };
 }
 
 type Account = { id: string; email?: string | null; created_at?: string | null };
@@ -80,7 +86,10 @@ export const FREQUENCY_DAYS = 30;
  * shows as "not sent". Everywhere else test accounts are left out.
  */
 export function includeTestAccountsInOffers() {
-  return process.env.VERCEL_ENV === "staging";
+  // Off whenever anything says production; on only when the app itself reports the TEST (UAT) environment.
+  const markers = [process.env.APP_ENV, process.env.LEGACY_FORTRESS_ENV, process.env.VERCEL_ENV, process.env.NEXT_PUBLIC_APP_ENV].map((value) => String(value ?? "").trim().toLowerCase());
+  if (markers.includes("production")) return false;
+  return isUatEnvironment();
 }
 
 export async function resolveSegment(client: SupabaseClient, accounts: Account[], segment: SegmentDefinition, now = Date.now(), includeTests = includeTestAccountsInOffers()) {
@@ -114,21 +123,22 @@ export async function resolveSegment(client: SupabaseClient, accounts: Account[]
     ownerIds(client, "marketing_preferences", "user_id", (query) => query.eq("marketing_opt_in", true)),
     ownerIds(client, "marketing_suppressions", "user_id", (query) => query.eq("status", "active").in("channel", ["all", "email"])),
     usesVaultDetails(segment) ? latestConsentGiven(client) : Promise.resolve(null),
-    ownerIds(client, "admin_offer_campaign_sends", "user_id", (query) => query.eq("status", "sent").gte("created_at", since)).catch(() => new Set<string>()),
+    ownerIds(client, "admin_offer_campaign_sends", "user_id", (query) => query.in("status", ["sent", "unsubscribed"]).gte("created_at", since)).catch(() => new Set<string>()),
   ]);
   const consenting = pool.filter((account) => optedIn.has(account.id) && !suppressed.has(account.id) && (!consents || consents.has(account.id)));
   const eligible = consenting.filter((account) => !recentlySent.has(account.id));
   return { audienceIds: pool.map((account) => account.id), consenting: consenting.length, eligible };
 }
 
-/** People whose latest "personalise offers" choice is "given". */
+/** People whose latest "personalise offers" choice is "given" (read newest first, so a withdrawal always wins). */
 async function latestConsentGiven(client: SupabaseClient) {
   const latest = new Map<string, string>();
-  for (let from = 0; from < 200_000; from += 1000) {
-    const res = await client.from("privacy_consents").select("user_id,status,captured_at").eq("purpose", PERSONALISE_PURPOSE).order("captured_at", { ascending: true }).range(from, from + 999);
+  for (let from = 0; from < 2_000_000; from += 1000) {
+    const res = await client.from("privacy_consents").select("user_id,status,captured_at,id").eq("purpose", PERSONALISE_PURPOSE)
+      .order("captured_at", { ascending: false }).order("id", { ascending: false }).range(from, from + 999);
     if (res.error) throw new Error("consents could not be read");
     const rows = (res.data ?? []) as Array<{ user_id: string; status: string }>;
-    for (const row of rows) latest.set(row.user_id, row.status);
+    for (const row of rows) if (!latest.has(row.user_id)) latest.set(row.user_id, row.status);
     if (rows.length < 1000) break;
   }
   return new Set([...latest.entries()].filter(([, status]) => status === "given").map(([id]) => id));

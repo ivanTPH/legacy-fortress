@@ -57,8 +57,8 @@ test("estate values: bands only, and nothing for fewer than 10 customers", async
   // Bands with 1–4 people are not counted exactly.
   assert.deepEqual(result.bands.map((band) => band.count), [null, null, null, null, null]);
   const bigger = bandValues(new Array(12).fill(50_000_00));
-  assert.deepEqual(bigger.bands.map((band) => band.count), [12, 0, 0, 0, 0]);
-  assert.equal(result.typicalBand, "£250k–£500k");
+  assert.deepEqual(bigger.bands.map((band) => band.count), [10, 0, 0, 0, 0]);
+  assert.equal(result.typicalBand, null, "the typical band is hidden when its own band is too small");
   assert.ok(!("totals" in result) && !JSON.stringify(result).includes("30000000"), "no per-customer values leave");
 });
 

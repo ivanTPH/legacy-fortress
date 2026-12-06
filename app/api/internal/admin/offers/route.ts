@@ -12,6 +12,20 @@ import { appBaseUrl } from "@/lib/summaryEmail/service";
  * Offers (owner, 5–6 Dec 2026): providers, saved audiences, campaigns with two-person approval, and reports.
  * Counts only; who receives, clicks or claims never leaves the server.
  */
+// Sites many organisations share: a provider must have its own website (security review, 6 Dec 2026).
+const SHARED_HOSTS = ["facebook.com", "instagram.com", "linkedin.com", "x.com", "twitter.com", "youtube.com", "tiktok.com", "google.com", "sites.google.com", "bit.ly", "tinyurl.com", "linktr.ee", "github.io", "wixsite.com", "squarespace.com", "wordpress.com", "blogspot.com", "medium.com", "notion.site", "vercel.app", "netlify.app"];
+
+// At most 300 audience counts per admin per hour (security review: repeated counts can be subtracted).
+const COUNT_LIMIT = 300;
+const counted = new Map<string, number[]>();
+function allowCount(userId: string, now = Date.now()) {
+  const recent = (counted.get(userId) ?? []).filter((time) => time > now - 60 * 60 * 1000);
+  if (recent.length >= COUNT_LIMIT) { counted.set(userId, recent); return false; }
+  recent.push(now);
+  counted.set(userId, recent);
+  return true;
+}
+
 async function guard(request: Request) {
   const admin = await requireAdminAccess(request);
   if (!admin.ok) return { error: NextResponse.json({ ok: false, message: admin.message }, { status: admin.status }) } as const;
@@ -92,13 +106,16 @@ export async function POST(request: Request) {
   if (action === "count") {
     const segment = parseSegment(body.segment);
     if (!segment) return fail("Choose one answer for each question.");
+    if (!allowCount(admin.access.user.id)) return fail("Too many counts in the last hour. Please wait a few minutes.", 429);
     const result = await resolveSegment(client, await accounts(), segment).catch(() => null);
     if (!result) return fail("That audience could not be counted. Please try again.", 503);
-    await audit("Offer audience counted", { uses_vault_details: usesVaultDetails(segment), organisation_filter: Boolean(segment.organisationId) }, null);
+    await audit("Offer audience counted", { segment, uses_vault_details: usesVaultDetails(segment), organisation_filter: Boolean(segment.organisationId) }, null);
     const partner = segment.organisationId ? (await listPartners(client)).find((item) => item.id === segment.organisationId)?.name ?? null : null;
     return NextResponse.json({
       ok: true, summary: describeSegment(segment, partner), usesVaultDetails: usesVaultDetails(segment),
-      audience: displayCount(result.audienceIds.length), consenting: displayCount(result.consenting), eligible: displayCount(result.eligible.length), canSend: result.eligible.length >= 10,
+      // Vault-detail audiences: only people who allowed it are counted at all (security review, 6 Dec 2026).
+      audience: usesVaultDetails(segment) ? displayCount(result.consenting) : displayCount(result.audienceIds.length),
+      consenting: displayCount(result.consenting), eligible: displayCount(result.eligible.length), canSend: result.eligible.length >= 10,
     });
   }
   if (action === "segment_save") {
@@ -119,9 +136,11 @@ export async function POST(request: Request) {
     const name = String(body.name ?? "").trim();
     let url: URL | null = null;
     try { url = new URL(String(body.websiteUrl ?? "").trim()); } catch { url = null; }
-    const logoPath = typeof body.logoPath === "string" && /^providers\/[A-Za-z0-9/_.-]+$/.test(body.logoPath) ? body.logoPath : null;
+    const logoPath = typeof body.logoPath === "string" && /^providers\/[0-9a-f-]{36}\.(png|jpg)$/.test(body.logoPath) ? body.logoPath : null;
     if (!name || name.length > 120 || !url || url.protocol !== "https:") return fail("Add the provider's name and website (starting https://).");
-    const saved = await client.from("offer_providers").insert({ name, website_url: url.origin + url.pathname.replace(/\/$/, ""), website_host: url.hostname.toLowerCase().replace(/^www\./, ""), logo_path: logoPath, created_by: admin.access.user.id }).select("id").single();
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (SHARED_HOSTS.some((shared) => host === shared || host.endsWith(`.${shared}`))) return fail("Use the provider's own website, not a shared site such as a social network or link shortener.");
+    const saved = await client.from("offer_providers").insert({ name, website_url: url.origin + url.pathname.replace(/\/$/, ""), website_host: host, logo_path: logoPath, created_by: admin.access.user.id }).select("id").single();
     if (saved.error) return fail("The provider could not be saved.", 503);
     await audit("Offer provider added", { host: url.hostname }, saved.data.id);
     return NextResponse.json({ ok: true, id: saved.data.id });
@@ -202,7 +221,7 @@ export async function POST(request: Request) {
     const result = await sendCampaign(client, await accounts(), { campaignId: id, adminUserId: admin.access.user.id }).catch(() => null);
     if (!result) return fail("Sending stopped. Please check the campaign before trying again.", 503);
     if (!result.ok) {
-      const messages: Record<string, string> = { not_found: "That campaign wasn't found.", not_approved: "A second admin must approve it first.", too_small: "Fewer than 10 people in this audience can receive an offer now, so it can't be sent." };
+      const messages: Record<string, string> = { not_found: "That campaign wasn't found.", not_approved: "A second admin must approve it first.", too_small: "Fewer than 10 people in this audience can receive an offer now, so it can't be sent.", provider_archived: "That provider has been archived, so this campaign can't be sent." };
       return fail(messages[result.reason] ?? "It couldn't be sent.", 409);
     }
     await audit("Offer campaign sent", { eligible: result.eligible, sent: result.sent, not_sent: result.notSent });
