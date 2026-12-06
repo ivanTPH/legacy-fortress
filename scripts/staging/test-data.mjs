@@ -178,7 +178,8 @@ if (request.mode === "inventory") {
   // throwaway release accounts older than two hours (a check may be using newer ones). Never kept accounts,
   // never the owner's own accounts or aliases, never "Other test addresses" or "Synthetic demo people".
   const THROWAWAY = new Set([...groups.keys()].filter((group) => /throwaway/.test(group)));
-  const cutoff = Date.now() - 2 * 60 * 60 * 1000;
+  // A tidy uses the inventory's own cut-off (request.before), so it never takes accounts the owner wasn't shown.
+  const cutoff = Math.min(Date.now() - 2 * 60 * 60 * 1000, request.before ? Date.parse(request.before) : Infinity);
   const throwaway = [...groups].filter(([group]) => THROWAWAY.has(group)).flatMap(([, rows]) => rows).filter((row) => Date.parse(row.createdAt) < cutoff && !isKept(row.email));
   const ids = new Set(throwaway.map((row) => row.id));
   const inIds = async (table, column, select = "id") => {
@@ -214,7 +215,9 @@ if (request.mode === "inventory") {
   console.log(`TestData: providers ${(providers.data ?? []).map((row) => row.name).join("; ") || "none"}`);
   console.log(`TestData: not touched: ${[...groups.keys()].filter((group) => !THROWAWAY.has(group)).map((group) => `${group}=${groups.get(group).length}`).join(", ")}; kept=${kept.length}; real_or_unmatched=${real}`);
   if (request.mode === "synthetic-tidy") {
-    if (request.expect && Number(request.expect.accounts) !== counts.accounts) throw new Error(`refused: expected ${request.expect.accounts} accounts, found ${counts.accounts}`);
+    if (!request.expect || !request.before) throw new Error("refused: a tidy needs the approved count and cut-off");
+    if (counts.accounts > Number(request.expect.accounts)) throw new Error(`refused: approved ${request.expect.accounts} accounts, found ${counts.accounts}`);
+    if (counts.offer_campaigns > Number(request.expect.offer_campaigns ?? 0) || counts.offer_providers > Number(request.expect.offer_providers ?? 0)) throw new Error("refused: more offer data than approved");
     let removedCampaigns = 0; let removedProviders = 0; let removedTemplates = 0; let removedAccounts = 0; let failedAccounts = 0;
     for (const row of campaigns.data ?? []) { const gone = await admin.from("admin_offer_campaigns").delete().eq("id", row.id); if (!gone.error) removedCampaigns += 1; }
     for (const row of providers.data ?? []) { const gone = await admin.from("offer_providers").delete().eq("id", row.id); if (!gone.error) removedProviders += 1; }
