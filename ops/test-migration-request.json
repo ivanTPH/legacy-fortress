@@ -1,8 +1,8 @@
 {
-  "approvedBy": "Ivan (owner), 6 Dec 2026 16:46: Approved: offer_email_designer sha256 abdc457c3ff7c25ddf047dfcd42d3dcb78bf996d2388576d7ee822b3031957f5",
+  "approvedBy": "Ivan (owner), 7 Dec 2026 10:08: Approved: test_only_remove_release_leftovers sha256 d58c50439a6899a368bdb4757b6331013c1874d3599064ed4e077b352a2d0d1f",
   "mode": "apply",
-  "attempt": 41,
+  "attempt": 42,
   "files": [
-    { "file": "20261206150000_offer_email_designer.sql", "sha256": "abdc457c3ff7c25ddf047dfcd42d3dcb78bf996d2388576d7ee822b3031957f5" }
+    { "file": "20261207100000_test_only_remove_release_leftovers.sql", "sha256": "d58c50439a6899a368bdb4757b6331013c1874d3599064ed4e077b352a2d0d1f" }
   ]
 }
