@@ -7,6 +7,10 @@ import { useState, type CSSProperties, type FormEvent } from "react";
 import Icon from "../ui/Icon";
 import { getConfiguredAuthProviders } from "../../lib/auth/authProviders";
 import FounderTestLauncher from "../navigation/FounderTestLauncher";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SecondSteps } from "../../lib/auth/secondStep";
+
+const SecondStepPrompt = dynamic(() => import("./SecondStepPrompt"));
 
 const OAuthButtons = dynamic(() => import("./OAuthButtons"), {
   loading: () => <div className="lf-muted-note">Loading sign-in providers...</div>,
@@ -41,21 +45,8 @@ export default function SignInForm({
   const [showPassword, setShowPassword] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [showFounderChoice, setShowFounderChoice] = useState(false);
-  // Two-step verification (Settings › Security): people who turned it on enter a 6-digit code.
-  const [codeFactorId, setCodeFactorId] = useState("");
-  const [code, setCode] = useState("");
-
-  async function submitCode(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setStatus("");
-    setSigningIn(true);
-    try {
-      const { supabase } = await import("../../lib/supabaseClient");
-      const result = await supabase.auth.mfa.challengeAndVerify({ factorId: codeFactorId, code: code.replace(/\D/g, "") });
-      if (result.error) { setStatus("That code isn’t right. Codes change every 30 seconds; try the current one."); return; }
-    } finally { setSigningIn(false); }
-    await signIn(undefined, true);
-  }
+  // Two-step sign-in (Settings › Security): face or fingerprint, an app code or a text code (7 Dec 2026).
+  const [secondStep, setSecondStep] = useState<{ client: SupabaseClient; steps: SecondSteps } | null>(null);
 
   async function signIn(event?: FormEvent<HTMLFormElement>, afterCode = false) {
     event?.preventDefault();
@@ -94,12 +85,12 @@ export default function SignInForm({
         setStatus("Sign in failed: No active session returned.");
         return;
       }
-      if (!codeFactorId) {
+      if (!afterCode) {
         const level = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
         if (level.data?.nextLevel === "aal2" && level.data.currentLevel !== "aal2") {
-          const factors = await supabase.auth.mfa.listFactors();
-          const totp = factors.data?.totp?.find((factor) => factor.status === "verified");
-          if (totp) { setCodeFactorId(totp.id); return; }
+          const { loadSecondSteps, hasAnySecondStep } = await import("../../lib/auth/secondStep");
+          const steps = await loadSecondSteps(supabase);
+          if (hasAnySecondStep(steps)) { setSecondStep({ client: supabase, steps }); return; }
         }
       }
 
@@ -158,18 +149,8 @@ export default function SignInForm({
 
   if (showFounderChoice) return <FounderTestLauncher current={null} available mode="post-login" />;
 
-  if (codeFactorId) {
-    return (
-      <form onSubmit={(event) => void submitCode(event)} style={{ display: "grid", gap: 12 }}>
-        <p style={{ margin: 0 }}>Enter the 6-digit code from your authenticator app.</p>
-        <label className="lf-label">
-          <span>6-digit code</span>
-          <input className="lf-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} />
-        </label>
-        {status ? <p className="lf-va-error" role="alert">{status}</p> : null}
-        <button type="submit" className="lf-primary-btn" disabled={signingIn || code.length !== 6}>{signingIn ? "Checking…" : "Sign in"}</button>
-      </form>
-    );
+  if (secondStep) {
+    return <SecondStepPrompt client={secondStep.client} steps={secondStep.steps} onDone={() => { setSecondStep(null); void signIn(undefined, true); }} />;
   }
 
   return (

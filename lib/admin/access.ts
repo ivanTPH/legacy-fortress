@@ -267,10 +267,13 @@ export function staffMfaRequired() {
   return process.env.STAFF_MFA_REQUIRED !== "false";
 }
 
+const STAFF_SECOND_STEPS = new Set(["totp", "mfa/totp", "mfa/webauthn"]);
+
 export function tokenAssurance(token: string) {
   try {
     const payload = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as { aal?: string; amr?: Array<{ method?: string; timestamp?: number }> };
-    const totp = (payload.amr ?? []).filter((entry) => entry.method === "totp").map((entry) => Number(entry.timestamp ?? 0));
+    // Staff second step: an authenticator code or a passkey. Text-message codes never count for staff (7 Dec 2026).
+    const totp = (payload.amr ?? []).filter((entry) => STAFF_SECOND_STEPS.has(String(entry.method ?? ""))).map((entry) => Number(entry.timestamp ?? 0));
     const lastTotp = totp.length ? Math.max(...totp) * 1000 : 0;
     return { aal2: payload.aal === "aal2", fresh: lastTotp > 0 && Date.now() - lastTotp < STAFF_SESSION_HOURS * 60 * 60 * 1000 };
   } catch {

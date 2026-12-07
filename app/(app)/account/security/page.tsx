@@ -15,7 +15,9 @@ import { waitForActiveUser } from "../../../../lib/auth/session";
 import { getBrowserAuthRedirect } from "../../../../lib/auth/redirects";
 import { supabase } from "../../../../lib/supabaseClient";
 import { normalizePhone } from "../../../../lib/validation/profile";
-import { enrollPasskey, isPasskeyEnrollmentEnabled, supportsPasskeyBrowser } from "../../../../lib/auth/passkeys";
+import { isPasskeyEnrollmentEnabled, supportsPasskeyBrowser } from "../../../../lib/auth/passkeys";
+import { addPasskey as registerPasskey, loadSecondSteps, textCodesEnabled, mobileEnding, type SecondSteps } from "../../../../lib/auth/secondStep";
+import TextCodesPanel from "../../../../components/auth/TextCodesPanel";
 import { forgetRememberedDevices } from "../../../../lib/auth/deviceTrustClient";
 import Icon from "../../../../components/ui/Icon";
 import TwoStepPanel, { loadTwoStepState, type TwoStepState } from "../../../../components/auth/TwoStepPanel";
@@ -47,7 +49,7 @@ export default function SecurityPage() {
     setDevicesBusy(false);
   };
   const [passkeyBusy, setPasskeyBusy] = useState(false);
-  const [open, setOpen] = useState<"password" | "two-step" | "mobile" | null>(null);
+  const [open, setOpen] = useState<"password" | "two-step" | "text-codes" | "mobile" | null>(null);
   // "Turn on two-step" from the Protect your access card opens set-up straight away.
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("setup") === "two-step") setOpen("two-step");
@@ -55,8 +57,9 @@ export default function SecurityPage() {
   const [twoStep, setTwoStep] = useState<TwoStepState>({ factorId: null, loading: true });
   const [devicesStatus, setDevicesStatus] = useState("");
   const [deviceLabel] = useState(describeDevice);
-  const reloadTwoStep = async () => setTwoStep(await loadTwoStepState());
-  useEffect(() => { void loadTwoStepState().then(setTwoStep); }, []);
+  const [steps, setSteps] = useState<SecondSteps>({ passkeys: [], app: null, text: null });
+  const reloadTwoStep = async () => { setTwoStep(await loadTwoStepState()); setSteps(await loadSecondSteps(supabase)); };
+  useEffect(() => { void loadTwoStepState().then(setTwoStep); void loadSecondSteps(supabase).then(setSteps); }, []);
 
   const signOutOthers = async () => {
     setDevicesStatus("");
@@ -179,8 +182,8 @@ export default function SecurityPage() {
   };
 
   const changePassword = async () => {
-    if (newPassword.length < 10) {
-      setStatus("❌ New password must be at least 10 characters.");
+    if (newPassword.length < 12) {
+      setStatus("❌ New password must be at least 12 characters. Three random words work well.");
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -203,9 +206,10 @@ export default function SecurityPage() {
     setPasskeyBusy(true);
     setPasskeyStatus("");
     try {
-      const result = await enrollPasskey(supabase, "This device");
+      const result = await registerPasskey(supabase, deviceLabel.name);
       if (result.error) throw result.error;
       setPasskeyStatus("Added. Your face or fingerprint never leaves your device.");
+      await reloadTwoStep();
     } catch (error) {
       setPasskeyStatus(error instanceof Error ? error.message : "Passkey could not be added.");
     } finally {
@@ -221,8 +225,8 @@ export default function SecurityPage() {
         <div className="lf-sec-card">
           {isPasskeyEnrollmentEnabled() && supportsPasskeyBrowser() ? <div className="lf-sec-row">
             <span className="lf-sec-icon"><Icon name="face" size={22} /></span>
-            <span className="lf-sec-text"><strong>Face ID or fingerprint</strong><small>{passkeyStatus || "Use your device to confirm it’s you"}</small></span>
-            <button type="button" className="lf-sec-action" onClick={() => void addPasskey()} disabled={passkeyBusy}>{passkeyBusy ? "Adding…" : "Add"}</button>
+            <span className="lf-sec-text"><strong>Face ID or fingerprint</strong><small>{passkeyStatus || (steps.passkeys.length ? `On · ${steps.passkeys.length} ${steps.passkeys.length === 1 ? "device" : "devices"}` : "Sign in by looking at your screen or touching the sensor")}</small></span>
+            <button type="button" className="lf-sec-action" onClick={() => void addPasskey()} disabled={passkeyBusy}>{passkeyBusy ? "Adding…" : steps.passkeys.length ? "Add this device" : "Add"}</button>
           </div> : null}
           <button type="button" className="lf-sec-row" aria-expanded={open === "password"} onClick={() => setOpen(open === "password" ? null : "password")}>
             <span className="lf-sec-icon"><Icon name="password" size={22} /></span>
@@ -230,7 +234,7 @@ export default function SecurityPage() {
             <Icon name={open === "password" ? "expand_less" : "chevron_right"} size={22} />
           </button>
           {open === "password" ? <div className="lf-sec-panel">
-            <Field label="New password"><input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} style={inputStyle} placeholder="At least 10 characters" /></Field>
+            <Field label="New password"><input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} style={inputStyle} placeholder="At least 12 characters" /></Field>
             <Field label="Confirm new password"><input type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} style={inputStyle} /></Field>
             <div className="lf-sec-buttons"><button type="button" style={primaryBtn} onClick={() => void changePassword()}>Change password</button><button type="button" style={ghostBtn} onClick={() => void sendPasswordReset()}>Email me a reset link</button></div>
           </div> : null}
@@ -240,6 +244,12 @@ export default function SecurityPage() {
             {/* A switch like the design's Face ID row: turning it on starts set-up, turning it off asks to confirm. */}
             <button type="button" role="switch" className="lf-sec-switch" aria-checked={Boolean(twoStep.factorId)} aria-labelledby="sec-two-step-label" disabled={twoStep.loading} onClick={() => setOpen(open === "two-step" ? null : "two-step")}><span aria-hidden="true" /></button>
           </div>
+          {textCodesEnabled() ? <div className="lf-sec-row">
+            <span className="lf-sec-icon"><Icon name="sms" size={22} /></span>
+            <span className="lf-sec-text"><strong id="sec-text-codes-label">Codes by text message</strong><small>{steps.text ? `On · mobile ending ${mobileEnding(steps.text)}` : "Off"}</small></span>
+            <button type="button" role="switch" className="lf-sec-switch" aria-checked={Boolean(steps.text)} aria-labelledby="sec-text-codes-label" onClick={() => setOpen(open === "text-codes" ? null : "text-codes")}><span aria-hidden="true" /></button>
+          </div> : null}
+          {open === "text-codes" ? <div className="lf-sec-panel"><TextCodesPanel factor={steps.text} onChanged={async () => { await reloadTwoStep(); setOpen(null); }} onCancel={() => setOpen(null)} /></div> : null}
           <div className="lf-sec-row">
             <span className="lf-sec-icon"><Icon name="devices" size={22} /></span>
             <span className="lf-sec-text"><strong>Remembered devices</strong><small>{rememberedStatus || "Phones and computers that don’t ask for an emailed code"}</small></span>

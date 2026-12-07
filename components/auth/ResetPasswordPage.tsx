@@ -76,8 +76,8 @@ export default function ResetPasswordPage() {
   }, [router]);
 
   async function updatePassword() {
-    if (password.length < 10) {
-      setStatus("Password must be at least 10 characters.");
+    if (password.length < 12) {
+      setStatus("Password must be at least 12 characters. Three random words work well.");
       return;
     }
     if (password !== confirmPassword) {
