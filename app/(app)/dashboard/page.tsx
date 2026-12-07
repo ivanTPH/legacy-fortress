@@ -1,5 +1,6 @@
 "use client";
 
+import SecurityNudge from "../../../components/auth/SecurityNudge";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -1774,6 +1775,7 @@ const legalSummary = useMemo(() => {
           : readinessMode === "shown" ? <ReadinessCard readiness={readiness} busyKey={readinessBusyKey} onNotApplicable={(key, notApplicable) => void setReadinessApplies(key, notApplicable)} onHide={() => void setReadinessHidden(true)} />
           : null}
         readinessFooter={readiness && !loading && readinessMode === "hidden" ? <ReadinessHiddenLine percent={readiness.percent} onShow={() => void setReadinessHidden(false)} /> : null} />
+      {viewer.mode === "owner" && !loading ? <SecurityNudge variant="owner" /> : null}
       {status ? (
         isPlanLimitStatus(status) ? (
           <button

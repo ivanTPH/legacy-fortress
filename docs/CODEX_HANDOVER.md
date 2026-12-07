@@ -948,3 +948,9 @@ Isolated branch `feat/v5-2-interface-consolidation` starts at verified TEST `57e
 - Passwords: minimum 12 characters in sign-up, reset and change; no forced character rules.
 - Owner settings in Coolify (TEST first): passkeys need `NEXT_PUBLIC_PASSKEYS_ENABLED=true` plus GoTrue WebAuthn MFA enrol/verify switched on; text codes need an SMS provider and GoTrue phone MFA enrol/verify switched on; GoTrue minimum password length 12.
 - Still to do: printable recovery codes (needs a database change for approval), and the "Protect your vault" prompt after sign-up.
+
+### Recovery codes and "Protect your vault" (7 December)
+- Migration `20261207190000_account_recovery_codes.sql` (awaiting owner approval): `account_recovery_codes` (hashes only) and `account_recovery_attempts`; RLS on, service role only.
+- `lib/auth/recoveryCodes.ts`, `/api/auth/recovery-codes` (GET count, POST make ten – needs aal2 when two-step is on) and `/api/auth/recovery-codes/use` (after password: a correct code removes all two-step methods, 5 wrong codes an hour locks, content-free email notice).
+- Sign-in second step always offers "Use a recovery code". Settings › Security shows the Recovery codes row once the tables exist; print page for keeping with the Will.
+- Owners see a dismissible "Protect your vault" card on the dashboard until any second step is on.
