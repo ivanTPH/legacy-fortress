@@ -120,3 +120,12 @@ test("a statement asks before adding, the owner checks the details, and the stat
   // Original rows stay immutable: a copy is filed on the new account, never an asset_id update.
   assert.doesNotMatch(links, /update\(\{ asset_id/);
 });
+
+test("Mc/Mac/O' surnames are kept whole and organisations aren't people (test packs, 7 Dec 2026)", async () => {
+  const { extractNamedPeople } = await import("../lib/documents/extraction/peopleExtraction.ts");
+  const found = extractNamedPeople([{ page: 1, text: "Attorney 1: Iain Robert McAllister (brother)\nExecutor: Siobhan MacLeod\nI give £2,500 to Llanbedr Test Chapel Fund (charity)." }]);
+  const names = found.map((person) => person.name);
+  assert.ok(names.includes("Iain Robert McAllister"), names.join(", "));
+  assert.ok(names.includes("Siobhan MacLeod"), names.join(", "));
+  assert.ok(!names.some((name) => /Chapel/.test(name)));
+});
