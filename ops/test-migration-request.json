@@ -1,8 +1,8 @@
 {
-  "approvedBy": "Ivan (owner), 7 Dec 2026 10:08: Approved: test_only_remove_release_leftovers sha256 d58c50439a6899a368bdb4757b6331013c1874d3599064ed4e077b352a2d0d1f",
+  "approvedBy": "Ivan (owner), 7 Dec 2026 21:58: other changes are approved – account_recovery_codes sha256 05d1d60462390fbd0dee4a200b9f7a7b69857f88774324057a6ce40c49ac9ff0",
   "mode": "apply",
-  "attempt": 42,
+  "attempt": 43,
   "files": [
-    { "file": "20261207100000_test_only_remove_release_leftovers.sql", "sha256": "d58c50439a6899a368bdb4757b6331013c1874d3599064ed4e077b352a2d0d1f" }
+    { "file": "20261207190000_account_recovery_codes.sql", "sha256": "05d1d60462390fbd0dee4a200b9f7a7b69857f88774324057a6ce40c49ac9ff0" }
   ]
 }
