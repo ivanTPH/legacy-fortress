@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isDeliverableAddress } from "../identity-verification/resultEmail.ts";
 import { validateStagingSender } from "../auth/sendEmailHook.ts";
+import { resendFetch } from "../email/resendFetch.ts";
 
 /**
  * Replies to Help messages (stage 3, 20 Nov 2026). A customer's message (section_entries · support/help_requests)
@@ -69,7 +70,7 @@ export async function sendHelpReplyEmail(client: SupabaseClient, input: { userId
   const from = validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? ""));
   const appUrl = String(process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://test.mylegacyfortress.com");
   const message = renderHelpReplyEmail(appUrl, input.partner === true);
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await resendFetch({
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `lf-help-reply/${input.replyId}` },
     body: JSON.stringify({ from, to: [email], subject: message.subject, text: message.text, html: message.html }),

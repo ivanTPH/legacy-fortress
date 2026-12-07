@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { requireIdentityApiAccess } from "@/lib/identity-verification/api";
 import { isDeliverableAddress } from "@/lib/identity-verification/resultEmail";
 import { validateStagingSender } from "@/lib/auth/sendEmailHook";
+import { resendFetch } from "@/lib/email/resendFetch";
 
 /**
  * POST { linkId } — "Tell <name>" after linking someone who has joined to a record (owner decision
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
     if (isDeliverableAddress(email)) {
       const appUrl = String(process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://test.mylegacyfortress.com").replace(/\/$/, "");
       const text = `${ownerName} has added you to one of their records in Legacy Fortress.\n\nNothing new is shared with you. If ${ownerName.split(/\s+/)[0]} chooses to share something, you'll be told.\n\nSee your notifications: ${appUrl}/notifications`;
-      const response = await fetch("https://api.resend.com/emails", {
+      const response = await resendFetch({
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `lf-link-told/${linkId}/${Math.floor(Date.now() / 60000)}` },
         body: JSON.stringify({ from: validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? "")), to: [email], subject: `${ownerName} added you to a record`, text, html: text.split("\n\n").map((part) => `<p>${part.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/(https:\/\/\S+)/, '<a href="$1">$1</a>')}</p>`).join("") }),

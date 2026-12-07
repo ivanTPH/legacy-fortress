@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isDeliverableAddress } from "../identity-verification/resultEmail.ts";
 import { validateStagingSender } from "../auth/sendEmailHook.ts";
+import { resendFetch } from "../email/resendFetch.ts";
 
 /**
  * Support actions on a customer's account (owner decision 20 Nov 2026): low-risk help only, for support agents and
@@ -120,7 +121,7 @@ async function sendSignedOutEmail(email: string, userId: string) {
   if (!apiKey) return false;
   const from = validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? ""));
   const message = renderSignedOutEmail(siteBase());
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await resendFetch({
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `lf-signed-out/${userId}/${Math.floor(Date.now() / 60000)}` },
     body: JSON.stringify({ from, to: [email], subject: message.subject, text: message.text, html: message.html }),

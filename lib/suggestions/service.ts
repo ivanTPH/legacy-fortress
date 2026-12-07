@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { DOCUMENT_UPLOAD_MIME_TYPES, sanitizeFileName } from "../validation/upload.ts";
 import { isDeliverableAddress } from "../identity-verification/resultEmail.ts";
 import { validateStagingSender } from "../auth/sendEmailHook.ts";
+import { resendFetch } from "../email/resendFetch.ts";
 
 /**
  * Suggested documents (V5.2 approval path 7a–7f; owner decision 3 Nov 2026).
@@ -84,7 +85,7 @@ export async function sendSuggestionEmail(admin: SupabaseClient, recipientUserId
   const appUrl = String(process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://test.mylegacyfortress.com").replace(/\/$/, "");
   const subject = kind === "review" ? "You have an update to review in Legacy Fortress" : kind === "decided" ? "There’s an update on your suggestion" : "You have a new comment in Legacy Fortress";
   const text = `${subject}.\n\nSign in to see it: ${appUrl}/sign-in\n\nFor your security this email doesn’t include any details.`;
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await resendFetch({
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
     body: JSON.stringify({ from: validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? "")), to: [email], subject, text, html: text.split("\n\n").map((part) => `<p>${part.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/(https:\/\/\S+)/, '<a href="$1">$1</a>')}</p>`).join("") }),

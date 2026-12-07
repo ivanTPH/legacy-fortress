@@ -5,6 +5,7 @@ import { validateStagingSender } from "../auth/sendEmailHook.ts";
 import { loadVaultFacts } from "../readiness/vaultFacts.ts";
 import { buildNextSteps, emailLines } from "../readiness/nextSteps.ts";
 import { normalizeVaultPreferences } from "../vaultPreferences.ts";
+import { resendFetch } from "../email/resendFetch.ts";
 
 /**
  * Monthly summary email (V5.2 m3; AGENTS rule 40). Counts only, a button to the normal sign-in,
@@ -112,7 +113,7 @@ export async function sendSummaryTo(admin: SupabaseClient, preference: SummaryPr
   if (!apiKey) return { sent: false, reason: "email_not_configured" as const };
   const message = renderSummaryEmail({ todo: row.todo_count, updates: row.update_count, since, frequency, appUrl: appBaseUrl(), token: preference.unsubscribe_token, steps });
   const period = frequency === "weekly" ? now.toISOString().slice(0, 10) : now.toISOString().slice(0, 7);
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await resendFetch({
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `lf-summary/${preference.user_id}/${options.force ? `preview-${now.getTime()}` : period}` },
     body: JSON.stringify({ from: validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? "")), to: [email], subject: message.subject, text: message.text, html: message.html }),
