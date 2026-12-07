@@ -1,7 +1,6 @@
 {
-  "requestedBy": "Ivan (owner), 6 Dec 2026 21:33: \"Confirm tidy\" - remove the release-check leftovers listed by inventory run 10 (1,751 throwaway accounts and their rows, 16 Synthetic campaigns, 19 Synthetic providers)",
-  "mode": "synthetic-tidy",
-  "run": 12,
-  "before": "2026-12-06T18:49:00Z",
-  "expect": { "accounts": 1751, "offer_campaigns": 16, "offer_providers": 19 }
+  "requestedBy": "Ivan (owner), 7 Dec 2026 10:08: \"Approved\" - read-only inventory to confirm the TEST clean-up migration removed the release-check leftovers",
+  "mode": "synthetic-inventory",
+  "run": 13,
+  "before": "2026-12-06T18:49:00Z"
 }
