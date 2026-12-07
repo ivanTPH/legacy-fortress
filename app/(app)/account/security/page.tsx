@@ -18,6 +18,8 @@ import { normalizePhone } from "../../../../lib/validation/profile";
 import { isPasskeyEnrollmentEnabled, supportsPasskeyBrowser } from "../../../../lib/auth/passkeys";
 import { addPasskey as registerPasskey, loadSecondSteps, textCodesEnabled, mobileEnding, type SecondSteps } from "../../../../lib/auth/secondStep";
 import TextCodesPanel from "../../../../components/auth/TextCodesPanel";
+import RecoveryCodesPanel from "../../../../components/auth/RecoveryCodesPanel";
+import { recoveryCodesLeft } from "../../../../lib/auth/recoveryCodesClient";
 import { forgetRememberedDevices } from "../../../../lib/auth/deviceTrustClient";
 import Icon from "../../../../components/ui/Icon";
 import TwoStepPanel, { loadTwoStepState, type TwoStepState } from "../../../../components/auth/TwoStepPanel";
@@ -49,7 +51,7 @@ export default function SecurityPage() {
     setDevicesBusy(false);
   };
   const [passkeyBusy, setPasskeyBusy] = useState(false);
-  const [open, setOpen] = useState<"password" | "two-step" | "text-codes" | "mobile" | null>(null);
+  const [open, setOpen] = useState<"password" | "two-step" | "text-codes" | "recovery" | "mobile" | null>(null);
   // "Turn on two-step" from the Protect your access card opens set-up straight away.
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("setup") === "two-step") setOpen("two-step");
@@ -58,8 +60,9 @@ export default function SecurityPage() {
   const [devicesStatus, setDevicesStatus] = useState("");
   const [deviceLabel] = useState(describeDevice);
   const [steps, setSteps] = useState<SecondSteps>({ passkeys: [], app: null, text: null });
-  const reloadTwoStep = async () => { setTwoStep(await loadTwoStepState()); setSteps(await loadSecondSteps(supabase)); };
-  useEffect(() => { void loadTwoStepState().then(setTwoStep); void loadSecondSteps(supabase).then(setSteps); }, []);
+  const [codesLeft, setCodesLeft] = useState<number | null>(null);
+  const reloadTwoStep = async () => { setTwoStep(await loadTwoStepState()); setSteps(await loadSecondSteps(supabase)); setCodesLeft(await recoveryCodesLeft(supabase)); };
+  useEffect(() => { void loadTwoStepState().then(setTwoStep); void loadSecondSteps(supabase).then(setSteps); void recoveryCodesLeft(supabase).then(setCodesLeft); }, []);
 
   const signOutOthers = async () => {
     setDevicesStatus("");
@@ -250,6 +253,12 @@ export default function SecurityPage() {
             <button type="button" role="switch" className="lf-sec-switch" aria-checked={Boolean(steps.text)} aria-labelledby="sec-text-codes-label" onClick={() => setOpen(open === "text-codes" ? null : "text-codes")}><span aria-hidden="true" /></button>
           </div> : null}
           {open === "text-codes" ? <div className="lf-sec-panel"><TextCodesPanel factor={steps.text} onChanged={async () => { await reloadTwoStep(); setOpen(null); }} onCancel={() => setOpen(null)} /></div> : null}
+          {codesLeft !== null ? <div className="lf-sec-row">
+            <span className="lf-sec-icon"><Icon name="key" size={22} /></span>
+            <span className="lf-sec-text"><strong>Recovery codes</strong><small>{codesLeft ? `${codesLeft} unused · print and keep with your Will` : "For when you can’t use your phone or face"}</small></span>
+            <button type="button" className="lf-sec-action" onClick={() => setOpen(open === "recovery" ? null : "recovery")}>{codesLeft ? "Manage" : "Make codes"}</button>
+          </div> : null}
+          {open === "recovery" ? <div className="lf-sec-panel"><RecoveryCodesPanel left={codesLeft} onChanged={async () => setCodesLeft(await recoveryCodesLeft(supabase))} onClose={() => setOpen(null)} /></div> : null}
           <div className="lf-sec-row">
             <span className="lf-sec-icon"><Icon name="devices" size={22} /></span>
             <span className="lf-sec-text"><strong>Remembered devices</strong><small>{rememberedStatus || "Phones and computers that don’t ask for an emailed code"}</small></span>

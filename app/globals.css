@@ -8403,3 +8403,4 @@ a.lf-pp-item:hover { background: var(--lf-interaction-hover, #F6EFEA); }
 .lf-second-step-message { color: var(--lf-text-muted, #5f5550); }
 .lf-second-step-other { display: grid; gap: 8px; border-top: 1px solid var(--lf-border, #e6ddd5); padding-top: 12px; }
 .lf-second-step-other .lf-secondary-btn { min-height: 48px; }
+.lf-recovery-codes { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.15rem; line-height: 1.9; margin: 0; padding-left: 1.6em; columns: 2; }

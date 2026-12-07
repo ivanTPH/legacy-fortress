@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { redeemRecoveryCodeAtSignIn } from "../../lib/auth/recoveryCodesClient";
 import {
   availableSteps,
   checkAppCode,
@@ -20,7 +21,7 @@ import {
  */
 export default function SecondStepPrompt({ client, steps, onDone }: { client: SupabaseClient; steps: SecondSteps; onDone: () => void }) {
   const kinds = availableSteps(steps);
-  const [kind, setKind] = useState<SecondStepKind | null>(kinds[0] ?? null);
+  const [kind, setKind] = useState<SecondStepKind | "recovery" | null>(kinds[0] ?? "recovery");
   const [code, setCode] = useState("");
   const [challengeId, setChallengeId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -64,7 +65,14 @@ export default function SecondStepPrompt({ client, steps, onDone }: { client: Su
     } finally { setBusy(false); }
   }
 
-  if (!kind) return <p className="lf-muted-note" role="alert">This device can’t use your usual second step. Use a recovery code or contact support.</p>;
+  async function submitRecovery() {
+    setBusy(true); setMessage("");
+    try {
+      const result = await redeemRecoveryCodeAtSignIn(client, code);
+      if (!result.ok) { setMessage(result.message); return; }
+      onDone();
+    } finally { setBusy(false); }
+  }
 
   return <div className="lf-second-step" aria-live="polite">
     <h2 className="lf-second-step-title">One more step</h2>
@@ -84,10 +92,18 @@ export default function SecondStepPrompt({ client, steps, onDone }: { client: Su
       <button type="submit" className="lf-primary-btn lf-second-step-main" disabled={busy || code.length !== 6}>{busy ? "Checking…" : "Continue"}</button>
       {kind === "text" ? <button type="button" className="lf-link-btn" disabled={busy} onClick={() => void sendText()}>Send a new code</button> : null}
     </form> : null}
+    {kind === "recovery" ? <form onSubmit={(event) => { event.preventDefault(); void submitRecovery(); }}>
+      <p>Type one of the recovery codes you printed or saved. Each code works once.</p>
+      <label className="lf-second-step-field">Recovery code
+        <input autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} autoFocus placeholder="ABCD-EFGH-JKLM" />
+      </label>
+      <button type="submit" className="lf-primary-btn lf-second-step-main" disabled={busy || code.replace(/[^A-Z0-9]/g, "").length < 12}>{busy ? "Checking…" : "Use this code"}</button>
+      <p>This switches off your face, fingerprint and code sign-in, so you can set them up again. We’ll email you to let you know.</p>
+    </form> : null}
     {message ? <p className="lf-second-step-message" role="status">{message}</p> : null}
-    {kinds.length > 1 ? <div className="lf-second-step-other">
+    {<div className="lf-second-step-other">
       <p>Or use another way:</p>
-      {kinds.filter((other) => other !== kind).map((other) => <button key={other} type="button" className="lf-secondary-btn" disabled={busy} onClick={() => { setKind(other); setCode(""); setChallengeId(""); setMessage(""); }}>{friendlyStepName(other)}</button>)}
-    </div> : null}
+      {[...kinds, "recovery" as const].filter((other) => other !== kind).map((other) => <button key={other} type="button" className="lf-secondary-btn" disabled={busy} onClick={() => { setKind(other); setCode(""); setChallengeId(""); setMessage(""); }}>{other === "recovery" ? "Use a recovery code" : friendlyStepName(other)}</button>)}
+    </div>}
   </div>;
 }
