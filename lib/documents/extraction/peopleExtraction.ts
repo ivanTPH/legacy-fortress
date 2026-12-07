@@ -23,7 +23,8 @@ const ROLE_WORDS: Array<{ pattern: RegExp; role: string }> = [
 const LABEL = /^(?:section\s*\d+\s*[:.-]?\s*)?((?:substitute|reserve|replacement|alternative)?\s*(?:executor|executrix|trustee|attorney|guardian|beneficiary|solicitor))s?\s*(?:\d+)?\s*[:–—-]\s*(.+)$/i;
 
 const TITLE = /^(?:mr|mrs|ms|miss|mx|dr|prof|sir|dame|lady|lord|rev)\.?\s+/i;
-const NAME_WORD = "(?:[A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)*|Mc[A-Z][a-z]+|O'[A-Z][a-z]+)";
+// Mc/Mac/O' surnames are tried first, or "McAllister" stopped at "Mc" (found by the test packs, 7 Dec 2026).
+const NAME_WORD = "(?:Mc[A-Z][a-z]+|Mac[A-Z][a-z]+|O'[A-Z][a-z]+|[A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)*)";
 const NAME = new RegExp(`(?:(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Sir|Dame|Rev)\\.?\\s+)?${NAME_WORD}(?:\\s+${NAME_WORD}){1,3}`, "g");
 const NOT_NAMES = new Set(["Last Will", "Will And", "Lasting Power", "Power Of", "Property And", "Financial Affairs", "Health And", "Section", "Statement", "Sample Street", "Example Road"]);
 const RELATIONSHIP = /\b(?:my|our)\s+(?:wife|husband|partner|civil partner|spouse|son|sons|daughter|daughters|children|child|brother|brothers|sister|sisters|mother|father|parents|cousin|cousins|nephew|niece|grandson|granddaughter|grandchildren|friend|friends|solicitor|accountant)\b/gi;
@@ -89,7 +90,7 @@ function namesIn(text: string) {
     const words = name.split(" ");
     if (words.length < 2 || words.length > 4) continue;
     if (NOT_NAMES.has(words.slice(0, 2).join(" "))) continue;
-    if (/\b(?:Will|Testament|Street|Road|Avenue|Lane|Close|Bank|Limited|Ltd|Plc|LLP|Trust|Estate|Section|Attorney|Executor|Trustee|Guardian)\b/.test(name)) continue;
+    if (/\b(?:Will|Testament|Street|Road|Avenue|Lane|Close|Bank|Limited|Ltd|Plc|LLP|Trust|Estate|Section|Attorney|Executor|Trustee|Guardian|Fund|Charity|Hospice|Rescue|Chapel|Church|Foundation|Society|Association)\b/.test(name)) continue;
     names.push(name);
   }
   return names;
