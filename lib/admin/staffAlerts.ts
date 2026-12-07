@@ -3,6 +3,7 @@ import { deriveAdminRole, hasAdminCapability, type AdminCapability } from "./cap
 import { isDeliverableAddress } from "../email/deliverable.ts";
 import { validateStagingSender } from "../auth/sendEmailHook.ts";
 import { countWaitingIdChecks } from "./testIdChecks.ts";
+import { resendFetch } from "../email/resendFetch.ts";
 
 /**
  * Staff alerts (owner decision 23 Nov 2026): when something needs a person, every active admin whose role can
@@ -108,7 +109,7 @@ export async function alertStaff(client: SupabaseClient, kind: StaffAlertKind, o
     const hour = new Date().toISOString().slice(0, 13);
     let sent = 0;
     for (const email of recipients) {
-      const response = await fetch("https://api.resend.com/emails", {
+      const response = await resendFetch({
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `lf-staff-alert/${kind}/${hour}/${email}` },
         body: JSON.stringify({ from, to: [email], subject: message.subject, text: message.text, html: message.html }),

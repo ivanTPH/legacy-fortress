@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { validateStagingSender } from "../auth/sendEmailHook.ts";
+import { resendFetch } from "../email/resendFetch.ts";
 
 /**
  * Fresh "it's you" check (identity level 3) for the reviewer-check path, owner-approved 30 Oct 2026:
@@ -47,7 +48,7 @@ export async function sendPresenceCode(client: SupabaseClient, user: { id: strin
   const from = validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? ""));
   if (!apiKey) throw new Error("presence_code_email_not_configured");
   const text = `Your Legacy Fortress code is ${code}.\n\nIt lasts ${CODE_MINUTES} minutes. Enter it to confirm it's you.\n\nIf you didn't ask for this, ignore this email and consider changing your password.`;
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await resendFetch({
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `lf-presence/${user.id}/${now.getTime()}` },
     body: JSON.stringify({ from, to: [user.email], subject: `Your Legacy Fortress code: ${code}`, text, html: `<p>Your Legacy Fortress code is</p><p style="font-size:28px;font-weight:700;letter-spacing:4px">${code}</p><p>It lasts ${CODE_MINUTES} minutes. Enter it to confirm it's you.</p><p>If you didn't ask for this, ignore this email and consider changing your password.</p>` }),

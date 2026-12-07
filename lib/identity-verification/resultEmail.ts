@@ -11,6 +11,7 @@ export type IdentityResult = "verified" | "not_verified";
 /** Synthetic test addresses are never emailed. */
 export { isDeliverableAddress } from "../email/deliverable.ts";
 import { isDeliverableAddress } from "../email/deliverable.ts";
+import { resendFetch } from "../email/resendFetch.ts";
 
 export function renderIdentityResultEmail(result: IdentityResult, appUrl: string) {
   const link = `${appUrl.replace(/\/$/, "")}/profile`;
@@ -37,7 +38,7 @@ export async function sendIdentityResultEmail(client: SupabaseClient, input: { u
   const from = validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? ""));
   const appUrl = String(process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://test.mylegacyfortress.com");
   const message = renderIdentityResultEmail(input.result, appUrl);
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await resendFetch({
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `lf-idv-result/${input.requestId}/${input.result}` },
     body: JSON.stringify({ from, to: [email], subject: message.subject, text: message.text, html: message.html }),

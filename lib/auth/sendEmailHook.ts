@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { resendFetch } from "../email/resendFetch.ts";
 
 export const STAGING_APP_ORIGIN = "https://test.mylegacyfortress.com";
 export const STAGING_SUPABASE_ORIGIN = "https://supabase-test.mylegacyfortress.com";
@@ -264,7 +265,7 @@ export async function deliverWithResend(event: VerifiedEmailEvent, config: Resen
   const timeout = setTimeout(() => controller.abort(), config.timeoutMs ?? 8000);
   try {
     const message = renderAuthEmail(event);
-    const response = await fetchImpl("https://api.resend.com/emails", {
+    const response = await resendFetch({
       method: "POST",
       signal: controller.signal,
       headers: {
@@ -273,7 +274,7 @@ export async function deliverWithResend(event: VerifiedEmailEvent, config: Resen
         "Idempotency-Key": `legacy-fortress-auth-hook/${event.eventId}`,
       },
       body: JSON.stringify({ from: config.from, to: [event.recipient], subject: message.subject, text: message.text, html: message.html }),
-    });
+    }, fetchImpl);
     if (!response.ok) throw new Error(`resend_http_${response.status}`);
     let providerId: string | null = null;
     try {

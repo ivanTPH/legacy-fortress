@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { validateStagingSender } from "../auth/sendEmailHook.ts";
 import { isDeliverableAddress } from "../email/deliverable.ts";
+import { resendFetch } from "../email/resendFetch.ts";
 
 export const NOMINATION_EMAIL_EVENT = "nomination_email_sent";
 const FRESH_MS = 30 * 60 * 1000;
@@ -44,7 +45,7 @@ export async function sendNominationNotice(admin: SupabaseClient, ownerUserId: s
   if (!apiKey) return { ok: true, sent: false, reason: "email_not_set_up" };
   const from = validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? ""));
   const message = renderNominationNotice(base);
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await resendFetch({
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `lf-nomination-notice/${nominationId}` },
     body: JSON.stringify({ from, to: [email], subject: message.subject, text: message.text, html: message.html }),

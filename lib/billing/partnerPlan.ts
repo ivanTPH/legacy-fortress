@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isDeliverableAddress } from "../email/deliverable.ts";
 import { validateStagingSender } from "../auth/sendEmailHook.ts";
+import { resendFetch } from "../email/resendFetch.ts";
 
 /**
  * Partner licences (owner decision 18 Nov 2026). Legacy Fortress invoices the partner; each member who joins on a
@@ -71,7 +72,7 @@ async function sendPartnerEndedEmail(admin: SupabaseClient, userId: string) {
   const from = validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? ""));
   const appUrl = String(process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://test.mylegacyfortress.com");
   const message = renderPartnerEndedEmail(appUrl);
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await resendFetch({
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `lf-partner-ended/${userId}/${new Date().toISOString().slice(0, 10)}` },
     body: JSON.stringify({ from, to: [email], subject: message.subject, text: message.text, html: message.html }),

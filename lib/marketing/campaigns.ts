@@ -6,6 +6,7 @@ import { appBaseUrl } from "../summaryEmail/service.ts";
 import { MIN_GROUP } from "../admin/analytics.ts";
 import { parseSegment, resolveSegment, usesVaultDetails, type SegmentDefinition } from "./audience.ts";
 import { blocksToText, collectLinks, renderDesignedEmail, validateBlocks, type EmailBlock } from "./emailBlocks.ts";
+import { resendFetch } from "../email/resendFetch.ts";
 
 /**
  * Offer campaigns (owner, 5–6 Dec 2026).
@@ -210,7 +211,7 @@ export async function sendCampaign(client: SupabaseClient, accounts: Account[], 
           offerPageUrl: `${base}/offers/${row.page_token}`, links: links.map((link) => ({ label: link.label, href: `${base}/o/${link.token}` })),
           unsubscribeUrl, settingsUrl: `${base}/account/marketing-preference`,
         });
-      const response = await fetch("https://api.resend.com/emails", {
+      const response = await resendFetch({
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `lf-offer/${row.id}/${account.id}` },
         body: JSON.stringify({ from, to: [account.email], subject: message.subject, text: message.text, html: message.html, headers: message.headers }),
@@ -264,7 +265,7 @@ export async function sendTestEmail(client: SupabaseClient, input: { campaignId:
       unsubscribeUrl: `${base}/account/marketing-preference`, settingsUrl: `${base}/account/marketing-preference`,
     })
     : renderOfferEmail({ subject: row.subject, heading: row.heading, body: row.body_text, imageUrl: publicImageUrl(row.image_path), logoUrl: publicImageUrl(provider.logo_path), providerName: provider.name, offerPageUrl: `${base}/offers/${row.page_token}`, links: links.map((link) => ({ label: link.label, href: `${base}/o/${link.token}` })), unsubscribeUrl: `${base}/account/marketing-preference`, settingsUrl: `${base}/account/marketing-preference` });
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await resendFetch({
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from: validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? "")), to: [input.toEmail], subject: `[Test] ${row.subject}`, text: message.text, html: message.html }),

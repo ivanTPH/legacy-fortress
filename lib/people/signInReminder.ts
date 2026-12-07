@@ -8,6 +8,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { validateStagingSender } from "../auth/sendEmailHook.ts";
 import { isDeliverableAddress } from "../email/deliverable.ts";
+import { resendFetch } from "../email/resendFetch.ts";
 
 export const REMINDER_EVENT = "sign_in_reminder_sent";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -48,7 +49,7 @@ export async function sendSignInReminder(admin: SupabaseClient, ownerUserId: str
   if (!apiKey) return { ok: false, status: 503, error: "Email isn't set up here yet." };
   const from = validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? ""));
   const message = renderSignInReminder(base);
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await resendFetch({
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `lf-sign-in-reminder/${contactId}/${now.toISOString().slice(0, 10)}` },
     body: JSON.stringify({ from, to: [email], subject: message.subject, text: message.text, html: message.html }),
