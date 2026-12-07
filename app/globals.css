@@ -8391,3 +8391,15 @@ a.lf-pp-item:hover { background: var(--lf-interaction-hover, #F6EFEA); }
 .lf-sg-was { color: var(--lf-text-secondary); font-size: 14px; }
 .lf-linked-people-joint-offer { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--lf-border); border-radius: 12px; margin: 4px 0 8px; }
 .lf-linked-people-joint-offer p { margin: 0; }
+
+/* Two-step sign-in prompt (7 Dec 2026): large, plain and calm for older account holders. */
+.lf-second-step { display: grid; gap: 14px; }
+.lf-second-step-title { margin: 0; font-size: 1.35rem; }
+.lf-second-step p { margin: 0; font-size: 1.05rem; line-height: 1.5; }
+.lf-second-step-main { min-height: 52px; font-size: 1.05rem; width: 100%; }
+.lf-second-step-field { display: grid; gap: 6px; font-weight: 600; }
+.lf-second-step-field input { min-height: 52px; font-size: 1.5rem; letter-spacing: 0.3em; text-align: center; border-radius: 10px; border: 1px solid var(--lf-border, #d9cfc7); }
+.lf-second-step form { display: grid; gap: 12px; }
+.lf-second-step-message { color: var(--lf-text-muted, #5f5550); }
+.lf-second-step-other { display: grid; gap: 8px; border-top: 1px solid var(--lf-border, #e6ddd5); padding-top: 12px; }
+.lf-second-step-other .lf-secondary-btn { min-height: 48px; }

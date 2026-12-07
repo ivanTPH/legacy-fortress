@@ -940,3 +940,11 @@ Isolated branch `feat/v5-2-interface-consolidation` starts at verified TEST `57e
 - All app email now goes through `lib/email/resendFetch.ts`.
 - Synthetic test-pack people use `@testpack.example.test`. On TEST only, when `TEST_EMAIL_REDIRECT_TO` (a real inbox, set by the owner in Coolify) is present, email to those addresses goes to that inbox, plus-addressed per person, with the synthetic address at the start of the subject.
 - Every other address, real or test, is unchanged. Off whenever any environment marker says production.
+
+### Two-step sign-in for account holders (7 December, owner approved)
+- `lib/auth/secondStep.ts` + `components/auth/SecondStepPrompt.tsx`: at sign-in, face or fingerprint (passkey) first where the device can, then an authenticator-app code, then a text-message code.
+- Settings › Security: passkey row shows how many devices; new "Codes by text message" row (`TextCodesPanel`), shown only when `NEXT_PUBLIC_TEXT_CODES_ENABLED=true`.
+- Staff and partner access: a passkey now counts as the second step as well as an app code; a text code never does (`tokenAssurance`).
+- Passwords: minimum 12 characters in sign-up, reset and change; no forced character rules.
+- Owner settings in Coolify (TEST first): passkeys need `NEXT_PUBLIC_PASSKEYS_ENABLED=true` plus GoTrue WebAuthn MFA enrol/verify switched on; text codes need an SMS provider and GoTrue phone MFA enrol/verify switched on; GoTrue minimum password length 12.
+- Still to do: printable recovery codes (needs a database change for approval), and the "Protect your vault" prompt after sign-up.

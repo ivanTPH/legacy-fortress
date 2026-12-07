@@ -42,8 +42,8 @@ export default function SignUpForm({
       setError("Use the email address that received this invitation.");
       return;
     }
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
+    if (password.length < 12) {
+      setError("Password must be at least 12 characters. Three random words work well.");
       return;
     }
 
@@ -135,7 +135,7 @@ export default function SignUpForm({
             placeholder="Create a strong password"
             type={showPassword ? "text" : "password"}
             autoComplete="new-password"
-            aria-invalid={Boolean(error && password.length < 8)}
+            aria-invalid={Boolean(error && password.length < 12)}
             style={{ paddingRight: 44 }}
           />
           <button
