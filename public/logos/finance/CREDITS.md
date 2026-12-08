@@ -38,3 +38,5 @@ Everyday services (25 Nov 2026): 62 energy and water suppliers, broadband and mo
 Cards (27 Nov 2026): Blue Light Card, Defence Discount Service, TOTUM, Railcard, One4all and Love2shop use their official UK App Store icons (public/logos/apps).
 
 Charities (8 Dec 2026): British Red Cross, Guide Dogs, Médecins Sans Frontières and the National Trust use the official app icons from their UK App Store listings (public/logos/apps/charity-*.png). Other charities show a tile in their colour with their initial. Listed in lib/wishes/charities.mjs.
+
+Funeral plans and pet insurance (8 Dec 2026): Co-op Funeralcare (the Co-op app), ManyPets and Agria use their official UK App Store icons (public/logos/apps). Other funeral plan providers and pet insurers have no matching app and show a tile with their initial. Search record: docs/assets/provider-icons.json.
