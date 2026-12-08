@@ -21,8 +21,8 @@ test("webhook signatures are checked against the raw body, the secret and the ti
 });
 
 test("prices, trial and sandbox detection match the plans report", () => {
-  assert.equal(PREMIUM_PRICES.month.amount, 399);
-  assert.equal(PREMIUM_PRICES.year.amount, 3900);
+  assert.equal(PREMIUM_PRICES.month.amount, 495);
+  assert.equal(PREMIUM_PRICES.year.amount, 4950);
   assert.equal(TRIAL_DAYS, 14);
   const saved = process.env.STRIPE_SECRET_KEY;
   process.env.STRIPE_SECRET_KEY = "";
@@ -62,9 +62,10 @@ test("Free is 2 of each type, 6 records and 1 person, enforced by the database a
   assert.match(migration, /PLAN_LIMIT_RECORDS_TYPE/);
   assert.match(migration, /PLAN_LIMIT_INVITATIONS/);
   assert.match(migration, /invitation_status IN \('pending', 'accepted'\)/);
-  assert.match(read("lib/accountPlan.ts"), /STARTER_RECORD_LIMIT = 6;[\s\S]*STARTER_INVITATION_LIMIT = 1;/);
+  assert.match(read("lib/accountPlan.ts"), /STARTER_RECORD_LIMIT = 0;[\s\S]*STARTER_INVITATION_LIMIT = 0;/);
+  assert.match(read("supabase/migrations/20261208100000_paid_own_vault.sql"), /record_limit := 0; NEW\.invitation_limit := 0;/);
   assert.match(read("lib/contacts/sendContactInvite.ts"), /PLAN_LIMIT_INVITATIONS/);
-  assert.match(read("app/(app)/account/billing/page.tsx"), /2 of each kind of record, up to 6 in all/);
+  assert.match(read("app/(app)/account/billing/page.tsx"), /Your own vault needs a subscription/);
 });
 
 test("Free shares nothing now and has one nominee; each limit opens its Premium sheet", async () => {

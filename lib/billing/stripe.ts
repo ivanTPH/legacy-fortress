@@ -9,8 +9,10 @@ import { isUatEnvironment } from "../environment/appEnvironment.ts";
  * Plans change only from verified Stripe events (see applySubscription), never from the browser.
  */
 export const PREMIUM_PRICES = {
-  month: { lookupKey: "lf_premium_monthly", amount: 399, label: "£3.99 a month" },
-  year: { lookupKey: "lf_premium_yearly", amount: 3900, label: "£39 a year" },
+  // £4.95 / £49.50 from 8 Dec 2026 (owner). New lookup keys: Stripe prices can't change, and anyone already on
+  // the earlier £3.99 / £39 prices keeps them.
+  month: { lookupKey: "lf_premium_monthly_495", amount: 495, label: "£4.95 a month" },
+  year: { lookupKey: "lf_premium_yearly_4950", amount: 4950, label: "£49.50 a year" },
 } as const;
 export type BillingInterval = keyof typeof PREMIUM_PRICES;
 /** +100 documents for Premium members (owner decision 3 Nov 2026). Same interval as their plan. */
@@ -147,7 +149,7 @@ export async function applySubscription(admin: SupabaseClient, subscription: Str
     trial_ends_at: subscription.trial_end ? new Date(subscription.trial_end * 1000).toISOString() : null,
     cancel_at_period_end: Boolean(subscription.cancel_at_period_end),
     document_packs: documentPacks,
-    monthly_charge: premium ? (interval === "year" ? 3.25 : 3.99) : 0,
+    monthly_charge: premium ? (interval === "year" ? 4.13 : 4.95) : 0,
     ...(subscription.trial_end ? { trial_used_at: new Date().toISOString() } : {}),
     updated_at: new Date().toISOString(),
   }).eq("user_id", userId);

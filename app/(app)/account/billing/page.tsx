@@ -6,6 +6,7 @@ import { SettingsPageShell } from "../../components/settings/SettingsPrimitives"
 import Icon from "../../../../components/ui/Icon";
 import { loadBillingStatus, openBillingPortal, startCheckout, type BillingStatus, stayOnFreeAfterPartner } from "../../../../lib/billing/client";
 import DocumentAllowanceNote from "../../../../components/billing/DocumentAllowanceNote";
+import { PRICE_LABELS, priceLabel } from "../../../../lib/billing/prices";
 
 /**
  * Settings › Billing (plans report, 3 Nov 2026). Shows the plan the server holds; upgrading opens Stripe Checkout
@@ -86,19 +87,18 @@ function BillingPageContent() {
             {partnerPremium ? <p className="lf-billing-muted">Your organisation pays for your Premium, so there’s nothing for you to pay. If its arrangement ends, you’ll be told and can choose Free or Premium; nothing you’ve saved is deleted.</p> : null}
             <p className="lf-billing-muted">
               {status?.status === "trialing" && status.trialEndsAt ? `Your free trial ends on ${formatDate(status.trialEndsAt)}. ` : ""}
-              {status?.cancelAtPeriodEnd ? `Premium ends on ${formatDate(status.renewsAt)}; you'll then move to Free and nothing is deleted.` : status?.renewsAt ? `${status.interval === "year" ? "£39 a year" : "£3.99 a month"}, next payment ${formatDate(status.renewsAt)}.` : ""}
+              {status?.cancelAtPeriodEnd ? `Premium ends on ${formatDate(status.renewsAt)}; you'll then move to Free and nothing is deleted.` : status?.renewsAt ? `${priceLabel(status.interval === "year" ? "year" : "month")}, next payment ${formatDate(status.renewsAt)}.` : ""}
             </p>
             {status?.status === "past_due" ? <p className="lf-billing-warn">Your last payment didn’t go through. Update your card to keep Premium.</p> : null}
             {partnerPremium ? null : <button type="button" className="lf-sg-secondary" disabled={Boolean(busy) || !status?.canManage} onClick={() => void manage()}>{busy === "manage" ? "Opening…" : "Manage subscription"}</button>}
             {partnerPremium ? null : <p className="lf-billing-muted">Change card, switch between monthly and yearly, see invoices or cancel.</p>}
           </> : <>
-            <div className="lf-billing-plan"><strong>Free</strong></div>
+            <div className="lf-billing-plan"><strong>Free – helping someone else</strong></div>
             <ul className="lf-billing-list">
-              <li>2 of each kind of record, up to 6 in all</li>
-              <li>Up to 10 documents (a multi-page PDF counts once)</li>
-              <li>1 person nominated to receive your Vault after your death</li>
-              <li>Wills, Power of Attorney, executors and release to your family</li>
+              <li>See and help with the records someone has shared with you, as their executor, attorney or trusted person</li>
               <li>ID checks, two-step sign-in and an audit trail</li>
+              <li>Your own vault needs a subscription: {PRICE_LABELS.month}, or {PRICE_LABELS.year} – starting with 14 days free</li>
+              <li>Anything you saved before stays yours to see; adding more needs a subscription</li>
             </ul>
           </>}
         </div>
@@ -119,8 +119,8 @@ function BillingPageContent() {
             <li>Full record history, weekly summaries and priority support</li>
           </ul>
           <div className="lf-premium-options" role="radiogroup" aria-label="Billing period">
-            <button type="button" role="radio" aria-checked={interval === "month"} className={interval === "month" ? "is-selected" : ""} onClick={() => setInterval("month")}><span><strong>Monthly</strong><small>£3.99 a month</small></span><span className="lf-premium-dot" aria-hidden="true" /></button>
-            <button type="button" role="radio" aria-checked={interval === "year"} className={interval === "year" ? "is-selected" : ""} onClick={() => setInterval("year")}><span><strong>Yearly · 2 months free</strong><small>£39 a year</small></span><span className="lf-premium-dot" aria-hidden="true" /></button>
+            <button type="button" role="radio" aria-checked={interval === "month"} className={interval === "month" ? "is-selected" : ""} onClick={() => setInterval("month")}><span><strong>Monthly</strong><small>{PRICE_LABELS.month}</small></span><span className="lf-premium-dot" aria-hidden="true" /></button>
+            <button type="button" role="radio" aria-checked={interval === "year"} className={interval === "year" ? "is-selected" : ""} onClick={() => setInterval("year")}><span><strong>{PRICE_LABELS.yearNote}</strong><small>{PRICE_LABELS.year}</small></span><span className="lf-premium-dot" aria-hidden="true" /></button>
           </div>
           <p className="lf-billing-muted">{status?.trialAvailable ? "14 days free. " : ""}Prices include VAT. Cancel any time.</p>
           <button type="button" className="lf-premium-primary" disabled={Boolean(busy) || status?.mode === "not_configured" || status?.mode === "live_blocked"} onClick={() => void upgrade()}>{busy === "upgrade" ? "Opening secure payment…" : status?.trialAvailable ? "Start free trial" : "Upgrade to Premium"}</button>

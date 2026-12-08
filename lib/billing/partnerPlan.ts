@@ -14,7 +14,8 @@ import { resendFetch } from "../email/resendFetch.ts";
  *   plan_source "partner_ended"  back on Free after a partner seat ended; the member hasn't chosen yet
  *   plan_source "stripe"         the member pays; never changed here
  */
-const FREE = { account_plan: "starter", plan_status: "active", record_limit: 6, invitation_limit: 1, monthly_charge: 0, trial_ends_at: null };
+// After a partner seat ends: everything saved stays and can be read; adding needs a subscription (owner, 8 Dec 2026).
+const FREE = { account_plan: "starter", plan_status: "active", record_limit: 0, invitation_limit: 0, monthly_charge: 0, trial_ends_at: null };
 
 type Profile = { user_id: string; account_plan: string | null; plan_source: string | null; plan_status: string | null };
 
