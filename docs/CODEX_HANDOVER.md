@@ -960,3 +960,10 @@ Isolated branch `feat/v5-2-interface-consolidation` starts at verified TEST `57e
 - Charity list with registered numbers in `lib/wishes/charities.mjs`; official App Store icons for the four whose icon is their own mark (`lib/wishes/charityLogos.mjs`), coloured tiles for the rest.
 - Will cross-check (`lib/wishes/willCheck.ts`, `/api/wishes/will-check`, and automatically when a Will is read): each gift/pet record keeps only `will_check` found/not_found; Will text is never stored.
 - 10%-to-charity Inheritance Tax note on the gifts summary. The `npm run design:check` failure ("Finances uses the shared area section card") predates this work.
+
+### Partner links and branding (8 December, owner approved; migration awaiting sha approval)
+- Migration `20261208110000_partner_links_and_branding.sql`: `partner_brands`, `partner_referral_codes`, `partner_referrals` (server only). Trigger: an attributed customer stays attributed and only moves with admin + reason.
+- `/p/<code>` sets a 90-day first-party cookie and opens `/join/<code>` (partner look). The next signed-in load records the referral (`/api/partners/me`); the first paid Stripe subscription (status active, not trial) locks it (`lockReferralOnPayment` in `applySubscription`).
+- In-app: `PartnerBrandBadge` (sidebar + mobile) applies validated colours (`--lf-primary-bg`, `--lf-link`, `--lf-focus`, `--lf-tint-icon`) and icon style; data and functions unchanged.
+- Admin › Partners › Branding and links (`/admin/partner-branding`): logo upload (offer-images bucket, `partners/` folder), colours with 4.5:1 contrast checks, icon style, welcome text, live preview, publish/take down, links, counts-only report with banded commission, audited customer move.
+- Not yet: partner branding in emails, and per-partner commission tiers (all partners use the standard bands).
