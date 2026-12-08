@@ -37,6 +37,9 @@ test.beforeAll(async () => {
   const enterprise = await createUser("enterprise");
   const personal = await createUser("personal");
   await seedCompletedPersonalOnboarding(personal.id);
+  // Own vaults need a subscription since 8 Dec 2026: the synthetic owner gets a manual Premium plan (TEST only), as the vault-access acceptance does.
+  const premium = await adminClient.from("billing_profiles").upsert({ user_id: personal.id, account_plan: "premium", plan_status: "active", plan_source: "manual" }, { onConflict: "user_id" });
+  if (premium.error) throw premium.error;
   await createUser("signout"); // users[3]: only for the "Sign out on every device" support action (20 Nov 2026)
   // Offers check: created before any Admin page loads, because the account list is cached for a minute.
   await seedOfferRecipients(10);
