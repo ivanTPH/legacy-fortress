@@ -226,7 +226,7 @@ async function createBankRecord(page) {
     throw new Error("Bank record persisted, but the staging vault-docs storage bucket is missing so attachment upload failed.");
   }
   try {
-    await page.getByText(/HSBC — Current Account/i).first().waitFor();
+    await page.getByText(/HSBC/i).first().waitFor();
   } catch (error) {
     const bodyText = await page.locator("body").innerText();
     throw new Error(`Saved bank record was not visible after save. url=${page.url()} body=${bodyText.slice(0, 2000)}`, { cause: error });

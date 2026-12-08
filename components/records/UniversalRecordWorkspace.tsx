@@ -3675,7 +3675,10 @@ export default function UniversalRecordWorkspace({
     const provider =
       findProviderByKey(row.provider_key, catalog) ??
       detectProvider(providerInput, catalog);
-    const primaryRecordTitle = String(row.title ?? "").trim() || "Untitled record";
+    // Banks show the bank's name; the account type sits on the line below (owner, 8 Dec 2026). Older titles
+    // were saved as "Barclays — Savings account", so the type is dropped from those here too.
+    const rawRecordTitle = String(row.title ?? "").trim();
+    const primaryRecordTitle = (isBankCategory ? (String(row.provider_name ?? "").trim() || rawRecordTitle.split(" — ")[0].trim()) : rawRecordTitle) || "Untitled record";
     const canonicalPropertyAsset =
       isCanonicalProperty
         ? readCanonicalPropertyAsset({

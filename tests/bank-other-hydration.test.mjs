@@ -97,7 +97,7 @@ test("bank other display prefers custom text and hides raw token", () => {
 
   assert.equal(row.account_type, "other_bank_account");
   assert.equal(row.account_type_other, "Offset savings account");
-  assert.equal(row.title, "Local Bank — Offset Savings Account");
+  assert.equal(row.title, "Local Bank");
   assert.doesNotMatch(row.title, /other_bank_account/);
 });
 

@@ -63,6 +63,18 @@ const possessionTiles: CanonicalAssetOverviewTile[] = [
     match: (row) => metadataToken(row, "category", "possession_category") === "collectibles",
   },
   {
+    // Pets (owner, 8 Dec 2026): their own page with carer, care notes and the Will check.
+    key: "pets",
+    title: "Pets",
+    description: "Who looks after your pets, and how they like to be cared for.",
+    href: "/personal/pets",
+    addHref: "/personal/pets?add=1",
+    icon: "pets",
+    sectionKey: "personal",
+    categoryKey: "pets",
+    match: () => true,
+  },
+  {
     key: "other-possession",
     title: "Other possession",
     description: "Add your own possession type when it does not fit another category.",

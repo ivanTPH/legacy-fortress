@@ -191,8 +191,9 @@ export function buildCanonicalBankEditSeed(source: BankAssetSource): CanonicalBa
 export function buildBankDisplayName(providerName: string | null | undefined, accountType: string | null | undefined, fallbackTitle?: string | null) {
   const provider = readString(providerName);
   const type = formatBankAccountType(accountType);
-  if (provider && type) return `${provider} — ${type}`;
+  // The bank's name alone; the account type shows on its own line (owner, 8 Dec 2026).
   if (provider) return provider;
+  if (type) return type;
   return readString(fallbackTitle) || "Untitled bank account";
 }
 
