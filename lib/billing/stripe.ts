@@ -1,4 +1,5 @@
 import { hasActivePartnerSeat } from "./partnerPlan.ts";
+import { lockReferralOnPayment } from "../partners/referrals.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isUatEnvironment } from "../environment/appEnvironment.ts";
@@ -152,6 +153,8 @@ export async function applySubscription(admin: SupabaseClient, subscription: Str
     updated_at: new Date().toISOString(),
   }).eq("user_id", userId);
   if (update.error) throw new Error(update.error.message);
+  // A partner link becomes final with the first paid subscription (trials don't count) – owner, 8 Dec 2026.
+  if (subscription.status === "active") await lockReferralOnPayment(admin, userId).catch(() => null);
   return { applied: true, userId, premium };
 }
 

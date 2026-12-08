@@ -52,6 +52,8 @@ export const PLATFORM_ADMIN_NAVIGATION: AdminNavigationGroup[] = [
     items: [
       { key: "organisations", label: "Partners", href: "/admin/organisations", icon: "domain", tabs: [
         { key: "organisations", label: "Organisations", href: "/admin/organisations", capability: "organisation:view" },
+        // Partner branding and links (owner, 8 Dec 2026).
+        { key: "partner-branding", label: "Branding and links", href: "/admin/partner-branding", capability: "organisation:view" },
         { key: "licences", label: "Licences", href: "/admin/licences", capability: "licence:view" },
       ] },
     ],

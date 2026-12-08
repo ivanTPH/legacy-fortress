@@ -34,6 +34,7 @@ import WorkspaceSwitcher from "../../components/navigation/WorkspaceSwitcher";
 import FounderTestLauncher, { useFounderTestLauncherAccess } from "../../components/navigation/FounderTestLauncher";
 import WorkspaceAccountLinks from "../../components/navigation/WorkspaceAccountLinks";
 import PremiumSheet from "../../components/billing/PremiumSheet";
+import PartnerBrandBadge from "../../components/partners/PartnerBrand";
 import { DEMO_EXPERIENCE_LABEL, DEMO_EXPERIENCE_SUBLABEL, isDemoSessionUser } from "../../lib/demo/config";
 import {
   canViewPath,
@@ -1052,6 +1053,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 governanceContext="Sidebar workspace selector · role-aware workspace switch"
               />
             </div>
+            <PartnerBrandBadge />
           </div>
 
           <SidebarPrimary
@@ -1306,6 +1308,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
         ) : null}
 
         <main className="lf-main-content">
+          <PartnerBrandBadge variant="mobile" />
           {signOutError ? <p role="alert" className="lf-signout-error">{signOutError}</p> : null}
           <div className="lf-page-content">
           {isDemoExperience ? (
