@@ -8404,3 +8404,36 @@ a.lf-pp-item:hover { background: var(--lf-interaction-hover, #F6EFEA); }
 .lf-second-step-other { display: grid; gap: 8px; border-top: 1px solid var(--lf-border, #e6ddd5); padding-top: 12px; }
 .lf-second-step-other .lf-secondary-btn { min-height: 48px; }
 .lf-recovery-codes { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.15rem; line-height: 1.9; margin: 0; padding-left: 1.6em; columns: 2; }
+
+/* Pets and Gifts to charity (8 Dec 2026). */
+.lf-wishes-page { display: grid; gap: 16px; }
+.lf-wishes-guidance { background: var(--lf-surface-muted, #f7f1ec); border-radius: 12px; padding: 12px 16px; line-height: 1.5; }
+.lf-wishes-guidance p, .lf-wishes-summary p { margin: 0; }
+.lf-wishes-summary { display: grid; gap: 6px; border: 1px solid var(--lf-border, #e6ddd5); border-radius: 12px; padding: 12px 16px; }
+.lf-wishes-form { display: grid; gap: 14px; border: 1px solid var(--lf-border, #e6ddd5); border-radius: 12px; padding: 16px; max-width: 640px; }
+.lf-wishes-field { display: grid; gap: 6px; font-weight: 600; }
+.lf-wishes-field em { font-style: normal; font-weight: 500; font-size: .8rem; color: var(--lf-text-secondary, #6b5f58); margin-left: 6px; }
+.lf-wishes-field input, .lf-wishes-field select, .lf-wishes-field textarea { min-height: 44px; font: inherit; font-weight: 400; border: 1px solid var(--lf-border-control, #d9cfc7); border-radius: 10px; padding: 8px 12px; background: var(--lf-surface, #fff); }
+.lf-wishes-field small { font-weight: 400; color: var(--lf-text-secondary, #6b5f58); }
+.lf-wishes-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.lf-wishes-remove { margin-left: auto; color: var(--lf-status-error-text, #a3261b); }
+.lf-wishes-message { color: var(--lf-status-error-text, #a3261b); margin: 0; }
+.lf-wishes-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.lf-wishes-card { border: 1px solid var(--lf-border, #e6ddd5); border-radius: 12px; padding: 14px 16px; display: grid; gap: 8px; justify-items: start; }
+.lf-wishes-card-main { display: grid; gap: 2px; }
+.lf-wishes-card-row { display: flex; gap: 12px; align-items: center; }
+.lf-wishes-card-row > span { display: grid; gap: 2px; }
+.lf-wishes-card-title { font-size: 1.05rem; }
+.lf-wishes-card-sub { color: var(--lf-text-secondary, #6b5f58); font-size: .92rem; }
+.lf-wishes-will { display: flex; gap: 6px; align-items: center; margin: 0; font-size: .92rem; }
+.lf-wishes-will-ok { color: var(--lf-status-success-text, #23663a); }
+.lf-wishes-will-warn { color: var(--lf-status-pending-text, #8a5a00); }
+.lf-wishes-will-muted { color: var(--lf-text-secondary, #6b5f58); }
+.lf-wishes-empty { display: grid; gap: 10px; justify-items: start; }
+.lf-charity-picks { display: grid; gap: 6px; }
+.lf-charity-pick { display: flex; gap: 10px; align-items: center; text-align: left; border: 1px solid var(--lf-border, #e6ddd5); border-radius: 10px; padding: 8px 10px; background: var(--lf-surface, #fff); font: inherit; cursor: pointer; }
+.lf-charity-pick span { display: grid; }
+.lf-charity-pick small { color: var(--lf-text-secondary, #6b5f58); font-weight: 400; }
+.lf-charity-pick:hover { background: #F6EFEA; }
+.lf-charity-pick.is-selected { box-shadow: 0 0 0 2px #8C4A32; }
+.lf-wishes-check { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }

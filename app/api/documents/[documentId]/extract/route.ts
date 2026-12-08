@@ -9,6 +9,7 @@ import { extractBankStatementCandidate } from "@/lib/documents/bankStatementExtr
 import { matchBankStatementToAuthorisedAccounts } from "@/lib/documents/bankStatementMatching";
 import { buildBankAccountFinding } from "@/lib/documents/extraction/bankFinding";
 import { findExpiryDate, findWillDate } from "@/lib/documents/extraction/documentDates";
+import { checkWishesAgainstText, normaliseWillText } from "@/lib/wishes/willCheck";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -124,6 +125,11 @@ export async function POST(request: Request, context: { params: Promise<{ docume
       });
       account = buildBankAccountFinding(statement, matchBankStatementToAuthorisedAccounts(statement, user.id, records), record.id);
     }
+  }
+
+  // A new or updated Will: check gifts to charity and pet carers against it (results only, no text kept).
+  if (section === "legal" && category === "wills") {
+    await checkWishesAgainstText(admin, user.id, normaliseWillText(read.pages)).catch(() => null);
   }
 
   // A Will's signing date or an ID document's expiry: returned to the owner to confirm, never stored here.
