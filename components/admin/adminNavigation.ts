@@ -32,6 +32,7 @@ export const PLATFORM_ADMIN_NAVIGATION: AdminNavigationGroup[] = [
         { key: "users", label: "Customers", href: "/admin/users", capability: "users:lookup" },
         // Offers (owner, 5 Dec 2026): counts-only audiences, sent only to people who chose to receive offers.
         { key: "offers", label: "Offers", href: "/admin/offers", capability: "partner.campaign.manage" },
+        { key: "plan-notice", label: "Free plan notice", href: "/admin/plan-notice", capability: "users:lookup" },
       ] },
       { key: "invitations", label: "Invitations and help", href: "/admin/invitations", icon: "forward_to_inbox", tabs: [
         { key: "invitations", label: "Invitations", href: "/admin/invitations", capability: "support:read" },

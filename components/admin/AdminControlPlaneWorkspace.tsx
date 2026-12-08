@@ -14,6 +14,7 @@ import AdminWorkspaceShell from "@/components/admin/AdminWorkspaceShell";
 import AdminLegalAuthorities from "@/components/admin/AdminLegalAuthorities";
 import AdminOffers from "@/components/admin/AdminOffers";
 import AdminPartnerBranding from "@/components/admin/AdminPartnerBranding";
+import AdminPlanNotice from "@/components/admin/AdminPlanNotice";
 import ProbateReleasePanel from "@/components/admin/ProbateReleasePanel";
 import IdentityReviewCompare from "@/components/admin/IdentityReviewCompare";
 import AssignReviewer from "@/components/admin/AssignReviewer";
@@ -52,6 +53,7 @@ type AdminControlPlaneSection =
   | "authority-detail"
   | "offers"
   | "partner-branding"
+  | "plan-notice"
   | "support"
   | "audit"
   | "system-health"
@@ -568,6 +570,11 @@ const PAGE_COPY: Record<AdminControlPlaneSection, { title: string; eyebrow: stri
     title: "Powers of Attorney",
     eyebrow: "Checks",
     description: "Check authorities owners record. The attorney’s identity, the authority and whether it can be used now are separate checks. Only Activate opens records.",
+  },
+  "plan-notice": {
+    title: "Free plan notice",
+    eyebrow: "Customers",
+    description: "Tell customers still on the free plan that their own vault will need Premium, with 30 days’ notice. Counts only.",
   },
   "partner-branding": {
     title: "Partner branding",
@@ -1294,6 +1301,7 @@ export default function AdminControlPlaneWorkspace({
         {section === "access" || section === "probate" || section === "probate-detail" ? renderProbate(probateCases, estateOperations, resourceId, capabilities, probateDecisionNotes, setProbateDecisionNotes, probateActionLoading, probateEvidenceLoading, runProbateCaseAction, openProbateEvidence, section === "access" ? "Access and estate cases" : "Probate queue") : null}
         {section === "offers" ? <AdminOffers authFetch={authFetch} /> : null}
         {section === "partner-branding" ? <AdminPartnerBranding authFetch={authFetch} /> : null}
+        {section === "plan-notice" ? <AdminPlanNotice authFetch={authFetch} /> : null}
         {section === "authorities" || section === "authority-detail" ? <AdminLegalAuthorities key={includeTestAccounts ? "with-tests" : "customers"} authFetch={authFetch} resourceId={section === "authority-detail" ? resourceId : null} capabilities={capabilities} /> : null}
         {section === "audit" ? renderAudit(auditEvents, auditFilter, setAuditFilter) : null}
         {section === "system-health" ? renderSystemHealth(health, metrics, support) : null}

@@ -8492,3 +8492,12 @@ a.lf-pp-item:hover { background: var(--lf-interaction-hover, #F6EFEA); }
 .lf-pb-report th, .lf-pb-report td { text-align: left; padding: 8px; border-bottom: 1px solid var(--lf-border, #e6ddd5); }
 .lf-pb-links p, .lf-pb-report p, .lf-pb-move p { margin: 0; }
 .lf-pb-move { max-width: 560px; }
+/* Admin → Free plan notice (8 Dec 2026) */
+.lf-admin-plan-notice { display: grid; gap: 16px; max-width: 760px; }
+.lf-admin-plan-notice-counts { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin: 0; }
+.lf-admin-plan-notice-counts div { background: var(--lf-surface, #fff); border: 1px solid var(--lf-border, #E7DED6); border-radius: 12px; padding: 14px 16px; }
+.lf-admin-plan-notice-counts dt { font-size: 0.85rem; color: var(--lf-muted, #6B625C); }
+.lf-admin-plan-notice-counts dd { margin: 4px 0 0; font-size: 1.4rem; font-weight: 600; }
+/* Personal Vault → free plan notice banner (8 Dec 2026) */
+.lf-plan-notice { display: flex; gap: 12px; align-items: flex-start; border: 1px solid #E7C9B8; background: #FBF4EF; border-radius: 12px; padding: 14px 16px; margin: 0 0 16px; }
+.lf-plan-notice p { margin: 4px 0 10px; }
