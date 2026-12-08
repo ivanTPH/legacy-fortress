@@ -1531,6 +1531,11 @@ export default function UniversalRecordWorkspace({
         if (prefill.sort_code) nextForm.country = "UK";
       }
     }
+    // "Add a funeral plan" from Funeral & wishes opens Insurance with the policy type chosen.
+    if (sectionKey === "finances" && categoryKey === "insurance") {
+      const policyType = canonicalizeCategoryTypeValue("finances", "insurance", searchParams.get("policyType") ?? "");
+      if (policyType && INSURANCE_SELECT_OPTIONS.some((option) => option.value === policyType)) nextForm.policy_type = policyType;
+    }
     if (isCanonicalDigital) {
       const digitalType = searchParams.get("digitalType") ?? "";
       const hasDigitalType = DIGITAL_FORM_CONFIG?.fields

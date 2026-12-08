@@ -6,6 +6,7 @@ import {
   DashboardIcon,
   DigitalIcon,
   DocumentIcon,
+  FuneralWishesIcon,
   HelpIcon,
   PossessionsIcon,
   SettingsIcon,
@@ -81,10 +82,23 @@ export const APP_ROUTE_MANIFEST: AppRouteNode[] = [
       { id: "legal-trusts", label: "Trusts", path: "/legal/trusts", vaultSubsectionKey: "legal_trusts", enabled: on },
       { id: "legal-poa", label: "Power of Attorney", path: "/legal/power-of-attorney", vaultSubsectionKey: "legal_power_of_attorney", enabled: on },
       { id: "legal-identity", label: "Identity documents", path: "/identity-documents", vaultSubsectionKey: "legal_identity_documents", enabled: on },
-      { id: "legal-wishes", label: "Personal wishes", path: "/personal/wishes", vaultSubsectionKey: "personal_wishes", enabled: on },
-      { id: "legal-pets", label: "Pets", path: "/personal/pets", vaultSubsectionKey: "personal_wishes", enabled: on },
-      { id: "legal-charity-gifts", label: "Gifts to charity", path: "/personal/charity-gifts", vaultSubsectionKey: "personal_wishes", enabled: on },
       { id: "legal-other", label: "Other legal documents", path: "/legal/other-legal-documents", vaultSubsectionKey: "legal_other_legal_documents", enabled: on },
+    ],
+  },
+  {
+    // Funeral & wishes (owner, 8 Dec 2026): one place for the funeral and personal wishes. Each record is stored once
+    // (a funeral plan stays a policy under Insurance, pets stay under Possessions) and simply shows here too.
+    id: "funeral-wishes",
+    label: "Funeral & wishes",
+    path: "/funeral-wishes",
+    icon: <FuneralWishesIcon />,
+    enabled: on,
+    children: [
+      { id: "funeral-wishes-funeral", label: "Funeral wishes", path: "/legal/funeral-wishes", enabled: on },
+      { id: "funeral-wishes-plan", label: "Funeral plan", path: "/finances/insurance", enabled: on },
+      { id: "funeral-wishes-personal", label: "Personal wishes", path: "/personal/wishes", vaultSubsectionKey: "personal_wishes", enabled: on },
+      { id: "funeral-wishes-charity", label: "Gifts to charity", path: "/personal/charity-gifts", enabled: on },
+      { id: "funeral-wishes-pets", label: "Pets", path: "/personal/pets", enabled: on },
     ],
   },
   {
