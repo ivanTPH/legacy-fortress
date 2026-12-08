@@ -53,6 +53,8 @@ type Props = {
   renderSummary?: (rows: WishRow[]) => ReactNode;
   formExtras?: (form: Record<string, string>, setValue: (key: string, value: string) => void) => ReactNode;
   validate?: (form: Record<string, string>) => string | null;
+  /** Extra tools above the list, e.g. "Find gifts in my Will"; startAddWith opens the add form filled in. */
+  tools?: (startAddWith: (values: Record<string, string>) => void) => ReactNode;
 };
 
 export default function WishesRecordsWorkspace(props: Props) {
@@ -114,6 +116,9 @@ export default function WishesRecordsWorkspace(props: Props) {
   function startAdd() {
     setForm({}); setEditing("new"); setMessage("");
   }
+  function startAddWith(values: Record<string, string>) {
+    setForm(values); setEditing("new"); setMessage("");
+  }
   function startEdit(row: WishRow) {
     const values: Record<string, string> = {};
     for (const field of props.fields) values[field.key] = String(row.metadata[field.key] ?? "");
@@ -165,6 +170,7 @@ export default function WishesRecordsWorkspace(props: Props) {
       action={readOnly || editing ? undefined : <button type="button" className="lf-primary-btn" onClick={startAdd}><Icon name="add" size={18} /> {props.addLabel}</button>} />
     <div className="lf-wishes-guidance">{props.guidance}</div>
     {props.renderSummary && rows.length ? props.renderSummary(rows) : null}
+    {!readOnly && !editing && props.tools ? props.tools(startAddWith) : null}
     {!readOnly && rows.length ? <div className="lf-wishes-check"><button type="button" className="lf-secondary-btn" disabled={checking} onClick={() => void checkWill()}>{checking ? "Checking your Will…" : "Check against my Will"}</button>{checkNote ? <span role="status">{checkNote}</span> : null}</div> : null}
 
     {editing ? <form className="lf-wishes-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>

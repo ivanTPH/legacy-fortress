@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { supabase } from "../../../../lib/supabaseClient";
+import type { WillGiftSuggestion } from "../../../../lib/wishes/willGifts";
 import WishesRecordsWorkspace, { WILL_STATUS_OPTIONS, type WishField, type WishRow } from "../../../../components/wishes/WishesRecordsWorkspace";
 import CharityMark from "../../../../components/wishes/CharityMark";
 import { CHARITY_REGISTER_URL, searchCharities } from "../../../../lib/wishes/charities.mjs";
@@ -45,6 +47,45 @@ function CharityPicker({ form, setValue }: { form: Record<string, string>; setVa
   </div>;
 }
 
+/** "Find gifts in my Will" (8 Dec 2026): suggestions from the owner's own Will; each is added only after checking. */
+function WillGiftFinder({ startAddWith }: { startAddWith: (values: Record<string, string>) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const [gifts, setGifts] = useState<WillGiftSuggestion[] | null>(null);
+  async function find() {
+    setBusy(true); setNote(""); setGifts(null);
+    try {
+      const session = (await supabase.auth.getSession()).data.session;
+      const response = await fetch("/api/wishes/will-gifts", { method: "POST", headers: session ? { Authorization: `Bearer ${session.access_token}` } : {} });
+      const json = await response.json().catch(() => ({})) as { ok?: boolean; error?: string; noWill?: boolean; unreadable?: boolean; gifts?: WillGiftSuggestion[] };
+      if (!json.ok) setNote(json.error === "device_not_verified" ? "Confirm this device first, then try again." : "Your Will couldn’t be read just now. Try again later.");
+      else if (json.noWill) setNote("Add your Will under Legal → Wills first, with a copy of the document.");
+      else if (json.unreadable) setNote("We couldn’t read the text of your Will. A typed PDF works best.");
+      else if (!json.gifts?.length) setNote("No gifts to charity were found in your Will that aren’t already listed here.");
+      else setGifts(json.gifts);
+    } catch { setNote("Your Will couldn’t be read just now. Try again later."); }
+    finally { setBusy(false); }
+  }
+  const terms = (gift: WillGiftSuggestion) => giftLine({ gift_type: gift.gift_type, amount: gift.amount, percent: gift.percent }) || "Amount not clear – please fill it in";
+  return <div className="lf-wishes-will-gifts">
+    <div className="lf-wishes-check">
+      <button type="button" className="lf-secondary-btn" disabled={busy} onClick={() => void find()}>{busy ? "Reading your Will…" : "Find gifts in my Will"}</button>
+      {note ? <span role="status">{note}</span> : null}
+    </div>
+    {gifts?.length ? <div className="lf-wishes-suggestions" role="region" aria-label="Gifts found in your Will">
+      <p>We found {gifts.length === 1 ? "this gift" : `these ${gifts.length} gifts`} in your Will. Check each one, then add it. Nothing is saved until you do.</p>
+      <ul>{gifts.map((gift) => <li key={gift.charity_number}>
+        <CharityMark name={gift.charity_name} number={gift.charity_number} size={28} />
+        <span><strong>{gift.charity_name}</strong><small>No. {gift.charity_number} · {terms(gift)}</small></span>
+        <button type="button" className="lf-secondary-btn" onClick={() => { setGifts((current) => current?.filter((item) => item !== gift) ?? null); startAddWith({
+          charity_name: gift.charity_name, charity_number: gift.charity_number, gift_type: gift.gift_type,
+          amount: gift.amount !== undefined ? String(gift.amount) : "", percent: gift.percent !== undefined ? String(gift.percent) : "", in_will: "yes",
+        }); }}>Check and add</button>
+      </li>)}</ul>
+    </div> : null}
+  </div>;
+}
+
 function Summary({ rows }: { rows: WishRow[] }) {
   const shares = rows.filter((row) => ["share", "residue"].includes(String(row.metadata.gift_type))).reduce((total, row) => total + Number(row.metadata.percent ?? 0), 0);
   const sums = rows.filter((row) => row.metadata.gift_type === "fixed_sum").reduce((total, row) => total + Number(row.metadata.amount ?? 0), 0);
@@ -67,6 +108,7 @@ export default function CharityGiftsPage() {
     formExtras={(form, setValue) => <CharityPicker form={form} setValue={setValue} />}
     validate={(form) => form.charity_number && !/^\d{6,8}$/.test(form.charity_number.trim()) ? "A registered charity number is 6 to 8 digits." : null}
     renderSummary={(rows) => <Summary rows={rows} />}
+    tools={(startAddWith) => <WillGiftFinder startAddWith={startAddWith} />}
     renderCardTop={(row) => <div className="lf-wishes-card-row">
       <CharityMark name={row.title} number={String(row.metadata.charity_number ?? "")} />
       <span>
