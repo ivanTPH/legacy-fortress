@@ -19,6 +19,12 @@ export const RECORD_TYPES = [
   { key: "insurance", label: "Policies", section: "finances", category: "insurance" },
   { key: "property", label: "Property", section: "property", category: null },
   { key: "debts", label: "Loans and debts", section: "finances", category: "debts" },
+  // Funeral & wishes (owner, 8 Dec 2026). A funeral plan is an Insurance policy of type funeral_plan.
+  { key: "funeral_plan", label: "Funeral plans", section: "finances", category: "insurance", policyType: "funeral_plan" },
+  { key: "funeral_wishes", label: "Funeral wishes", section: "legal", category: "funeral-wishes" },
+  { key: "personal_wishes", label: "Personal wishes", section: "personal", category: "wishes" },
+  { key: "charity_gifts", label: "Gifts to charity", section: "personal", category: "charity-gifts" },
+  { key: "pets", label: "Pets", section: "personal", category: "pets" },
 ] as const;
 export type RecordTypeKey = (typeof RECORD_TYPES)[number]["key"];
 
@@ -34,12 +40,17 @@ type Narrow = (query: any) => any; // eslint-disable-line @typescript-eslint/no-
 
 export async function ownersWithType(client: SupabaseClient, type: RecordTypeKey): Promise<Set<string>> {
   if (type === "wills") return ownersWithWill(client);
-  const spec = RECORD_TYPES.find((item) => item.key === type)!;
+  const spec: { section: string; category: string | null; policyType?: string } = RECORD_TYPES.find((item) => item.key === type)!;
   const narrow: Narrow = (query) => {
     const base = query.eq("section_key", spec.section).neq("status", "archived");
     return spec.category ? base.eq("category_key", spec.category) : base;
   };
-  const [records, assets] = await Promise.all([ownerIds(client, "records", "owner_user_id", narrow), ownerIds(client, "assets", "owner_user_id", (query) => narrow(query).is("deleted_at", null))]);
+  // Policy type is only filtered on in the database; only owner ids are read (counts, never details).
+  const byType = (query: any, column: string) => (spec.policyType ? query.eq(`${column}->>policy_type`, spec.policyType) : query); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [records, assets] = await Promise.all([
+    ownerIds(client, "records", "owner_user_id", (query) => byType(narrow(query), "metadata")),
+    ownerIds(client, "assets", "owner_user_id", (query) => byType(narrow(query), "metadata_json").is("deleted_at", null)),
+  ]);
   return new Set([...records, ...assets]);
 }
 

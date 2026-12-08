@@ -14,17 +14,19 @@ import { isUatEnvironment } from "../environment/appEnvironment.ts";
 export const SEGMENT_QUESTIONS = {
   will: { label: "Will", vault: true, options: { any: "Any", has: "Has a Will", has_old: "Has a Will over 5 years old", none: "No Will" } },
   executor: { label: "Executor", vault: true, options: { any: "Any", named: "Executor named", none: "No executor named" } },
+  // Funeral plan (owner, 8 Dec 2026): for funeral-plan partners such as Co-op.
+  funeralPlan: { label: "Funeral plan", vault: true, options: { any: "Any", has: "Has a funeral plan", none: "No funeral plan" } },
   estate: { label: "Estate", vault: true, options: { any: "Any", under_250k: "Under £250k", over_250k: "Over £250k", over_500k: "Over £500k", over_1m: "Over £1m" } },
-  plan: { label: "Plan", vault: false, options: { any: "Any", free: "Free", premium: "Premium" } },
+  plan: { label: "Plan", vault: false, options: { any: "Any", free: "Not subscribed", premium: "Premium" } },
   signedUp: { label: "Signed up", vault: false, options: { any: "Any time", "30d": "In the last 30 days", "12w": "In the last 12 weeks", over_1y: "Over a year ago" } },
   setUp: { label: "Set-up", vault: false, options: { any: "Any", done: "Finished", not_done: "Not finished" } },
 } as const;
-export const HAS_RECORDED = { bank: "a bank account", pensions: "a pension", investments: "an investment", insurance: "a policy", property: "property" } as const;
+export const HAS_RECORDED = { bank: "a bank account", pensions: "a pension", investments: "an investment", insurance: "a policy", property: "property", funeral_wishes: "funeral wishes", pets: "a pet", charity_gifts: "a gift to charity" } as const;
 
 type Questions = typeof SEGMENT_QUESTIONS;
 export type SegmentDefinition = { organisationId: string | null; has: Array<keyof typeof HAS_RECORDED> } & { [K in keyof Questions]: keyof Questions[K]["options"] };
 
-export const EMPTY_SEGMENT: SegmentDefinition = { organisationId: null, will: "any", executor: "any", estate: "any", plan: "any", signedUp: "any", setUp: "any", has: [] };
+export const EMPTY_SEGMENT: SegmentDefinition = { organisationId: null, will: "any", executor: "any", funeralPlan: "any", estate: "any", plan: "any", signedUp: "any", setUp: "any", has: [] };
 
 export function parseSegment(input: unknown): SegmentDefinition | null {
   const value = (input ?? {}) as Record<string, unknown>;
@@ -51,8 +53,9 @@ export function describeSegment(segment: SegmentDefinition, partnerName?: string
   const words: Record<string, Record<string, string>> = {
     will: { has: "have a Will", has_old: "have a Will over 5 years old", none: "have no Will" },
     executor: { named: "have an executor named", none: "have no executor named" },
+    funeralPlan: { has: "have a funeral plan", none: "have no funeral plan" },
     estate: { under_250k: "have an estate under £250k", over_250k: "have an estate over £250k", over_500k: "have an estate over £500k", over_1m: "have an estate over £1m" },
-    plan: { free: "are on the free plan", premium: "are on Premium" },
+    plan: { free: "aren't subscribed", premium: "are on Premium" },
     signedUp: { "30d": "signed up in the last 30 days", "12w": "signed up in the last 12 weeks", over_1y: "signed up over a year ago" },
     setUp: { done: "finished set-up", not_done: "haven't finished set-up" },
   };
@@ -111,6 +114,7 @@ export async function resolveSegment(client: SupabaseClient, accounts: Account[]
     pool = pool.filter((account) => old.has(account.id) && !recent.has(account.id));
   }
   if (segment.executor !== "any") keep(await ownersWithExecutor(client), segment.executor === "named");
+  if (segment.funeralPlan !== "any") keep(await ownersWithType(client, "funeral_plan"), segment.funeralPlan === "has");
   for (const item of segment.has) keep(await ownersWithType(client, item));
   if (segment.estate !== "any") {
     const totals = await recordedTotalsByOwner(client, new Set(pool.map((account) => account.id)));
