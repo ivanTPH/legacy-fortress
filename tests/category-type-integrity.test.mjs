@@ -17,7 +17,7 @@ const migrationSource = readFileSync(
   "utf8",
 );
 const latestMigrationSource = readFileSync(
-  new URL("../supabase/migrations/20261128120000_isas_in_investments.sql", import.meta.url),
+  new URL("../supabase/migrations/20261208090000_funeral_plan_and_pet_insurance_types.sql", import.meta.url),
   "utf8",
 );
 const fieldDictionarySource = readFileSync(new URL("../lib/assets/fieldDictionary.ts", import.meta.url), "utf8");
