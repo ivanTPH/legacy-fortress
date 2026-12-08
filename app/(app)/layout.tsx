@@ -35,6 +35,7 @@ import FounderTestLauncher, { useFounderTestLauncherAccess } from "../../compone
 import WorkspaceAccountLinks from "../../components/navigation/WorkspaceAccountLinks";
 import PremiumSheet from "../../components/billing/PremiumSheet";
 import PartnerBrandBadge from "../../components/partners/PartnerBrand";
+import FreePlanNotice from "../../components/billing/FreePlanNotice";
 import { DEMO_EXPERIENCE_LABEL, DEMO_EXPERIENCE_SUBLABEL, isDemoSessionUser } from "../../lib/demo/config";
 import {
   canViewPath,
@@ -1309,6 +1310,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
 
         <main className="lf-main-content">
           <PartnerBrandBadge variant="mobile" />
+          <FreePlanNotice />
           {signOutError ? <p role="alert" className="lf-signout-error">{signOutError}</p> : null}
           <div className="lf-page-content">
           {isDemoExperience ? (
