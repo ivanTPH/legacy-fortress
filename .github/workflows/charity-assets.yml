@@ -1,0 +1,26 @@
+name: Charity icons and register check
+# Runs only on pushes to assets/charity-* branches: fetches charity app icons and checks charity numbers,
+# then commits the results back to that branch for review in a pull request. Touches no environment.
+on:
+  push:
+    branches: ["assets/charity-*"]
+    paths: ["lib/wishes/charities.mjs", "scripts/assets/fetch-charity-assets.mjs", ".github/workflows/charity-assets.yml"]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get install -y -qq imagemagick >/dev/null
+      - run: node scripts/assets/fetch-charity-assets.mjs
+      - name: Commit results
+        run: |
+          git config user.name "legacy-fortress-assets"
+          git config user.email "assets@users.noreply.github.com"
+          git add public/logos/apps lib/wishes/charityLogos.mjs docs/assets/charity-check.json
+          git diff --cached --quiet || git commit -m "Charity app icons and register check (automated)"
+          git push
