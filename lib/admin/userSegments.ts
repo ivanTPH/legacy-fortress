@@ -11,7 +11,7 @@ export const SEGMENT_KEYS = [
   "no_will", "no_executor", "incomplete", "active", "stale_will", "old_documents",
   "all", "has_executor", "set_up", "invited", "premium", "nominating", "joint_offering", "suggestions_waiting",
 ] as const;
-const HAS_TYPES = ["wills", "bank", "pensions", "investments", "insurance", "property", "debts"] as const;
+const HAS_TYPES = ["wills", "bank", "pensions", "investments", "insurance", "property", "debts", "funeral_plan", "funeral_wishes", "personal_wishes", "charity_gifts", "pets"] as const;
 export type SegmentKey = (typeof SEGMENT_KEYS)[number] | `week:${string}` | `has:${(typeof HAS_TYPES)[number]}`;
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -39,7 +39,7 @@ export function segmentTitle(segment: SegmentKey, windowWeeks = 12): string {
     no_record: `Signed up in the last ${period}, no record added yet`,
     not_invited: `Signed up in the last ${period}, nobody invited yet`,
     not_set_up: `Signed up in the last ${period}, set-up not finished`,
-    not_premium: `Signed up in the last ${period}, still on the free plan`,
+    not_premium: `Signed up in the last ${period}, not subscribed yet`,
     no_will: "Customers with no Will recorded",
     no_executor: "Customers with no executor named",
     incomplete: "Customers who haven't finished set-up",
@@ -56,7 +56,7 @@ export function segmentTitle(segment: SegmentKey, windowWeeks = 12): string {
     suggestions_waiting: "Customers with a suggested change to review",
   };
   if (segment.startsWith("has:")) {
-    const names: Record<string, string> = { wills: "a Will", bank: "a bank account", pensions: "a pension", investments: "an investment", insurance: "a policy", property: "property", debts: "a loan or debt" };
+    const names: Record<string, string> = { wills: "a Will", bank: "a bank account", pensions: "a pension", investments: "an investment", insurance: "a policy", property: "property", debts: "a loan or debt", funeral_plan: "a funeral plan", funeral_wishes: "funeral wishes", personal_wishes: "personal wishes", charity_gifts: "a gift to charity", pets: "a pet" };
     return `Customers with ${names[segment.slice(4)] ?? "this record type"} recorded`;
   }
   return titles[segment] ?? "Customers";

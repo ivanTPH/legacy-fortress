@@ -12,6 +12,8 @@ export const VAULT_MIX_ITEMS = [
   { key: "pension", label: "A pension" },
   { key: "property", label: "Property" },
   { key: "insurance", label: "Insurance" },
+  { key: "funeral_plan", label: "A funeral plan" },
+  { key: "funeral_wishes", label: "Funeral wishes" },
   { key: "investments", label: "Savings or investments" },
   { key: "bank", label: "A bank account" },
   { key: "documents", label: "Key documents" },
@@ -31,6 +33,7 @@ type Row = { owner_user_id: string; section_key: string | null; category_key: st
 export function classifyVaultRow(row: Pick<Row, "section_key" | "category_key">): VaultMixKey | null {
   const section = String(row.section_key ?? "").toLowerCase();
   const category = String(row.category_key ?? "").toLowerCase();
+  if (section === "legal" && category === "funeral-wishes") return "funeral_wishes";
   if (section === "legal" && /will/.test(category)) return "will";
   if (/pension/.test(category)) return "pension";
   if (section === "property" || /property|home|mortgage/.test(category)) return "property";
@@ -62,11 +65,14 @@ export async function loadVaultMix(client: SupabaseClient, input: { memberUserId
   const perMember = new Map<string, Set<VaultMixKey>>(ids.map((id) => [id, new Set<VaultMixKey>()]));
   for (let start = 0; start < ids.length; start += 300) {
     const chunk = ids.slice(start, start + 300);
-    const [assets, records, links, nominations] = await Promise.all([
+    const [assets, records, links, nominations, funeralPlans] = await Promise.all([
       client.from("assets").select("owner_user_id,section_key,category_key").in("owner_user_id", chunk).is("deleted_at", null),
       client.from("records").select("owner_user_id,section_key,category_key").in("owner_user_id", chunk),
       client.from("record_links").select("owner_user_id,role").in("owner_user_id", chunk).is("removed_at", null),
       client.from("vault_nominations").select("owner_user_id,status").in("owner_user_id", chunk).eq("status", "active"),
+      // Funeral plans (8 Dec 2026): policy type filtered in the database; only owner ids come back.
+      client.from("assets").select("owner_user_id").in("owner_user_id", chunk).is("deleted_at", null)
+        .eq("section_key", "finances").eq("category_key", "insurance").eq("metadata_json->>policy_type", "funeral_plan"),
     ]);
     if (assets.error || records.error) throw new Error("vault_mix_unavailable");
     for (const row of [...(assets.data ?? []), ...(records.data ?? [])] as Row[]) {
@@ -77,6 +83,7 @@ export async function loadVaultMix(client: SupabaseClient, input: { memberUserId
       if (/executor|attorney/i.test(row.role ?? "")) perMember.get(row.owner_user_id)?.add("named");
     }
     for (const row of (nominations.data ?? []) as Array<{ owner_user_id: string }>) perMember.get(row.owner_user_id)?.add("named");
+    for (const row of (funeralPlans.data ?? []) as Array<{ owner_user_id: string }>) perMember.get(row.owner_user_id)?.add("funeral_plan");
   }
   const mix = summariseVaultMix(perMember, input.minimum);
   if (mix.status !== "ready") return mix;
