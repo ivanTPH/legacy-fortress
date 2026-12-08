@@ -1,5 +1,6 @@
 "use client";
 
+import { PRICE_LABELS, priceLabel } from "../../lib/billing/prices";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Icon from "../ui/Icon";
 import { PREMIUM_SHEET_COPY, addDocumentPack, loadBillingStatus, startCheckout, type PremiumReason } from "../../lib/billing/client";
@@ -83,13 +84,13 @@ export default function PremiumSheet() {
         </> : <>
         <div className="lf-premium-options" role="radiogroup" aria-label="Billing period">
           <button type="button" role="radio" aria-checked={interval === "month"} className={interval === "month" ? "is-selected" : ""} onClick={() => setInterval("month")}>
-            <span><strong>Monthly</strong><small>£3.99 a month</small></span><span className="lf-premium-dot" aria-hidden="true" />
+            <span><strong>Monthly</strong><small>{PRICE_LABELS.month}</small></span><span className="lf-premium-dot" aria-hidden="true" />
           </button>
           <button type="button" role="radio" aria-checked={interval === "year"} className={interval === "year" ? "is-selected" : ""} onClick={() => setInterval("year")}>
-            <span><strong>Yearly · 2 months free</strong><small>£39 a year</small></span><span className="lf-premium-dot" aria-hidden="true" />
+            <span><strong>{PRICE_LABELS.yearNote}</strong><small>{PRICE_LABELS.year}</small></span><span className="lf-premium-dot" aria-hidden="true" />
           </button>
         </div>
-        <p className="lf-premium-fine">{trialAvailable ? `14 days free, then ${interval === "year" ? "£39 a year" : "£3.99 a month"}. Cancel any time.` : `${interval === "year" ? "£39 a year" : "£3.99 a month"}. Cancel any time.`}</p>
+        <p className="lf-premium-fine">{trialAvailable ? `14 days free, then ${priceLabel(interval)}. Cancel any time.` : `${priceLabel(interval)}. Cancel any time.`}</p>
         {error ? <p className="lf-premium-error" role="alert">{error}</p> : null}
         <button type="button" className="lf-premium-primary" disabled={busy} onClick={() => void start()}>{busy ? "Opening secure payment…" : trialAvailable ? "Start free trial" : "Upgrade to Premium"}</button>
         </>}

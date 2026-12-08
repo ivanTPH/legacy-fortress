@@ -26,9 +26,11 @@ export class PlanLimitError extends Error {
 
   constructor(kind: "record_limit" | "invitation_limit", limit: number) {
     super(
-      kind === "record_limit"
-        ? `Starter plan limit reached: ${limit} saved records. Upgrade in Billing and Account to continue adding records.`
-        : `Starter plan limit reached: ${limit} invitations. Upgrade in Billing and Account to continue sharing access.`,
+      limit === 0
+        ? `Starter plan limit reached: your own vault needs a subscription – £4.95 a month or £49.50 a year, starting with 14 days free. Open Billing and Account to start.`
+        : kind === "record_limit"
+          ? `Starter plan limit reached: ${limit} saved records. Upgrade in Billing and Account to continue adding records.`
+          : `Starter plan limit reached: ${limit} invitations. Upgrade in Billing and Account to continue sharing access.`,
     );
     this.name = "PlanLimitError";
     this.kind = kind;
@@ -49,8 +51,10 @@ type RawBillingProfileRow = {
   billing_currency?: string | null;
 };
 
-export const STARTER_RECORD_LIMIT = 6;
-export const STARTER_INVITATION_LIMIT = 1;
+// Your own vault needs a subscription (owner, 8 Dec 2026): new accounts have no free records or invitations.
+// Invited helpers (executors, attorneys, trusted people) still use Legacy Fortress free for the vaults they help with.
+export const STARTER_RECORD_LIMIT = 0;
+export const STARTER_INVITATION_LIMIT = 0;
 export const DEFAULT_OWNER_PLAN: OwnerPlanKey = "starter";
 export const DEFAULT_OWNER_PLAN_STATUS: OwnerPlanStatus = "active";
 
