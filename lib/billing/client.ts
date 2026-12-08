@@ -21,7 +21,7 @@ export type BillingStatus = {
 export type PremiumReason = "records" | "type" | "documentPack" | "sharing" | "nominees" | "people" | "storage" | "suggestions" | "weekly";
 
 export const PREMIUM_SHEET_COPY: Record<PremiumReason, { title: string; body: string }> = {
-  records: { title: "Add unlimited records with Premium", body: "You've used your 6 free records. Premium removes the limit, includes 100 documents and lets advisers suggest documents for you to approve." },
+  records: { title: "Start your vault with Premium", body: "Your own vault is part of Premium. It includes unlimited records, 100 documents and lets advisers suggest documents for you to approve." },
   type: { title: "Add all your accounts with Premium", body: "The free plan holds 2 of each kind of record. Premium lets you add every account, pension, policy and property, so nothing is missed." },
   people: { title: "Invite more people with Premium", body: "The free plan lets you invite one person, usually the person you nominate for after your death. Premium lets you add everyone who'll need to help: family, executors and advisers." },
   documentPack: { title: "Add 100 more documents", body: "You've used the documents included with your plan. Add 100 more to your subscription; you can remove them again from Manage subscription." },
