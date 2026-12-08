@@ -103,6 +103,11 @@ export default function WishesRecordsWorkspace(props: Props) {
   }, [props.categorySlug, readOnly, viewer.targetOwnerUserId]);
 
   useEffect(() => { void load(); }, [load]);
+  // "+" on a hub tile opens straight into adding one.
+  useEffect(() => {
+    if (readOnly || typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("add") === "1") { setForm({}); setEditing("new"); }
+  }, [readOnly]);
 
   const peopleById = useMemo(() => new Map(people.map((person) => [person.id, person.name])), [people]);
 

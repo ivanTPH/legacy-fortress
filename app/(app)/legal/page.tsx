@@ -80,7 +80,9 @@ export default function LegalOverviewPage() {
       } else {
         const legacyRows = filterRecordIdsForViewer((legacyResult.data ?? []) as Omit<LegalRow, "source">[], viewer).map((row) => ({ ...row, source: "record" as const }));
         const canonicalRows = filterAssetIdsForViewer((canonicalResult.data ?? []) as LegalAssetRow[], viewer).reduce<LegalRow[]>((result, row) => {
-            const matchedCategory = LEGAL_CATEGORIES.find((category) => assetMatchesLegalCategory(row, category.slug));
+            // Pets and Gifts to charity (8 Dec 2026) are personal records shown on this hub.
+            const wish = row.section_key === "personal" && (row.category_key === "pets" || row.category_key === "charity-gifts") ? String(row.category_key) : null;
+            const matchedCategory = wish ? { slug: wish } : LEGAL_CATEGORIES.find((category) => assetMatchesLegalCategory(row, category.slug));
             if (!matchedCategory) return result;
             result.push({
               id: String(row.id),
@@ -114,6 +116,8 @@ export default function LegalOverviewPage() {
       href: getLegalCategoryHref(category.slug), icon: getLegalCategoryIcon(category.slug) })),
     ...(isVaultSubsectionEnabled(preferences, "personal_wishes") ? [{ slug: "personal-wishes", title: "Personal wishes",
       description: "Guidance and wishes for your trusted people.", href: "/personal/wishes", icon: "volunteer_activism" }] : []),
+    { slug: "charity-gifts", title: "Gifts to charity", description: "Charities you’d like to leave something to.", href: "/personal/charity-gifts", icon: "volunteer_activism" },
+    { slug: "pets", title: "Pets", description: "Who looks after your pets.", href: "/personal/pets", icon: "pets" },
   ].map((section) => ({ ...section, records: rows.filter((row) => (row.category_key || "other-legal-documents") === section.slug) }));
   const populated = sections.filter((section) => section.records.length > 0);
   const recordCount = new Set(populated.flatMap((section) => section.records.map((row) => `${row.source}:${row.id}`))).size;

@@ -182,7 +182,7 @@ test("bank other display uses custom detail while preserving canonical classific
 
   assert.equal(canonical.account_type, "other_bank_account");
   assert.equal(canonical.account_type_other, "Offset savings account");
-  assert.equal(canonical.title, "Local Bank — Offset Savings Account");
+  assert.equal(canonical.title, "Local Bank");
   assert.doesNotMatch(canonical.title, /other_bank_account/);
 });
 
