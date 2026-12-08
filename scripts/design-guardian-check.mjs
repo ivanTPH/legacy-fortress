@@ -35,10 +35,13 @@ assert.match(navSource, /space_dashboard/);
 assert.doesNotMatch(dashboardSource, /plus button/i);
 assert.doesNotMatch(dashboardSource, /Your Fortress Records/);
 assert.doesNotMatch(dashboardSource, /Search dashboard records/);
-assert.match(financeSource, /lf-v3-area-section/, "Finances uses the shared area section card");
-assert.match(financeSource, /lf-v3-area-empty-tile/, "Finances retains its empty section links");
+// Finances moved to the shared Vault section grid ("align Home navigation and section grids with Vault Master").
+assert.match(financeSource, /<VaultSectionGrid/, "Finances uses the shared Vault section grid");
+assert.match(financeSource, /addHref:/, "Finances keeps an add link on empty sections (the shared grid shows it when a section is empty)");
 assert.match(financeSource, /<AddAssetLink/, "Finances uses the V4 Add asset control");
-assert.match(cssSource, /--lf-interaction-hover:\s*#F6EFEA/, "V4 hover token is present");
+// The hover colour now comes from the design tokens (light #F6EFEA, with its own dark-mode shade).
+assert.match(cssSource, /--lf-interaction-hover:\s*(#F6EFEA|var\(--lf-surface-hover\))/, "V4 hover token is present");
+assert.match(fs.readFileSync(path.join(root, "design_handoff_legacy_fortress/tokens.css"), "utf8"), /--lf-surface-hover:\s*#F6EFEA/, "light hover is #F6EFEA");
 assert.doesNotMatch(financeSource, /DashboardAssetSummaryCard/);
 assert.match(sidebarSource, /lf-nav-group-label/);
 
