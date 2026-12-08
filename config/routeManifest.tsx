@@ -95,7 +95,7 @@ export const APP_ROUTE_MANIFEST: AppRouteNode[] = [
     enabled: on,
     children: [
       { id: "funeral-wishes-funeral", label: "Funeral wishes", path: "/legal/funeral-wishes", enabled: on },
-      { id: "funeral-wishes-plan", label: "Funeral plan", path: "/finances/insurance", enabled: on },
+      { id: "funeral-wishes-plan", label: "Funeral plan", path: "/funeral-wishes/funeral-plan", enabled: on },
       { id: "funeral-wishes-personal", label: "Personal wishes", path: "/personal/wishes", vaultSubsectionKey: "personal_wishes", enabled: on },
       { id: "funeral-wishes-charity", label: "Gifts to charity", path: "/personal/charity-gifts", enabled: on },
       { id: "funeral-wishes-pets", label: "Pets", path: "/personal/pets", enabled: on },

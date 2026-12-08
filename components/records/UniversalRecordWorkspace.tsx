@@ -270,6 +270,8 @@ type WorkspaceProps = {
   sectionId?: string;
   forceCanonicalRead?: boolean;
   recordFilter?: (row: UniversalRecordRow) => boolean;
+  /** Insurance only: new policies start with this type (Funeral & wishes → Funeral plan, 8 Dec 2026). */
+  defaultPolicyType?: string;
 };
 
 type EditForm = {
@@ -934,6 +936,7 @@ export default function UniversalRecordWorkspace({
   sectionId,
   forceCanonicalRead = false,
   recordFilter,
+  defaultPolicyType,
 }: WorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -1490,7 +1493,7 @@ export default function UniversalRecordWorkspace({
     }
     if (handledAddQueryRef.current || !canCreateRecords || formVisible || editingId) return;
     handledAddQueryRef.current = true;
-    const nextForm = { ...EMPTY_FORM };
+    const nextForm = { ...EMPTY_FORM, policy_type: defaultPolicyType ?? "" };
     if (legalLinkedContactDefinition) {
       nextForm.legal_contacts = [createLegalContactRow({ role: defaultLegalContactRole })];
       nextForm.contact_role = defaultLegalContactRole;
@@ -1555,11 +1558,11 @@ export default function UniversalRecordWorkspace({
     requestAnimationFrame(() => {
       formSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
-  }, [canCreateRecords, categoryKey, defaultLegalContactRole, editingId, formVisible, isCanonicalDigital, isPossessions, legalLinkedContactDefinition, searchParams, sectionKey]);
+  }, [canCreateRecords, categoryKey, defaultLegalContactRole, defaultPolicyType, editingId, formVisible, isCanonicalDigital, isPossessions, legalLinkedContactDefinition, searchParams, sectionKey]);
 
   function createEmptyForm() {
     // A new Will starts with its usual title, so it can be saved straight away (UX review 2).
-    const base = isWillsWorkspace ? { ...EMPTY_FORM, title: "Last Will and Testament" } : { ...EMPTY_FORM };
+    const base = isWillsWorkspace ? { ...EMPTY_FORM, title: "Last Will and Testament" } : { ...EMPTY_FORM, policy_type: defaultPolicyType ?? "" };
     if (!legalLinkedContactDefinition) return base;
     return {
       ...base,
