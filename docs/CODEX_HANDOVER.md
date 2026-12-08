@@ -967,3 +967,8 @@ Isolated branch `feat/v5-2-interface-consolidation` starts at verified TEST `57e
 - In-app: `PartnerBrandBadge` (sidebar + mobile) applies validated colours (`--lf-primary-bg`, `--lf-link`, `--lf-focus`, `--lf-tint-icon`) and icon style; data and functions unchanged.
 - Admin › Partners › Branding and links (`/admin/partner-branding`): logo upload (offer-images bucket, `partners/` folder), colours with 4.5:1 contrast checks, icon style, welcome text, live preview, publish/take down, links, counts-only report with banded commission, audited customer move.
 - Not yet: partner branding in emails, and per-partner commission tiers (all partners use the standard bands).
+
+## Funeral & wishes hub (8 Dec 2026)
+- New menu area and hub `/funeral-wishes` (`app/(app)/funeral-wishes/page.tsx`): Funeral wishes (`legal/funeral-wishes`), Funeral plan (Insurance policies of type `funeral_plan`), Personal wishes, Gifts to charity, Pets.
+- Records are stored once in their own place; the hub only links and counts them. `/finances/insurance?add=1&policyType=funeral_plan` opens a new policy with the type chosen.
+- Legal hub and Legal menu now list formal documents only (Wills, Trusts, Power of Attorney, Identity, Marriage/Divorce, Other). Pets still also show under Possessions.

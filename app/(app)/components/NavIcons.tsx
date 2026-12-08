@@ -36,6 +36,10 @@ export function WalletIcon({ size = 18 }: IconProps) {
   return <NavIcon name="account_balance_wallet" size={size} />;
 }
 
+export function FuneralWishesIcon({ size = 18 }: IconProps) {
+  return <NavIcon name="local_florist" size={size} />;
+}
+
 export function DocumentIcon({ size = 18 }: IconProps) {
   return <NavIcon name="gavel" size={size} />;
 }
