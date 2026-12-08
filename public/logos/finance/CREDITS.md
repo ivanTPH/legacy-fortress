@@ -36,3 +36,5 @@ Digital accounts (25 Nov 2026): 98 social media, subscription, gaming, email, cl
 Everyday services (25 Nov 2026): 62 energy and water suppliers, broadband and mobile networks, loyalty and air-miles schemes, and business banking and accounting tools use their official UK App Store icons, stored in public/logos/apps. Listed in lib/assets/digitalBrands.mjs (SERVICE_BRANDS).
 
 Cards (27 Nov 2026): Blue Light Card, Defence Discount Service, TOTUM, Railcard, One4all and Love2shop use their official UK App Store icons (public/logos/apps).
+
+Charities (8 Dec 2026): British Red Cross, Guide Dogs, Médecins Sans Frontières and the National Trust use the official app icons from their UK App Store listings (public/logos/apps/charity-*.png). Other charities show a tile in their colour with their initial. Listed in lib/wishes/charities.mjs.

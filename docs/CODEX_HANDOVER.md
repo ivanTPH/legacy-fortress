@@ -954,3 +954,9 @@ Isolated branch `feat/v5-2-interface-consolidation` starts at verified TEST `57e
 - `lib/auth/recoveryCodes.ts`, `/api/auth/recovery-codes` (GET count, POST make ten – needs aal2 when two-step is on) and `/api/auth/recovery-codes/use` (after password: a correct code removes all two-step methods, 5 wrong codes an hour locks, content-free email notice).
 - Sign-in second step always offers "Use a recovery code". Settings › Security shows the Recovery codes row once the tables exist; print page for keeping with the Will.
 - Owners see a dismissible "Protect your vault" card on the dashboard until any second step is on.
+
+### Pets and Gifts to charity (8 December, owner approved)
+- New pages `/personal/pets` and `/personal/charity-gifts` (Legal menu), built on `components/wishes/WishesRecordsWorkspace.tsx`; saved as assets (`personal/pets`, `personal/charity-gifts`), no database change.
+- Charity list with registered numbers in `lib/wishes/charities.mjs`; official App Store icons for the four whose icon is their own mark (`lib/wishes/charityLogos.mjs`), coloured tiles for the rest.
+- Will cross-check (`lib/wishes/willCheck.ts`, `/api/wishes/will-check`, and automatically when a Will is read): each gift/pet record keeps only `will_check` found/not_found; Will text is never stored.
+- 10%-to-charity Inheritance Tax note on the gifts summary. The `npm run design:check` failure ("Finances uses the shared area section card") predates this work.

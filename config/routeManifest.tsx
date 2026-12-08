@@ -82,6 +82,8 @@ export const APP_ROUTE_MANIFEST: AppRouteNode[] = [
       { id: "legal-poa", label: "Power of Attorney", path: "/legal/power-of-attorney", vaultSubsectionKey: "legal_power_of_attorney", enabled: on },
       { id: "legal-identity", label: "Identity documents", path: "/identity-documents", vaultSubsectionKey: "legal_identity_documents", enabled: on },
       { id: "legal-wishes", label: "Personal wishes", path: "/personal/wishes", vaultSubsectionKey: "personal_wishes", enabled: on },
+      { id: "legal-pets", label: "Pets", path: "/personal/pets", vaultSubsectionKey: "personal_wishes", enabled: on },
+      { id: "legal-charity-gifts", label: "Gifts to charity", path: "/personal/charity-gifts", vaultSubsectionKey: "personal_wishes", enabled: on },
       { id: "legal-other", label: "Other legal documents", path: "/legal/other-legal-documents", vaultSubsectionKey: "legal_other_legal_documents", enabled: on },
     ],
   },
