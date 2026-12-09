@@ -247,6 +247,8 @@ export default function SecurityPage() {
             {/* A switch like the design's Face ID row: turning it on starts set-up, turning it off asks to confirm. */}
             <button type="button" role="switch" className="lf-sec-switch" aria-checked={Boolean(twoStep.factorId)} aria-labelledby="sec-two-step-label" disabled={twoStep.loading} onClick={() => setOpen(open === "two-step" ? null : "two-step")}><span aria-hidden="true" /></button>
           </div>
+          {/* Opens straight under its own row so it is visible on a phone (owner report, 9 Dec 2026). */}
+          {open === "two-step" ? <div className="lf-sec-panel"><TwoStepPanel state={twoStep} autoStart onChanged={async () => { await reloadTwoStep(); setOpen(null); }} onCancel={() => setOpen(null)} /></div> : null}
           {textCodesEnabled() ? <div className="lf-sec-row">
             <span className="lf-sec-icon"><Icon name="sms" size={22} /></span>
             <span className="lf-sec-text"><strong id="sec-text-codes-label">Codes by text message</strong><small>{steps.text ? `On · mobile ending ${mobileEnding(steps.text)}` : "Off"}</small></span>
@@ -264,7 +266,6 @@ export default function SecurityPage() {
             <span className="lf-sec-text"><strong>Remembered devices</strong><small>{rememberedStatus || "Phones and computers that don’t ask for an emailed code"}</small></span>
             <button type="button" className="lf-sec-action" disabled={devicesBusy} onClick={() => void forgetDevices()}>{devicesBusy ? "Forgetting…" : "Forget all"}</button>
           </div>
-          {open === "two-step" ? <div className="lf-sec-panel"><TwoStepPanel state={twoStep} autoStart onChanged={async () => { await reloadTwoStep(); setOpen(null); }} onCancel={() => setOpen(null)} /></div> : null}
         </div>
       </section>
 

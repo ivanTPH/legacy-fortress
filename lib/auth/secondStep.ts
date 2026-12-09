@@ -42,15 +42,25 @@ function relyingParty() {
   return { rpId: window.location.hostname, rpOrigins: [window.location.origin] };
 }
 
+// The Supabase library asks for a USB/NFC "security key" by default, so iPhones showed "Set Up Security Key"
+// (owner report, 9 Dec 2026). Ask for the phone's or computer's own Face ID / fingerprint / PIN instead, saved as
+// a passkey; the browser still offers other devices under "Other options".
+const PASSKEY_CREATE = {
+  hints: ["client-device"],
+  attestation: "none",
+  authenticatorSelection: { authenticatorAttachment: "platform", residentKey: "preferred", requireResidentKey: false, userVerification: "required" },
+} as const;
+const PASSKEY_REQUEST = { hints: ["client-device"], userVerification: "required" } as const;
+
 /** Face or fingerprint: the device shows its own prompt. Must be started by a tap (Safari requires it). */
 export async function confirmWithPasskey(client: SupabaseClient, factorId: string) {
-  return client.auth.mfa.webauthn.authenticate({ factorId, webauthn: relyingParty() });
+  return client.auth.mfa.webauthn.authenticate({ factorId, webauthn: relyingParty() }, PASSKEY_REQUEST as never);
 }
 
 export async function addPasskey(client: SupabaseClient, deviceName: string) {
   if (!isPasskeyEnrollmentEnabled()) throw new Error("Face ID and fingerprint sign-in isn’t switched on yet.");
   if (!supportsPasskeyBrowser()) throw new Error("This browser can’t use face or fingerprint sign-in.");
-  return client.auth.mfa.webauthn.register({ friendlyName: deviceName.trim() || "This device", webauthn: relyingParty() });
+  return client.auth.mfa.webauthn.register({ friendlyName: deviceName.trim() || "This device", webauthn: relyingParty() }, PASSKEY_CREATE as never);
 }
 
 /** Sends a 6-digit code by text. Returns the challenge to check the code against. */
