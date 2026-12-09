@@ -8563,3 +8563,25 @@ button.lf-sec-switch > span { top: 50%; margin-top: -13px; }
 .lf-asset-summary-total { display: grid; justify-items: end; flex: none; }
 .lf-asset-summary-total small { color: var(--lf-text-secondary); font-size: 13px; }
 .lf-asset-summary-total strong { font-size: 22px; font-weight: 700; white-space: nowrap; }
+/* One + on "Add another person" (owner report, 9 Dec 2026): the row has its own round icon. */
+.lf-linked-people-add-row::before { content: none !important; display: none !important; }
+/* Bank account summary (owner, 9 Dec 2026): one Show for both numbers, then action rows. */
+.lf-bank-numbers { display: grid; gap: 4px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--lf-divider); }
+.lf-bank-numbers-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--lf-text-secondary); font-size: 14px; }
+.lf-bank-numbers-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--lf-border); border-radius: 999px; background: var(--lf-surface-card, #fff); color: var(--lf-text); font: inherit; font-weight: 600; cursor: pointer; }
+.lf-bank-numbers-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }
+.lf-bank-numbers-row > span { display: grid; gap: 2px; }
+.lf-bank-numbers-row small { color: var(--lf-text-secondary); font-size: 14px; }
+.lf-bank-numbers-row strong { font-size: 18px; font-weight: 600; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+.lf-bank-numbers-row button { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 999px; background: none; color: var(--lf-text); cursor: pointer; }
+@media (hover: hover) { .lf-bank-numbers-row button:hover, .lf-bank-numbers-toggle:hover { background: var(--lf-interaction-hover, #F6EFEA); } }
+.lf-bank-numbers-copied, .lf-bank-numbers-empty { margin: 0; color: var(--lf-text-secondary); font-size: 14px; }
+.lf-bank-actions { display: grid; overflow: hidden; border-radius: var(--lf-radius-card, 14px); border: 1px solid var(--lf-border); background: var(--lf-surface-card, #fff); }
+.lf-bank-actions > a, .lf-bank-actions > button { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 16px; border: 0; border-top: 1px solid var(--lf-divider); background: none; color: var(--lf-text); font: inherit; font-size: 17px; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
+.lf-bank-actions > :first-child { border-top: 0; }
+.lf-bank-actions span { display: grid; gap: 2px; flex: 1 1 auto; }
+.lf-bank-actions small { color: var(--lf-text-secondary); font-size: 14px; font-weight: 400; }
+.lf-bank-actions .is-danger { color: var(--lf-destructive, #B3261E); }
+@media (hover: hover) { .lf-bank-actions > :hover { background: var(--lf-interaction-hover, #F6EFEA); } }
+.lf-bank-actions > :focus-visible { outline: 2px solid var(--lf-focus); outline-offset: -2px; }
+.lf-bank-view-back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--lf-link); font-size: 17px; text-decoration: none; }

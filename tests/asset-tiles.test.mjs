@@ -49,3 +49,16 @@ test("banks header: round + on phones, summary card with total, saved message fa
 test("a bottom tab closes the open menu (Home did nothing when already on Home)", () => {
   assert.match(readFileSync("app/(app)/layout.tsx", "utf8"), /onClick=\{\(\) => \{ if \(menuState\.mobileNavOpen\) closeNavigationState\("item_select"\); \}\} className=\{`lf-mobile-bottom-nav-item/);
 });
+
+test("bank account page: summary with one Show for both numbers, action rows, each view returns to the summary", () => {
+  const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
+  assert.match(source, /<BankNumbers accountNumber=/);
+  assert.match(source, /&view=documents/);
+  assert.match(source, /&view=people/);
+  assert.match(source, /&view=history/);
+  assert.match(source, /Back to \{primaryRecordTitle\}/);
+  assert.match(source, /if \(useTiles && editingId && recordId\) router\.push\(recordHref\(recordId\)\)/);
+  const numbers = readFileSync("components/records/BankNumbers.tsx", "utf8");
+  assert.match(numbers, /setTimeout\(\(\) => setShown\(false\), 30_000\)/);
+  assert.match(readFileSync("app/globals.css", "utf8"), /\.lf-linked-people-add-row::before \{ content: none !important;/);
+});
