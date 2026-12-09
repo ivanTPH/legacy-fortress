@@ -8602,3 +8602,4 @@ button.lf-bank-section:focus-visible, button.lf-bank-delete:focus-visible { outl
 button.lf-bank-delete { grid-template-columns: 28px minmax(0, 1fr); margin-top: 4px; border: 1px solid var(--lf-border) !important; border-radius: var(--lf-radius-card, 14px) !important; color: var(--lf-destructive, #B3261E) !important; }
 .is-bank-summary .lf-v52-record-documents, .is-bank-summary .lf-v52-account-payments { margin: -6px 0 6px; }
 .lf-bank-access-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--lf-link); font-size: 16px; }
+.lf-asset-tile-logo img { object-fit: cover; border-radius: 8px; }
