@@ -8507,3 +8507,9 @@ a.lf-pp-item:hover { background: var(--lf-interaction-hover, #F6EFEA); }
 .lf-wishes-suggestions li { display: flex; gap: 12px; align-items: center; }
 .lf-wishes-suggestions li > span { flex: 1; display: grid; }
 .lf-wishes-suggestions small { color: #6B625C; }
+/* Security page on phones (owner report, 9 Dec 2026): keep the switch its true size with the knob centred, and
+   keep short action buttons on one line. */
+button.lf-sec-switch { box-sizing: border-box; width: 52px; min-width: 52px; height: 32px; min-height: 32px !important; max-height: 32px; align-self: center; }
+button.lf-sec-switch > span { top: 50%; margin-top: -13px; }
+.lf-sec-action { flex: none; white-space: nowrap; }
+@media (max-width: 420px) { .lf-sec-text strong { font-size: 16px; } .lf-sec-text small { font-size: 14px; } .lf-sec-row { gap: 12px; padding: 12px 14px; } }
