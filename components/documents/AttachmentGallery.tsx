@@ -129,9 +129,9 @@ export default function AttachmentGallery<T extends AttachmentGalleryItem>({
                 <button type="button" className="lf-v52-document-open" onClick={() => void openPreview(item)} aria-label={`Open ${item.fileName || "this document"}`}>
                   <span className="lf-v52-document-icon"><Icon name={getFileIcon(item.mimeType, item.fileName)} size={22} /></span>
                   <span className="lf-v52-document-copy"><strong>{item.fileName || "Untitled file"}</strong><small>{item.metaLabel || fileKind}{item.createdAt ? ` · ${formatDate(item.createdAt)}` : ""}{item.statusLabel ? ` · ${item.statusLabel}` : ""}</small></span>
-                  <Icon name="chevron_right" size={20} />
                 </button>
-                <details className="lf-v52-document-options"><summary aria-label={`More actions for ${item.fileName || "this document"}`}>More actions</summary><div className="lf-attachment-actions" style={actionRowStyle}>
+                {/* The same ⋯ as on the record cards (owner, 9 Dec 2026), instead of a "More actions" link under each file. */}
+                <details className="lf-v52-document-options"><summary aria-label={`More actions for ${item.fileName || "this document"}`} title="More actions"><Icon name="more_vert" size={22} /></summary><div className="lf-attachment-actions" style={actionRowStyle}>
                   <AttachmentActionButton
                     icon="visibility"
                     label="View"

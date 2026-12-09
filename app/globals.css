@@ -8607,3 +8607,14 @@ button.lf-bank-delete { grid-template-columns: 28px minmax(0, 1fr); margin-top: 
 .lf-v52-record-main .lf-bank-sections, .lf-v52-record-rail .lf-bank-sections, .lf-bank-sections { padding: 0 !important; gap: 0 !important; box-shadow: none; }
 .lf-bank-sections > button.lf-bank-section { margin: 0 !important; }
 button.lf-bank-delete.is-plain { color: var(--lf-text) !important; }
+/* Document rows and linked people (owner, 9 Dec 2026): one ⋯ button on the right, like the record cards. */
+.lf-v52-document-row { position: relative; }
+.lf-v52-document-open { grid-template-columns: 44px minmax(0, 1fr) !important; padding-right: 60px !important; }
+.lf-v52-document-options { position: absolute; top: 12px; right: 8px; border-top: 0 !important; }
+.lf-v52-document-options summary { display: grid !important; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0 !important; border-radius: 999px; color: var(--lf-text) !important; list-style: none; }
+.lf-v52-document-options summary::-webkit-details-marker { display: none; }
+@media (hover: hover) { .lf-v52-document-options summary:hover { background: var(--lf-interaction-hover, #F6EFEA); } }
+.lf-v52-document-options[open] .lf-attachment-actions { position: absolute; top: 48px; right: 0; z-index: 20; display: grid !important; gap: 2px; min-width: 210px; padding: 6px !important; border: 1px solid var(--lf-border); border-radius: 12px; background: var(--lf-surface-card, #fff); box-shadow: 0 10px 28px rgba(43, 27, 23, .18); }
+.lf-v52-document-options[open] .lf-attachment-actions > * { justify-content: flex-start; width: 100%; min-height: 44px; }
+.lf-linked-people-row-menu { display: none !important; }
+.lf-linked-people-mobile-actions { display: grid !important; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; margin: -6px -6px 0 0; border: 0; border-radius: 999px; background: transparent; color: var(--lf-text); cursor: pointer; }
