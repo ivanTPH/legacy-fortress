@@ -1362,6 +1362,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
           </div>
         </main>
         <PremiumSheet />
+        {/* A bottom tab always closes the menu first, so Home works even when you are already on Home (owner report, 9 Dec 2026). */}
         <nav className="lf-mobile-bottom-nav" aria-label="Primary mobile navigation">
           {[
             ["/dashboard", "Home", "home"],
@@ -1371,7 +1372,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
           ].filter(([href]) => canViewPath(href, resolvedViewerAccess)).map(([href, label, icon]) => {
             const active = pathname === href || (href === "/people-access" && ["/contacts", "/access-requests", "/access"].includes(pathname)) || (href === "/actions" && pathname === "/action-centre") || (href === "/settings" && (pathname === "/profile" || pathname.startsWith("/account/"))) || (href !== "/dashboard" && pathname.startsWith(`${href}/`));
             return (
-              <Link key={href} href={href} className={`lf-mobile-bottom-nav-item${active ? " is-active" : ""}`} aria-current={active ? "page" : undefined} aria-label={href === "/actions" && needsYouCount > 0 ? `Inbox, ${needsYouCount} ${needsYouCount === 1 ? "thing needs" : "things need"} you` : label}>
+              <Link key={href} href={href} onClick={() => { if (menuState.mobileNavOpen) closeNavigationState("item_select"); }} className={`lf-mobile-bottom-nav-item${active ? " is-active" : ""}`} aria-current={active ? "page" : undefined} aria-label={href === "/actions" && needsYouCount > 0 ? `Inbox, ${needsYouCount} ${needsYouCount === 1 ? "thing needs" : "things need"} you` : label}>
                 <Icon name={icon} size={21} filled={active} />
                 <span>{label}</span>
                 {href === "/actions" && needsYouCount > 0 ? <span className="lf-mobile-tab-badge" aria-hidden="true">{needsYouCount > 99 ? "99+" : needsYouCount}</span> : null}
