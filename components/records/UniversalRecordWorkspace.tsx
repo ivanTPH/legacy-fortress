@@ -1431,6 +1431,9 @@ export default function UniversalRecordWorkspace({
   const [tileMenuFor, setTileMenuFor] = useState<string | null>(null);
   // Bank account page sections that open in place, one at a time (owner, 9 Dec 2026).
   const [bankOpen, setBankOpen] = useState<string | null>(null);
+  // "Save, then add a person": open the People section and keep it open after the address is tidied (release check, 9 Dec 2026).
+  const addPersonRequested = searchParams.get("addPerson") === "1";
+  useEffect(() => { if (addPersonRequested) setBankOpen("people"); }, [addPersonRequested]);
   useEffect(() => {
     if (!useTiles || viewer.mode === "linked") return;
     let active = true;
