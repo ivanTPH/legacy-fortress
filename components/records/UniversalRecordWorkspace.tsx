@@ -3973,7 +3973,7 @@ export default function UniversalRecordWorkspace({
     // back link returns to the summary. Other record types keep the full page for now.
     const bankView = useTiles && detailMode ? "summary" : null;
     const peopleRequested = selectedWorkspaceRecordId === row.id && searchParams.get("addPerson") === "1";
-    const show = (part: "summary" | "documents" | "cards" | "payments" | "people" | "history") => !bankView || part === "summary" || bankOpen === part || (part === "people" && peopleRequested && bankOpen === null);
+    const show = (part: "summary" | "documents" | "cards" | "payments" | "loans" | "people" | "history") => !bankView || part === "summary" || bankOpen === part || (part === "people" && peopleRequested && bankOpen === null);
     const bankCards = bankView ? accountCards.filter((item) => (item.metadata as Record<string, unknown> | null)?.card_bank_id === linkRef("asset", row.id)).length : 0;
     const bankPayments = bankView ? accountPayments.filter((item) => (item.metadata as Record<string, unknown> | null)?.payment_from_id === linkRef("asset", row.id)).length : 0;
     const bankSection = (key: string, icon: string, label: string, note: string) => bankView ? (
@@ -3990,6 +3990,14 @@ export default function UniversalRecordWorkspace({
           const reference = isBankCategory ? lastFour(canonicalBankAsset?.account_number)
             : isFinanceSection ? lastFour(row.metadata?.policy_number ?? row.metadata?.account_number ?? row.metadata?.reference_number ?? row.metadata?.card_last4 ?? "")
             : "";
+          // Keep the cross-links visible on the card: what a loan is secured on, which account pays a
+          // direct debit, which account a card belongs to (owner, 9 Dec 2026).
+          const linked = categoryKey === "debts" ? linkedPropertyLabel(row.metadata ?? {}, paymentLinkOptions)
+            : isDirectDebits ? linkedOptionLabel(row.metadata?.payment_from_id, paymentLinkOptions.from)
+            : isCards ? linkedOptionLabel(row.metadata?.card_bank_id, paymentLinkOptions.from)
+            : isCanonicalProperty ? (() => { const n = propertyLoans.filter((loan) => (loan.metadata as Record<string, unknown> | null)?.debt_property_id === linkRef("asset", row.id)).length; return n ? `${n === 1 ? "Mortgage" : `${n} mortgages or loans`} linked` : null; })()
+            : null;
+          const linkedText = linked ? (categoryKey === "debts" ? `on ${linked}` : isDirectDebits ? `from ${linked}` : isCards ? `${linked} account` : linked) : null;
           return (
             <div className="lf-asset-tile" data-tile-id={row.id}>
               <button type="button" className="lf-asset-tile-main" onClick={() => router.push(recordHref(row.id))} aria-label={`${primaryRecordTitle}, ${recordType}${showListValue ? `, ${formatCurrency(toMajorUnits(row.value_minor), rowCurrency)}` : ""}. Open`}>
@@ -3999,6 +4007,7 @@ export default function UniversalRecordWorkspace({
                   : <ProviderBadge provider={provider} fallbackLabel={isBankCategory ? row.title ?? bankProviderName : row.provider_name ?? row.title ?? "Record"} categoryKey={isPossessions ? categoryKeyFromRow : categoryKey} />}</span>
                 <span className="lf-asset-tile-type">{recordType}</span>
                 <span className="lf-asset-tile-ref">{[primaryRecordTitle, reference].filter(Boolean).join("  ·  ")}</span>
+                {linkedText ? <span className="lf-asset-tile-link"><Icon name={categoryKey === "debts" || isCanonicalProperty ? "home" : "account_balance"} size={14} />{linkedText}</span> : null}
                 <span className="lf-asset-tile-foot">
                   <small>Updated {formatDate(row.updated_at)}</small>
                   {showListValue ? (() => {
@@ -4445,6 +4454,7 @@ export default function UniversalRecordWorkspace({
                 {categoryKey === "investments" ? <div>Ownership: {String(row.metadata?.ownership_type ?? "Not set")}</div> : null}
                 {categoryKey === "pensions" ? <div>Scheme: {String(row.metadata?.scheme_name ?? "Not set")}</div> : null}
                 {categoryKey === "insurance" ? <div>Renewal date: {String(row.metadata?.renewal_date ?? "Not set")}</div> : null}
+                {categoryKey === "debts" ? <SecuredOnRow metadata={row.metadata ?? {}} options={paymentLinkOptions} /> : null}
                 {categoryKey === "debts" ? <div>Repayment: {String(row.metadata?.repayment_amount ?? "Not set")} ({String(row.metadata?.repayment_frequency ?? "frequency not set")})</div> : null}
                 {isDirectDebits ? <PaymentDetail metadata={row.metadata ?? {}} options={paymentLinkOptions} /> : null}
                 {isCards ? <CardDetail row={row} options={paymentLinkOptions} /> : null}
@@ -4499,6 +4509,8 @@ export default function UniversalRecordWorkspace({
               )}
             </div> : null}
             {bankView ? <div className="lf-bank-sections">
+              {isCanonicalProperty ? bankSection("loans", "account_balance", "Mortgages and loans", propertyLoanCountLabel(propertyLoans, linkRef("asset", row.id)) ?? "None yet") : null}
+              {isCanonicalProperty && show("loans") ? <div id={`bank-loans-${row.id}`}><PropertyLoansList propertyRef={linkRef("asset", row.id)} loans={propertyLoans} /></div> : null}
               {isBankCategory ? bankSection("cards", "credit_card", "Cards", bankCards ? `${bankCards} on this account` : "None yet") : null}
               {isBankCategory && show("cards") ? <div id={`bank-cards-${row.id}`}><AccountCardsList accountRef={linkRef("asset", row.id)} cards={accountCards} /></div> : null}
               {isBankCategory ? bankSection("payments", "receipt_long", "Direct debits", bankPayments ? `${bankPayments} from this account` : "None yet") : null}
@@ -4815,7 +4827,7 @@ export default function UniversalRecordWorkspace({
             </p>
           ) : null}
           {renderRow(selectedRecord, true)}
-          {isCanonicalProperty ? <PropertyLoansList propertyRef={linkRef("asset", selectedRecord.id)} loans={propertyLoans} /> : null}
+          {isCanonicalProperty && !useTiles ? <PropertyLoansList propertyRef={linkRef("asset", selectedRecord.id)} loans={propertyLoans} /> : null}
           {viewer.mode !== "linked" && !useTiles ? <details className="lf-v52-record-more-actions"><summary>More record actions</summary>
             {!isWillsWorkspace && canEditWorkspaceRow(selectedRecord.id) ? <Link href={`/access-sharing?asset=${encodeURIComponent(selectedRecord.id)}`}>Manage record access</Link> : null}
             {!isPossessions && !isTrustedContacts && !usesCanonicalAssets && !isFinanceSection && selectedRecord.status !== "archived" ? <button type="button" disabled={archivingFor === selectedRecord.id} onClick={() => void archiveRecord(selectedRecord.id)}>{archivingFor === selectedRecord.id ? "Archiving..." : "Archive record"}</button> : null}
@@ -8523,6 +8535,30 @@ function debtTypeHint(type: string) {
   if (key === "family_loan") return "Saying who you owe, and how much, helps your executors settle it fairly and avoids misunderstandings in the family.";
   if (key === "car_finance") return "On HP or PCP the car usually belongs to the finance company until the last payment. Your executor will need to settle or hand back the car.";
   return null;
+}
+
+/** The name of an option a record links to, e.g. the account a direct debit is paid from. */
+function linkedOptionLabel(value: unknown, options: PaymentLinkOption[] | undefined) {
+  const label = (options ?? []).find((option) => option.value === value)?.label;
+  return label ? label.replace(/\s*\(.*\)\s*$/, "") : null;
+}
+
+/** The property a mortgage or secured loan is on, by name. */
+function linkedPropertyLabel(metadata: Record<string, unknown>, options: PaymentLinkOptions) {
+  return linkedOptionLabel(metadata.debt_property_id, options.properties);
+}
+
+function propertyLoanCountLabel(loans: Array<Record<string, unknown>>, propertyRef: string) {
+  const count = loans.filter((row) => (row.metadata as Record<string, unknown> | null)?.debt_property_id === propertyRef).length;
+  return count ? `${count} mortgage${count === 1 ? "" : "s"} or loan${count === 1 ? "" : "s"} on this property` : null;
+}
+
+/** "Secured on 12 Elm Road", linking back to the property, so the mortgage and the home stay connected. */
+function SecuredOnRow({ metadata, options }: { metadata: Record<string, unknown>; options: PaymentLinkOptions }) {
+  const name = linkedPropertyLabel(metadata, options);
+  const ref = parseLinkRef(metadata.debt_property_id);
+  if (!name || !ref) return null;
+  return <div className="lf-secured-on">Secured on: <Link href={`/vault/property?asset=${encodeURIComponent(ref.id)}`}>{name}</Link></div>;
 }
 
 function PropertyLoansList({ propertyRef, loans }: { propertyRef: string; loans: Array<Record<string, unknown>> }) {

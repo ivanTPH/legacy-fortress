@@ -8530,6 +8530,8 @@ button.lf-sec-switch > span { top: 50%; margin-top: -13px; }
 .lf-asset-tile-logo img { width: 32px !important; height: 32px !important; }
 .lf-asset-tile-type { font-size: 17px; font-weight: 600; line-height: 1.3; }
 .lf-asset-tile-ref { color: var(--lf-text-secondary); font-size: 14px; white-space: pre; }
+.lf-asset-tile-link { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; color: var(--lf-text-secondary); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-asset-tile-link .material-symbols-outlined, .lf-asset-tile-link svg { flex: none; }
 .lf-asset-tile-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; margin-top: 2px; }
 .lf-asset-tile-foot small { color: var(--lf-text-secondary); font-size: 13px; }
 .lf-asset-tile-value { font-size: 21px; font-weight: 700; white-space: nowrap; }
