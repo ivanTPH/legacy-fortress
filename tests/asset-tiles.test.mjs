@@ -38,3 +38,10 @@ test("tile menu: Edit opens on the list, Add document opens the file picker; emp
   assert.match(source, /className="lf-asset-tile-menu-file"><Icon name="note_add" size=\{20\} \/> Add document<input type="file"/);
   assert.match(readFileSync("app/globals.css", "utf8"), /\.lf-asset-tile-star \{ color: var\(--lf-text-secondary\) !important; opacity: \.55; \}/);
 });
+
+test("banks header: round + on phones, summary card with total, saved message fades", () => {
+  const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
+  assert.match(source, /Add your accounts here so your loved ones can find what’s yours\./);
+  assert.match(source, /className=\{`lf-v52-category-add\$\{useTiles \? " lf-round-add" : ""\}`\}/);
+  assert.match(source, /window\.setTimeout\(\(\) => setStatus\(""\), 4000\)/);
+});

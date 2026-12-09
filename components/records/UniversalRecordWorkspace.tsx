@@ -1446,6 +1446,11 @@ export default function UniversalRecordWorkspace({
     const { data } = await supabase.auth.getUser();
     if (data.user) await saveVaultPreferences(supabase, data.user.id, next).catch(() => setStatus("Your order couldn’t be saved just now. Try again."));
   }
+  useEffect(() => {
+    if (!useTiles || !/^(Changes saved securely|Record added securely)/.test(status)) return;
+    const timer = window.setTimeout(() => setStatus(""), 4000);
+    return () => window.clearTimeout(timer);
+  }, [status, useTiles]);
   function moveTileBy(id: string, delta: number) {
     const ids = activeRecords.map((row) => row.id);
     void saveTileChange({ order: moveTile(ids, id, ids.indexOf(id) + delta) });
@@ -4584,10 +4589,22 @@ export default function UniversalRecordWorkspace({
       {!selectedWorkspaceRecordId ? <div className="lf-v52-category-heading">
         <Link href={categoryParentHref} className="lf-v52-record-page-back"><Icon name="chevron_left" size={20} /> {sectionKey === "finances" ? "Finances" : sectionKey === "legal" ? "Legal" : sectionKey === "personal" ? "Possessions" : "Home"}</Link>
         <div className="lf-v52-category-title-row"><h1 ref={existingRecordsHeadingRef} tabIndex={-1}>{title.replace(/^Legal · /, "").replace(/^Finances · Bank accounts$/, "Banks").replace(/^Property · Assets$/, "Property")}</h1>
-          {canCreateRecords ? <button ref={addRecordButtonRef} type="button" className="lf-v52-category-add" onClick={startCreate} aria-label={addLabel} aria-expanded={isCreatingRecord} aria-controls={createFormRegionId}><Icon name="add" size={20} /> {isWillsWorkspace ? "Add a Will" : addLabel}</button> : null}
+          {canCreateRecords ? <button ref={addRecordButtonRef} type="button" className={`lf-v52-category-add${useTiles ? " lf-round-add" : ""}`} onClick={startCreate} aria-label={addLabel} aria-expanded={isCreatingRecord} aria-controls={createFormRegionId}><Icon name="add" size={20} /> <span className={useTiles ? "lf-add-label-wide" : undefined}>{isWillsWorkspace ? "Add a Will" : addLabel}</span></button> : null}
         </div>
+        {useTiles ? (
+          // A white summary card in line with the tiles (owner, 9 Dec 2026): the total like a balance, short help.
+          <div className="lf-asset-summary">
+            <div><strong>{categoryActiveCount} account{categoryActiveCount === 1 ? "" : "s"}</strong><small>Add your accounts here so your loved ones can find what’s yours.</small></div>
+            {viewer.mode !== "linked" && totals.active ? (() => {
+              const text = formatCurrency(totals.active, "GBP");
+              const dot = text.lastIndexOf(".");
+              return <span className="lf-asset-summary-total"><small>Total</small><strong>{dot < 0 ? text : <>{text.slice(0, dot)}<span className="lf-asset-tile-pence">{text.slice(dot)}</span></>}</strong></span>;
+            })() : null}
+          </div>
+        ) : <>
         <p>{categoryActiveCount} record{categoryActiveCount === 1 ? "" : "s"}{viewer.mode !== "linked" && isDirectDebits ? directDebitMonthlyHeader(records) : viewer.mode !== "linked" && isCards ? cardsHeader(records) : viewer.mode !== "linked" && isFinanceSection && categoryKey === "debts" ? (totals.active ? <> · <span className="lf-amount-owed">{formatOwed(totals.active, "GBP", { whole: false })}</span></> : "") : viewer.mode !== "linked" && assetFormFamily !== "document" && totals.active ? ` · ${formatCurrency(totals.active, "GBP")}` : ""}</p>
         {displaySubtitle ? <p className="lf-v52-category-description">{displaySubtitle}</p> : null}
+        </>}
         {showPageHeading && helpMessage ? <InfoTip label={`Explain ${title}`} message={helpMessage} /> : null}
         {viewer.mode === "linked" ? (
           <div style={linkedPanelChipStyle}>
