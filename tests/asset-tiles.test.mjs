@@ -63,7 +63,8 @@ test("bank account page: one page, sections open in place, saving returns to the
 
 test("cards and the one-page summary apply to every asset type (9 Dec 2026)", () => {
   const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
-  assert.match(source, /const useTiles = !isWillsWorkspace && !isTrustedContacts && \(isFinanceSection \|\| isCanonicalProperty \|\| isCanonicalBusiness \|\| isCanonicalDigital \|\| isPossessions\)/);
+  assert.match(source, /const useTiles = !isTrustedContacts;/);
+  assert.match(source, /part === "people" && peopleRequested && bankOpen === null/);
   assert.match(source, /const bankView = useTiles && detailMode \? "summary" : null/);
   assert.match(source, /Add your \{tileNoun\[1\]\} here so your loved ones can find what’s yours\./);
   assert.match(source, /owed \? "Total owed" : "Total"/);
