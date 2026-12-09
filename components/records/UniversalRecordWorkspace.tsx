@@ -111,6 +111,8 @@ import {
 } from "../../lib/records/discovery";
 import { summarizeScopedAssetRows } from "../../lib/dashboard/summary";
 import { supabase } from "../../lib/supabaseClient";
+import { lastFour, moveTile, orderTiles, togglePin } from "../../lib/records/tileOrder";
+import { loadVaultPreferences, saveVaultPreferences, type VaultPreferences } from "../../lib/vaultPreferences";
 import {
   DOCUMENT_UPLOAD_ACCEPT,
   DOCUMENT_UPLOAD_MIME_TYPES,
@@ -1416,7 +1418,66 @@ export default function UniversalRecordWorkspace({
       }).account_nickname
     : "";
 
-  const activeRecords = filteredRecords.filter((row) => row.status === "active");
+  const unorderedActiveRecords = filteredRecords.filter((row) => row.status === "active");
+  // Asset tiles (owner, 9 Dec 2026): banks first; separate cards, star to pin, owner's own order.
+  const useTiles = isBankCategory;
+  const tileKey = `${sectionKey}/${categoryKey}`;
+  const [tilePrefs, setTilePrefs] = useState<VaultPreferences | null>(null);
+  const [tileMenuFor, setTileMenuFor] = useState<string | null>(null);
+  const [draggingTile, setDraggingTile] = useState<string | null>(null);
+  useEffect(() => {
+    if (!useTiles || viewer.mode === "linked") return;
+    let active = true;
+    void supabase.auth.getUser().then(async ({ data }) => {
+      if (!data.user) return;
+      const prefs = await loadVaultPreferences(supabase, data.user.id).catch(() => null);
+      if (active && prefs) setTilePrefs(prefs);
+    });
+    return () => { active = false; };
+  }, [useTiles, viewer.mode]);
+  const activeRecords = useTiles ? orderTiles(unorderedActiveRecords, tilePrefs?.recordOrder?.[tileKey], tilePrefs?.pinnedRecords?.[tileKey]) : unorderedActiveRecords;
+  async function saveTileChange(change: { order?: string[]; pinned?: string[] }) {
+    if (!tilePrefs || viewer.mode === "linked") return;
+    const next: VaultPreferences = {
+      ...tilePrefs,
+      recordOrder: change.order ? { ...(tilePrefs.recordOrder ?? {}), [tileKey]: change.order } : tilePrefs.recordOrder,
+      pinnedRecords: change.pinned ? { ...(tilePrefs.pinnedRecords ?? {}), [tileKey]: change.pinned } : tilePrefs.pinnedRecords,
+    };
+    setTilePrefs(next);
+    const { data } = await supabase.auth.getUser();
+    if (data.user) await saveVaultPreferences(supabase, data.user.id, next).catch(() => setStatus("Your order couldn’t be saved just now. Try again."));
+  }
+  function moveTileBy(id: string, delta: number) {
+    const ids = activeRecords.map((row) => row.id);
+    void saveTileChange({ order: moveTile(ids, id, ids.indexOf(id) + delta) });
+  }
+  /** Drag to reorder with a finger or mouse on the handle (pointer events cover both). */
+  function startTileDrag(event: React.PointerEvent<HTMLButtonElement>, id: string) {
+    if (viewer.mode === "linked") return;
+    event.preventDefault();
+    const list = (event.currentTarget.closest(".lf-v52-record-list") as HTMLElement | null);
+    if (!list) return;
+    setDraggingTile(id);
+    const tiles = () => Array.from(list.querySelectorAll<HTMLElement>("[data-tile-id]"));
+    let target = tiles().findIndex((tile) => tile.dataset.tileId === id);
+    const onMove = (move: PointerEvent) => {
+      const index = tiles().findIndex((tile) => { const box = tile.getBoundingClientRect(); return move.clientY < box.top + box.height / 2; });
+      target = index < 0 ? tiles().length - 1 : index;
+      tiles().forEach((tile, i) => tile.classList.toggle("is-drop-target", i === target && tile.dataset.tileId !== id));
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      tiles().forEach((tile) => tile.classList.remove("is-drop-target"));
+      setDraggingTile(null);
+      const ids = activeRecords.map((row) => row.id);
+      const from = ids.indexOf(id);
+      const to = target > from ? target - 1 : target;
+      if (to !== from && to >= 0) void saveTileChange({ order: moveTile(ids, id, to) });
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }
   const archivedRecords = filteredRecords.filter((row) => row.status === "archived");
   const hasAnyRecords = records.length > 0;
   const hasDiscoveryFilters = Boolean(search.trim()) || recordStatusFilter !== "all" || (isPossessions && categoryFilter !== "all");
@@ -3922,9 +3983,52 @@ export default function UniversalRecordWorkspace({
     const valueAsOf = canonicalBankAsset?.valuation_date || canonicalPropertyAsset?.valuation_date || canonicalBusinessAsset?.valuation_date || canonicalDigitalAsset?.valuation_date || String(row.metadata?.valuation_date ?? "");
     return (
       <article key={row.id} className={`lf-record-card lf-v52-record-entry${detailMode ? " is-open lf-v52-detail-view" : ""}${detailMode && isFinanceSection ? " lf-v52-finance-detail" : ""}`} data-record-id={row.id} data-occupancy={isCanonicalProperty ? occupancyTone(canonicalPropertyAsset?.occupancy_status) : undefined}>
+        {useTiles && !detailMode ? (() => {
+          const pinned = (tilePrefs?.pinnedRecords?.[tileKey] ?? []).includes(row.id);
+          const position = activeRecords.findIndex((item) => item.id === row.id);
+          const canArrange = viewer.mode !== "linked" && row.status === "active";
+          const reference = lastFour(canonicalBankAsset?.account_number);
+          return (
+            <div className={`lf-asset-tile${draggingTile === row.id ? " is-dragging" : ""}`} data-tile-id={row.id}>
+              <button type="button" className="lf-asset-tile-main" onClick={() => router.push(recordHref(row.id))} aria-label={`${primaryRecordTitle}, ${recordType}${showListValue ? `, ${formatCurrency(toMajorUnits(row.value_minor), rowCurrency)}` : ""}. Open`}>
+                <ProviderBadge provider={provider} fallbackLabel={row.title ?? bankProviderName} categoryKey={categoryKey} />
+                <span className="lf-asset-tile-name">{primaryRecordTitle}</span>
+                <span className="lf-asset-tile-type">{recordType}</span>
+                {reference ? <span className="lf-asset-tile-ref">{reference}</span> : null}
+                <span className="lf-asset-tile-foot">
+                  <small>Updated {formatDate(row.updated_at)}</small>
+                  {showListValue ? <strong className="lf-asset-tile-value">{rowAmount(toMajorUnits(row.value_minor))}</strong> : null}
+                </span>
+              </button>
+              {canArrange ? (
+                <div className="lf-asset-tile-tools">
+                  <button type="button" className={`lf-asset-tile-star${pinned ? " is-on" : ""}`} aria-pressed={pinned} aria-label={pinned ? `Unpin ${primaryRecordTitle} from the top` : `Pin ${primaryRecordTitle} to the top`} onClick={() => void saveTileChange({ pinned: togglePin(tilePrefs?.pinnedRecords?.[tileKey] ?? [], row.id) })}>
+                    <Icon name="star" size={22} filled={pinned} />
+                  </button>
+                  <button type="button" className="lf-asset-tile-more" aria-haspopup="menu" aria-expanded={tileMenuFor === row.id} aria-label={`More for ${primaryRecordTitle}`} onClick={() => setTileMenuFor(tileMenuFor === row.id ? null : row.id)}>
+                    <Icon name="more_vert" size={22} />
+                  </button>
+                  <button type="button" className="lf-asset-tile-handle" aria-label={`Drag to move ${primaryRecordTitle}`} onPointerDown={(event) => startTileDrag(event, row.id)}>
+                    <Icon name="drag_indicator" size={22} />
+                  </button>
+                </div>
+              ) : null}
+              {tileMenuFor === row.id ? (
+                <div className="lf-asset-tile-menu" role="menu" aria-label={`${primaryRecordTitle} actions`}>
+                  <button type="button" role="menuitem" onClick={() => { setTileMenuFor(null); router.push(recordHref(row.id)); startEdit(row); }}><Icon name="edit" size={20} /> Edit</button>
+                  <button type="button" role="menuitem" onClick={() => { setTileMenuFor(null); router.push(recordHref(row.id)); }}><Icon name="note_add" size={20} /> Add document</button>
+                  <button type="button" role="menuitem" disabled={position <= 0} onClick={() => { setTileMenuFor(null); moveTileBy(row.id, -1); }}><Icon name="arrow_upward" size={20} /> Move up</button>
+                  <button type="button" role="menuitem" disabled={position < 0 || position >= activeRecords.length - 1} onClick={() => { setTileMenuFor(null); moveTileBy(row.id, 1); }}><Icon name="arrow_downward" size={20} /> Move down</button>
+                  <button type="button" role="menuitem" className="is-danger" onClick={() => { setTileMenuFor(null); void deleteRecord(row.id); }}><Icon name="delete" size={20} /> Delete account</button>
+                </div>
+              ) : null}
+            </div>
+          );
+        })() : null}
         <button
           type="button"
           className="lf-v52-record-summary"
+          hidden={useTiles && !detailMode}
           onClick={() => router.push(recordHref(row.id))}
         >
           {isPossessions && previewUrl && !thumbFailed ? (
@@ -4664,7 +4768,7 @@ export default function UniversalRecordWorkspace({
           ) : null}
           <div className="lf-v52-record-page-heading">
             <ProviderBadge provider={findProviderByKey(selectedRecord.provider_key, catalog) ?? detectProvider(selectedRecord.provider_name ?? selectedRecord.title ?? "", catalog)} fallbackLabel={selectedRecord.provider_name ?? selectedRecord.title ?? "Record"} categoryKey={categoryKey} />
-            <div><h1>{selectedRecord.title || "Untitled record"}</h1><p>{selectedRecord.provider_name || title} · Updated {formatDate(selectedRecord.updated_at)}</p>{selectedBankNickname ? <p className="lf-v52-record-nickname">Account nickname: <strong>{selectedBankNickname}</strong></p> : null}</div>
+            <div><h1>{isBankCategory ? (String(selectedRecord.provider_name ?? "").trim() || String(selectedRecord.title ?? "").split(" — ")[0].trim() || "Bank account") : selectedRecord.title || "Untitled record"}</h1><p>{isBankCategory ? [String(selectedRecord.title ?? "").split(" — ")[1]?.trim() || getCategoryTypeLabel("finances", "bank", String(selectedRecord.metadata?.account_type ?? "")) || null, `Updated ${formatDate(selectedRecord.updated_at)}`].filter(Boolean).join(" · ") : `${selectedRecord.provider_name || title} · Updated ${formatDate(selectedRecord.updated_at)}`}</p>{selectedBankNickname ? <p className="lf-v52-record-nickname">Account nickname: <strong>{selectedBankNickname}</strong></p> : null}</div>
           </div>
           {isBankCategory && viewer.mode !== "linked" && isBankCashIsa(selectedRecord) ? (
             <p className="lf-isa-moved-note" role="note">
@@ -4758,7 +4862,7 @@ export default function UniversalRecordWorkspace({
         ) : null}
         {/* After adding a social media or online account, offer to add a photo if they have none (27 Nov 2026). */}
         <AddPhotoPrompt show={viewer.mode !== "linked" && (isSocialMedia || isCanonicalDigital) && !loading && activeRecords.length > 0} />
-        {!loading && activeRecords.length > 0 ? <div className="lf-v52-record-list"><div className="lf-v52-record-list-head" aria-hidden="true"><span></span><span>Name and type</span><span>Updated</span><span>{isFinanceSection && categoryKey === "debts" ? "Amount owed" : "Value"}</span><span></span></div>{activeRecords.map((row) => renderRow(row))}</div> : null}
+        {!loading && activeRecords.length > 0 ? <div className={`lf-v52-record-list${useTiles ? " lf-asset-tiles" : ""}`}><div className="lf-v52-record-list-head" aria-hidden="true"><span></span><span>Name and type</span><span>Updated</span><span>{isFinanceSection && categoryKey === "debts" ? "Amount owed" : "Value"}</span><span></span></div>{activeRecords.map((row) => renderRow(row))}</div> : null}
         </section>
       ) : null}
 

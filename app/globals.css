@@ -8513,3 +8513,34 @@ button.lf-sec-switch { box-sizing: border-box; width: 52px; min-width: 52px; hei
 button.lf-sec-switch > span { top: 50%; margin-top: -13px; }
 .lf-sec-action { flex: none; white-space: nowrap; }
 @media (max-width: 420px) { .lf-sec-text strong { font-size: 16px; } .lf-sec-text small { font-size: 14px; } .lf-sec-row { gap: 12px; padding: 12px 14px; } }
+
+/* Asset tiles (owner, 9 Dec 2026): each account its own white card on the grey page, logo top-left, star and ⋯
+   top-right, type and last four digits, "Updated" bottom-left and the value bottom-right. */
+.lf-v52-record-list.lf-asset-tiles { gap: 12px; border: 0; border-radius: 0; overflow: visible; background: none; }
+.lf-asset-tiles .lf-v52-record-entry { border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+.lf-asset-tiles .lf-v52-record-list-head { display: none !important; }
+.lf-asset-tile { position: relative; border: 1px solid var(--lf-border); border-radius: var(--lf-radius-card, 14px); background: var(--lf-surface-card, #fff); box-shadow: 0 1px 3px rgba(43, 27, 23, .08); }
+.lf-asset-tile.is-dragging { opacity: .6; box-shadow: 0 8px 24px rgba(43, 27, 23, .18); }
+.lf-asset-tile.is-drop-target { outline: 2px dashed var(--lf-focus); outline-offset: 2px; }
+.lf-asset-tile-main { display: grid; grid-template-columns: 1fr; justify-items: start; gap: 4px; width: 100%; padding: 16px 16px 14px; border: 0; border-radius: inherit; background: none; color: var(--lf-text); font: inherit; text-align: left; cursor: pointer; }
+.lf-asset-tile-main:hover { background: var(--lf-interaction-hover, #F6EFEA); }
+.lf-asset-tile-main:focus-visible { outline: 2px solid var(--lf-focus); outline-offset: -2px; }
+.lf-asset-tile-main > :first-child { margin-bottom: 8px; }
+.lf-asset-tile-name { font-size: 18px; font-weight: 700; line-height: 1.25; padding-right: 120px; }
+.lf-asset-tile-type { font-size: 16px; font-weight: 600; }
+.lf-asset-tile-ref { color: var(--lf-text-secondary); font-size: 15px; letter-spacing: .5px; }
+.lf-asset-tile-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; margin-top: 8px; }
+.lf-asset-tile-foot small { color: var(--lf-text-secondary); font-size: 14px; }
+.lf-asset-tile-value { font-size: 22px; font-weight: 700; white-space: nowrap; }
+.lf-asset-tile-tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 2px; }
+.lf-asset-tile-tools button { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 999px; background: none; color: var(--lf-text); cursor: pointer; }
+.lf-asset-tile-tools button:hover { background: var(--lf-interaction-hover, #F6EFEA); }
+.lf-asset-tile-tools button:focus-visible { outline: 2px solid var(--lf-focus); }
+.lf-asset-tile-star.is-on { color: #B7791F; }
+.lf-asset-tile-handle { touch-action: none; cursor: grab !important; color: var(--lf-text-secondary) !important; }
+.lf-asset-tile-menu { position: absolute; top: 54px; right: 8px; z-index: 20; display: grid; min-width: 210px; padding: 6px; border: 1px solid var(--lf-border); border-radius: 12px; background: var(--lf-surface-card, #fff); box-shadow: 0 10px 28px rgba(43, 27, 23, .18); }
+.lf-asset-tile-menu button { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--lf-text); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.lf-asset-tile-menu button:hover:not(:disabled) { background: var(--lf-interaction-hover, #F6EFEA); }
+.lf-asset-tile-menu button:disabled { color: var(--lf-text-secondary); opacity: .5; cursor: default; }
+.lf-asset-tile-menu button.is-danger { color: var(--lf-destructive, #B3261E); border-top: 1px solid var(--lf-divider); border-radius: 0 0 8px 8px; }
+@media (prefers-reduced-motion: no-preference) { .lf-asset-tile { transition: box-shadow .12s, opacity .12s; } }
