@@ -8585,3 +8585,20 @@ button.lf-sec-switch > span { top: 50%; margin-top: -13px; }
 @media (hover: hover) { .lf-bank-actions > :hover { background: var(--lf-interaction-hover, #F6EFEA); } }
 .lf-bank-actions > :focus-visible { outline: 2px solid var(--lf-focus); outline-offset: -2px; }
 .lf-bank-view-back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--lf-link); font-size: 17px; text-decoration: none; }
+/* Bank account page sections that open in place (owner, 9 Dec 2026). Every row the same: icon column, title and
+   note, arrow on the right; nothing centred. */
+.lf-v52-record-detail-grid.is-bank-summary { grid-template-columns: minmax(0, 1fr) !important; }
+.lf-bank-sections { display: grid; overflow: hidden; border: 1px solid var(--lf-border); border-radius: var(--lf-radius-card, 14px); background: var(--lf-surface-card, #fff); }
+.lf-bank-sections + .lf-bank-sections, .lf-v52-record-documents + .lf-bank-sections { margin-top: 0; }
+button.lf-bank-section, button.lf-bank-delete { display: grid !important; grid-template-columns: 28px minmax(0, 1fr) 24px; align-items: center; justify-items: start !important; gap: 14px; width: 100%; min-height: 64px; margin: 0; padding: 10px 16px !important; border: 0 !important; border-top: 1px solid var(--lf-divider) !important; border-radius: 0 !important; background: var(--lf-surface-card, #fff) !important; color: var(--lf-text); font: inherit; font-size: 17px; font-weight: 600; text-align: left !important; cursor: pointer; box-shadow: none !important; }
+.lf-bank-sections > button.lf-bank-section:first-child { border-top: 0 !important; }
+button.lf-bank-section > span, button.lf-bank-delete > span { display: grid; gap: 2px; justify-self: stretch; text-align: left; }
+button.lf-bank-section small { color: var(--lf-text-secondary); font-size: 14px; font-weight: 400; }
+button.lf-bank-section > :last-child { justify-self: end; color: var(--lf-text-secondary); transition: transform .15s; }
+button.lf-bank-section.is-open > :last-child { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { button.lf-bank-section > :last-child { transition: none; } }
+@media (hover: hover) { button.lf-bank-section:hover, button.lf-bank-delete:hover { background: var(--lf-interaction-hover, #F6EFEA) !important; } }
+button.lf-bank-section:focus-visible, button.lf-bank-delete:focus-visible { outline: 2px solid var(--lf-focus); outline-offset: -2px; }
+button.lf-bank-delete { grid-template-columns: 28px minmax(0, 1fr); margin-top: 4px; border: 1px solid var(--lf-border) !important; border-radius: var(--lf-radius-card, 14px) !important; color: var(--lf-destructive, #B3261E) !important; }
+.is-bank-summary .lf-v52-record-documents, .is-bank-summary .lf-v52-account-payments { margin: -6px 0 6px; }
+.lf-bank-access-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--lf-link); font-size: 16px; }

@@ -50,15 +50,13 @@ test("a bottom tab closes the open menu (Home did nothing when already on Home)"
   assert.match(readFileSync("app/(app)/layout.tsx", "utf8"), /onClick=\{\(\) => \{ if \(menuState\.mobileNavOpen\) closeNavigationState\("item_select"\); \}\} className=\{`lf-mobile-bottom-nav-item/);
 });
 
-test("bank account page: summary with one Show for both numbers, action rows, each view returns to the summary", () => {
+test("bank account page: one page, sections open in place, saving returns to the top of the summary", () => {
   const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
   assert.match(source, /<BankNumbers accountNumber=/);
-  assert.match(source, /&view=documents/);
-  assert.match(source, /&view=people/);
-  assert.match(source, /&view=history/);
-  assert.match(source, /Back to \{primaryRecordTitle\}/);
-  assert.match(source, /if \(useTiles && editingId && recordId\) router\.push\(recordHref\(recordId\)\)/);
-  const numbers = readFileSync("components/records/BankNumbers.tsx", "utf8");
-  assert.match(numbers, /setTimeout\(\(\) => setShown\(false\), 30_000\)/);
+  for (const key of ["documents", "cards", "payments", "people", "history"]) assert.match(source, new RegExp(`bankSection\\("${key}"`), key);
+  assert.match(source, /aria-expanded=\{bankOpen === key\}/);
+  assert.match(source, /if \(useTiles && editingId && recordId\) \{ setBankOpen\(null\); router\.push\(recordHref\(recordId\)\); window\.scrollTo\(\{ top: 0 \}\); \}/);
+  assert.match(source, /viewer\.mode !== "linked" && !isBankCategory \? <details className="lf-v52-record-more-actions">/);
+  assert.match(readFileSync("components/records/BankNumbers.tsx", "utf8"), /setTimeout\(\(\) => setShown\(false\), 30_000\)/);
   assert.match(readFileSync("app/globals.css", "utf8"), /\.lf-linked-people-add-row::before \{ content: none !important;/);
 });
