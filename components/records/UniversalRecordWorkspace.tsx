@@ -1424,7 +1424,6 @@ export default function UniversalRecordWorkspace({
   const tileKey = `${sectionKey}/${categoryKey}`;
   const [tilePrefs, setTilePrefs] = useState<VaultPreferences | null>(null);
   const [tileMenuFor, setTileMenuFor] = useState<string | null>(null);
-  const [draggingTile, setDraggingTile] = useState<string | null>(null);
   useEffect(() => {
     if (!useTiles || viewer.mode === "linked") return;
     let active = true;
@@ -1450,33 +1449,6 @@ export default function UniversalRecordWorkspace({
   function moveTileBy(id: string, delta: number) {
     const ids = activeRecords.map((row) => row.id);
     void saveTileChange({ order: moveTile(ids, id, ids.indexOf(id) + delta) });
-  }
-  /** Drag to reorder with a finger or mouse on the handle (pointer events cover both). */
-  function startTileDrag(event: React.PointerEvent<HTMLButtonElement>, id: string) {
-    if (viewer.mode === "linked") return;
-    event.preventDefault();
-    const list = (event.currentTarget.closest(".lf-v52-record-list") as HTMLElement | null);
-    if (!list) return;
-    setDraggingTile(id);
-    const tiles = () => Array.from(list.querySelectorAll<HTMLElement>("[data-tile-id]"));
-    let target = tiles().findIndex((tile) => tile.dataset.tileId === id);
-    const onMove = (move: PointerEvent) => {
-      const index = tiles().findIndex((tile) => { const box = tile.getBoundingClientRect(); return move.clientY < box.top + box.height / 2; });
-      target = index < 0 ? tiles().length - 1 : index;
-      tiles().forEach((tile, i) => tile.classList.toggle("is-drop-target", i === target && tile.dataset.tileId !== id));
-    };
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      tiles().forEach((tile) => tile.classList.remove("is-drop-target"));
-      setDraggingTile(null);
-      const ids = activeRecords.map((row) => row.id);
-      const from = ids.indexOf(id);
-      const to = target > from ? target - 1 : target;
-      if (to !== from && to >= 0) void saveTileChange({ order: moveTile(ids, id, to) });
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
   }
   const archivedRecords = filteredRecords.filter((row) => row.status === "archived");
   const hasAnyRecords = records.length > 0;
@@ -3989,15 +3961,21 @@ export default function UniversalRecordWorkspace({
           const canArrange = viewer.mode !== "linked" && row.status === "active";
           const reference = lastFour(canonicalBankAsset?.account_number);
           return (
-            <div className={`lf-asset-tile${draggingTile === row.id ? " is-dragging" : ""}`} data-tile-id={row.id}>
+            <div className="lf-asset-tile" data-tile-id={row.id}>
               <button type="button" className="lf-asset-tile-main" onClick={() => router.push(recordHref(row.id))} aria-label={`${primaryRecordTitle}, ${recordType}${showListValue ? `, ${formatCurrency(toMajorUnits(row.value_minor), rowCurrency)}` : ""}. Open`}>
-                <ProviderBadge provider={provider} fallbackLabel={row.title ?? bankProviderName} categoryKey={categoryKey} />
-                <span className="lf-asset-tile-name">{primaryRecordTitle}</span>
+                <span className="lf-asset-tile-logo"><ProviderBadge provider={provider} fallbackLabel={row.title ?? bankProviderName} categoryKey={categoryKey} /></span>
                 <span className="lf-asset-tile-type">{recordType}</span>
-                {reference ? <span className="lf-asset-tile-ref">{reference}</span> : null}
+                <span className="lf-asset-tile-ref">{[primaryRecordTitle, reference].filter(Boolean).join("  ·  ")}</span>
                 <span className="lf-asset-tile-foot">
                   <small>Updated {formatDate(row.updated_at)}</small>
-                  {showListValue ? <strong className="lf-asset-tile-value">{rowAmount(toMajorUnits(row.value_minor))}</strong> : null}
+                  {showListValue ? (() => {
+                    // Like a banking app: pounds large, pence small (owner's HSBC example, 9 Dec 2026).
+                    const text = formatCurrency(toMajorUnits(row.value_minor), rowCurrency);
+                    const dot = text.lastIndexOf(".");
+                    return isOwedRow || dot < 0
+                      ? <strong className="lf-asset-tile-value">{rowAmount(toMajorUnits(row.value_minor))}</strong>
+                      : <strong className="lf-asset-tile-value">{text.slice(0, dot)}<span className="lf-asset-tile-pence">{text.slice(dot)}</span></strong>;
+                  })() : null}
                 </span>
               </button>
               {canArrange ? (
@@ -4008,15 +3986,13 @@ export default function UniversalRecordWorkspace({
                   <button type="button" className="lf-asset-tile-more" aria-haspopup="menu" aria-expanded={tileMenuFor === row.id} aria-label={`More for ${primaryRecordTitle}`} onClick={() => setTileMenuFor(tileMenuFor === row.id ? null : row.id)}>
                     <Icon name="more_vert" size={22} />
                   </button>
-                  <button type="button" className="lf-asset-tile-handle" aria-label={`Drag to move ${primaryRecordTitle}`} onPointerDown={(event) => startTileDrag(event, row.id)}>
-                    <Icon name="drag_indicator" size={22} />
-                  </button>
                 </div>
               ) : null}
               {tileMenuFor === row.id ? (
                 <div className="lf-asset-tile-menu" role="menu" aria-label={`${primaryRecordTitle} actions`}>
                   <button type="button" role="menuitem" onClick={() => { setTileMenuFor(null); router.push(recordHref(row.id)); startEdit(row); }}><Icon name="edit" size={20} /> Edit</button>
                   <button type="button" role="menuitem" onClick={() => { setTileMenuFor(null); router.push(recordHref(row.id)); }}><Icon name="note_add" size={20} /> Add document</button>
+                  <button type="button" role="menuitem" disabled={position <= 0} onClick={() => { setTileMenuFor(null); moveTileBy(row.id, -position); }}><Icon name="vertical_align_top" size={20} /> Move to the top</button>
                   <button type="button" role="menuitem" disabled={position <= 0} onClick={() => { setTileMenuFor(null); moveTileBy(row.id, -1); }}><Icon name="arrow_upward" size={20} /> Move up</button>
                   <button type="button" role="menuitem" disabled={position < 0 || position >= activeRecords.length - 1} onClick={() => { setTileMenuFor(null); moveTileBy(row.id, 1); }}><Icon name="arrow_downward" size={20} /> Move down</button>
                   <button type="button" role="menuitem" className="is-danger" onClick={() => { setTileMenuFor(null); void deleteRecord(row.id); }}><Icon name="delete" size={20} /> Delete account</button>

@@ -60,7 +60,22 @@ export async function confirmWithPasskey(client: SupabaseClient, factorId: strin
 export async function addPasskey(client: SupabaseClient, deviceName: string) {
   if (!isPasskeyEnrollmentEnabled()) throw new Error("Face ID and fingerprint sign-in isn’t switched on yet.");
   if (!supportsPasskeyBrowser()) throw new Error("This browser can’t use face or fingerprint sign-in.");
-  return client.auth.mfa.webauthn.register({ friendlyName: deviceName.trim() || "This device", webauthn: relyingParty() }, PASSKEY_CREATE as never);
+  // A set-up that was cancelled or failed leaves an unfinished entry that blocks the next try ("A factor with the
+  // friendly name … already exists", owner report 9 Dec 2026): clear unfinished ones first, and never reuse a name.
+  const factors = await client.auth.mfa.listFactors();
+  const all = factors.data?.all ?? [];
+  for (const factor of all) {
+    if (factor.factor_type === "webauthn" && factor.status !== "verified") await client.auth.mfa.unenroll({ factorId: factor.id });
+  }
+  const base = deviceName.trim() || "This device";
+  const taken = new Set(all.filter((factor) => factor.status === "verified").map((factor) => String(factor.friendly_name ?? "")));
+  let friendlyName = base;
+  for (let n = 2; taken.has(friendlyName); n += 1) friendlyName = `${base} (${n})`;
+  const result = await client.auth.mfa.webauthn.register({ friendlyName, webauthn: relyingParty() }, PASSKEY_CREATE as never);
+  if (result.error && /NotAllowedError|cancel|timed out/i.test(String(result.error.message ?? ""))) {
+    return { ...result, error: { ...result.error, message: "Face ID or fingerprint wasn’t completed. Try again when you’re ready." } } as typeof result;
+  }
+  return result;
 }
 
 /** Sends a 6-digit code by text. Returns the challenge to check the code against. */
