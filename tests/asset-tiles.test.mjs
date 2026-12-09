@@ -69,3 +69,7 @@ test("cards and the one-page summary apply to every asset type (9 Dec 2026)", ()
   assert.match(source, /Add your \{tileNoun\[1\]\} here so your loved ones can find what’s yours\./);
   assert.match(source, /owed \? "Total owed" : "Total"/);
 });
+
+test("the People section stays open after Save, then add a person tidies the address", () => {
+  assert.match(readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8"), /useEffect\(\(\) => \{ if \(addPersonRequested\) setBankOpen\("people"\); \}, \[addPersonRequested\]\);/);
+});
