@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { orderTiles, moveTile, togglePin, lastFour } from "../lib/records/tileOrder.ts";
+import { normalizeVaultPreferences } from "../lib/vaultPreferences.ts";
+
+const A = "00000000-0000-0000-0000-00000000000a", B = "00000000-0000-0000-0000-00000000000b", C = "00000000-0000-0000-0000-00000000000c";
+
+test("tiles: starred first, then the owner's order, then as listed (9 Dec 2026)", () => {
+  const rows = [{ id: A }, { id: B }, { id: C }];
+  assert.deepEqual(orderTiles(rows).map((r) => r.id), [A, B, C]);
+  assert.deepEqual(orderTiles(rows, [C, A, B]).map((r) => r.id), [C, A, B]);
+  assert.deepEqual(orderTiles(rows, [C, A, B], [B]).map((r) => r.id), [B, C, A]);
+  assert.deepEqual(moveTile([A, B, C], C, 0), [C, A, B]);
+  assert.deepEqual(moveTile([A, B, C], A, 5), [B, C, A]);
+  assert.deepEqual(togglePin([A], A), []);
+  assert.deepEqual(togglePin([], B), [B]);
+  assert.equal(lastFour("12-34-5678 9542"), "•••• 9542");
+  assert.equal(lastFour(""), "");
+});
+
+test("order and stars are kept in the owner's preferences, ids only", () => {
+  const prefs = normalizeVaultPreferences({ recordOrder: { "finances/bank": [B, "not-an-id", A] }, pinnedRecords: { "finances/bank": [A], "bad key!": [A] } });
+  assert.deepEqual(prefs.recordOrder, { "finances/bank": [B, A] });
+  assert.deepEqual(prefs.pinnedRecords, { "finances/bank": [A] });
+});
+
+test("tile markup: owner-only tools, delete asks first, detail header shows the bank's name", () => {
+  const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
+  assert.match(source, /const canArrange = viewer\.mode !== "linked" && row\.status === "active"/);
+  assert.match(source, /onClick=\{\(\) => \{ setTileMenuFor\(null\); void deleteRecord\(row\.id\); \}\}/);
+  assert.match(source, /<h1>\{isBankCategory \? \(String\(selectedRecord\.provider_name/);
+});

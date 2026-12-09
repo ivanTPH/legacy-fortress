@@ -66,6 +66,9 @@ export type VaultPreferences = {
   subsections: Record<VaultSubsectionKey, boolean>;
   applicability: Record<string, VaultApplicabilityState>;
   guidance: Record<string, VaultGuidanceDecision>;
+  /** Asset tiles (owner, 9 Dec 2026): the owner's own order per list ("finances/bank"), and pinned (starred) ids. */
+  recordOrder?: Record<string, string[]>;
+  pinnedRecords?: Record<string, string[]>;
 };
 
 export type VaultCategoryDefinition = {
@@ -262,7 +265,18 @@ export function normalizeVaultPreferences(input: unknown): VaultPreferences {
       };
       return next;
     }, {}),
+    recordOrder: idLists(record.recordOrder),
+    pinnedRecords: idLists(record.pinnedRecords),
   };
+}
+
+function idLists(input: unknown): Record<string, string[]> {
+  if (!input || typeof input !== "object") return {};
+  return Object.entries(input as Record<string, unknown>).reduce<Record<string, string[]>>((next, [key, value]) => {
+    if (!/^[a-z0-9_-]{1,40}\/[a-z0-9_-]{1,60}$/i.test(key) || !Array.isArray(value)) return next;
+    next[key] = value.filter((id): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)).slice(0, 500);
+    return next;
+  }, {});
 }
 
 export function setVaultApplicability(

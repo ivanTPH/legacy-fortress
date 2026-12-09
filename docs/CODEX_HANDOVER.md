@@ -990,3 +990,9 @@ Isolated branch `feat/v5-2-interface-consolidation` starts at verified TEST `57e
 - `/api/billing/payment-health`: `failed` (plan_status past_due) or `expiring` (card expires within 30 days or before the next payment); the Vault banner (`components/billing/FreePlanNotice.tsx`) offers "Update payment details" (Stripe portal).
 - When a Stripe subscription ends (canceled/unpaid/incomplete_expired) `applySubscription` starts a 30-day notice (`startLapseNotice`, content-free email); after it the vault is read-only (same database switch as the free plan notice). Back on Premium clears it. Nothing is ever deleted automatically.
 - `20261209100000_test_only_synthetic_premium.sql`: TEST only (guarded by the demo account), every account on manual Premium, no charge. Needs `20261208190000` first.
+
+## Asset tiles (9 Dec 2026, banks first)
+- Banks list: separate white cards (`.lf-asset-tiles`, `.lf-asset-tile`), logo, bank name, type, last four digits, "Updated" and value; star pins to the top, ⋯ menu (Edit, Add document, Move up/down, Delete account), drag handle (pointer events, works with touch).
+- Order and stars are stored in the owner's vault preferences (`recordOrder`, `pinnedRecords` keyed "finances/bank"), never on the records; helpers in `lib/records/tileOrder.ts`. Linked viewers see the cards without the tools.
+- Bank detail header: bank name as the title, type and "Updated" underneath.
+- Passkeys: platform authenticator requested (`PASSKEY_CREATE`/`PASSKEY_REQUEST` in `lib/auth/secondStep.ts`).
