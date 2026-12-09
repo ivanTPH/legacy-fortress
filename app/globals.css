@@ -8544,3 +8544,10 @@ button.lf-sec-switch > span { top: 50%; margin-top: -13px; }
 @media (hover: hover) { .lf-asset-tile-menu button:hover:not(:disabled) { background: var(--lf-interaction-hover, #F6EFEA); } }
 .lf-asset-tile-menu button:disabled { color: var(--lf-text-secondary); opacity: .5; cursor: default; }
 .lf-asset-tile-menu button.is-danger { color: var(--lf-destructive, #B3261E); border-top: 1px solid var(--lf-divider); border-radius: 0 0 8px 8px; }
+.lf-asset-tile-menu-file { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border-radius: 8px; font-size: 16px; cursor: pointer; }
+@media (hover: hover) { .lf-asset-tile-menu-file:hover { background: var(--lf-interaction-hover, #F6EFEA); } }
+.lf-asset-tile-menu-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.lf-asset-tile-menu-file:focus-within { outline: 2px solid var(--lf-focus); }
+/* An empty star is a quiet option; only a pinned account's star stands out (owner, 9 Dec 2026). */
+.lf-asset-tile-star { color: var(--lf-text-secondary) !important; opacity: .55; }
+.lf-asset-tile-star.is-on { color: #B7791F !important; opacity: 1; }

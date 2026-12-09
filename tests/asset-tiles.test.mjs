@@ -31,3 +31,10 @@ test("tile markup: owner-only tools, delete asks first, detail header shows the 
   assert.match(source, /onClick=\{\(\) => \{ setTileMenuFor\(null\); void deleteRecord\(row\.id\); \}\}/);
   assert.match(source, /<h1>\{isBankCategory \? \(String\(selectedRecord\.provider_name/);
 });
+
+test("tile menu: Edit opens on the list, Add document opens the file picker; empty star is quiet", () => {
+  const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
+  assert.match(source, /onClick=\{\(\) => \{ setTileMenuFor\(null\); startEdit\(row\); \}\}><Icon name="edit"/);
+  assert.match(source, /className="lf-asset-tile-menu-file"><Icon name="note_add" size=\{20\} \/> Add document<input type="file"/);
+  assert.match(readFileSync("app/globals.css", "utf8"), /\.lf-asset-tile-star \{ color: var\(--lf-text-secondary\) !important; opacity: \.55; \}/);
+});
