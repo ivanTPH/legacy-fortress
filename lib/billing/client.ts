@@ -84,6 +84,15 @@ export async function addDocumentPack(): Promise<{ ok: boolean; message: string 
   return { ok: Boolean(json?.ok), message: json?.message ?? "Extra documents couldn't be added. Nothing was charged. Try again." };
 }
 
+export type PaymentHealth = { state: "ok" | "failed" | "expiring"; method?: "card" | "direct_debit"; expires?: string };
+
+/** Payment warnings for the Vault banner (9 Dec 2026). Quietly "ok" if it can't be read. */
+export async function loadPaymentHealth(): Promise<PaymentHealth> {
+  const response = await fetch("/api/billing/payment-health", { headers: await authHeaders() }).catch(() => null);
+  const json = (await response?.json().catch(() => null)) as (PaymentHealth & { ok?: boolean }) | null;
+  return json?.ok ? json : { state: "ok" };
+}
+
 export async function openBillingPortal() {
   const response = await fetch("/api/billing/portal", { method: "POST", headers: await authHeaders() }).catch(() => null);
   const json = (await response?.json().catch(() => ({}))) as { ok?: boolean; url?: string; message?: string } | undefined;

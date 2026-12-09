@@ -91,3 +91,45 @@ export async function startFreePlanNotice(client: SupabaseClient, base: string, 
   }
   return { noticed, emailed, endsAt };
 }
+
+/**
+ * Premium ended (owner, 9 Dec 2026): payment stopped after Stripe's retries (card or Direct Debit failed or expired)
+ * or the subscription was cancelled. The vault stays fully usable for 30 days, then becomes read-only. Nothing is
+ * deleted. Content-free email. Runs as the server; tolerates the notice column not existing yet.
+ */
+export function renderLapseNotice(base: string, endsAtIso: string) {
+  const date = formatNoticeDate(endsAtIso);
+  const link = `${base.replace(/\/$/, "")}/account/billing`;
+  const subject = "Your Legacy Fortress Premium has ended";
+  const text = [
+    "Your Premium subscription has ended, usually because a payment didn't go through or the card or Direct Debit has expired.",
+    `Your vault keeps working as normal until ${date}. After that it becomes read-only: everything you've saved stays safe, and you can still open, download or delete it, but adding or changing things will need Premium.`,
+    `Restart Premium or update your payment details: ${link}`,
+    "If you think this is a mistake, reply to this email.",
+  ].join("\n\n");
+  const html = `<p>Your Premium subscription has ended, usually because a payment didn't go through or the card or Direct Debit has expired.</p><p>Your vault keeps working as normal until <strong>${date}</strong>. After that it becomes read-only: everything you've saved stays safe, and you can still open, download or delete it, but adding or changing things will need Premium.</p><p><a href="${link}">Restart Premium or update your payment details</a></p><p>If you think this is a mistake, reply to this email.</p>`;
+  return { subject, text, html };
+}
+
+export async function startLapseNotice(client: SupabaseClient, userId: string, base: string, now = new Date()) {
+  const endsAt = new Date(now.getTime() + NOTICE_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const saved = await client.from("billing_profiles").update({ free_access_ends_at: endsAt }).eq("user_id", userId).is("free_access_ends_at", null).neq("account_plan", "premium").select("user_id");
+  if (saved.error || !(saved.data ?? []).length) return { started: false };
+  const user = await client.auth.admin.getUserById(userId).catch(() => null);
+  const email = String(user?.data?.user?.email ?? "").trim();
+  const apiKey = String(process.env.RESEND_API_KEY ?? "").trim();
+  if (email && apiKey && isDeliverableAddress(email)) {
+    const message = renderLapseNotice(base, endsAt);
+    await resendFetch({
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? "")), to: [email], subject: message.subject, text: message.text, html: message.html }),
+    }).catch(() => null);
+  }
+  return { started: true, endsAt };
+}
+
+/** Back on Premium: any notice is cleared at once. */
+export async function clearAccessNotice(client: SupabaseClient, userId: string) {
+  await client.from("billing_profiles").update({ free_access_ends_at: null }).eq("user_id", userId).not("free_access_ends_at", "is", null);
+}

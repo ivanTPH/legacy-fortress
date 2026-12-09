@@ -1,3 +1,4 @@
+import { clearAccessNotice, startLapseNotice } from "./freePlanNotice.ts";
 import { hasActivePartnerSeat } from "./partnerPlan.ts";
 import { lockReferralOnPayment } from "../partners/referrals.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -155,6 +156,11 @@ export async function applySubscription(admin: SupabaseClient, subscription: Str
     updated_at: new Date().toISOString(),
   }).eq("user_id", userId);
   if (update.error) throw new Error(update.error.message);
+  // Rolling payments (owner, 9 Dec 2026): when Premium ends because payment stopped or it was cancelled, the vault
+  // keeps working for 30 days and then becomes read-only; nothing is deleted. Back on Premium clears the notice.
+  // Best effort: never blocks applying Stripe's decision (and works before the notice column exists).
+  if (premium) await clearAccessNotice(admin, userId).catch(() => null);
+  else if (["canceled", "unpaid", "incomplete_expired"].includes(subscription.status)) await startLapseNotice(admin, userId, siteUrl()).catch(() => null);
   // A partner link becomes final with the first paid subscription (trials don't count) – owner, 8 Dec 2026.
   if (subscription.status === "active") await lockReferralOnPayment(admin, userId).catch(() => null);
   return { applied: true, userId, premium };

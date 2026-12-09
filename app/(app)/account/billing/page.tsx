@@ -26,7 +26,8 @@ function BillingPageContent() {
   const reason = searchParams.get("reason") ?? "";
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [interval, setInterval] = useState<"month" | "year">("month");
+  // Yearly is the suggested option (owner, 9 Dec 2026): 10 months' price, two months free.
+  const [interval, setInterval] = useState<"month" | "year">("year");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
 
@@ -87,7 +88,7 @@ function BillingPageContent() {
             {partnerPremium ? <p className="lf-billing-muted">Your organisation pays for your Premium, so there’s nothing for you to pay. If its arrangement ends, you’ll be told and can choose Free or Premium; nothing you’ve saved is deleted.</p> : null}
             <p className="lf-billing-muted">
               {status?.status === "trialing" && status.trialEndsAt ? `Your free trial ends on ${formatDate(status.trialEndsAt)}. ` : ""}
-              {status?.cancelAtPeriodEnd ? `Premium ends on ${formatDate(status.renewsAt)}; you'll then move to Free and nothing is deleted.` : status?.renewsAt ? `${priceLabel(status.interval === "year" ? "year" : "month")}, next payment ${formatDate(status.renewsAt)}.` : ""}
+              {status?.cancelAtPeriodEnd ? `Premium ends on ${formatDate(status.renewsAt)}. Your vault keeps working for 30 days after that, then becomes read-only. Nothing is deleted.` : status?.renewsAt ? `${priceLabel(status.interval === "year" ? "year" : "month")}, next payment ${formatDate(status.renewsAt)}.` : ""}
             </p>
             {status?.status === "past_due" ? <p className="lf-billing-warn">Your last payment didn’t go through. Update your card to keep Premium.</p> : null}
             {partnerPremium ? null : <button type="button" className="lf-sg-secondary" disabled={Boolean(busy) || !status?.canManage} onClick={() => void manage()}>{busy === "manage" ? "Opening…" : "Manage subscription"}</button>}
