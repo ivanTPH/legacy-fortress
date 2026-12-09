@@ -45,3 +45,7 @@ test("banks header: round + on phones, summary card with total, saved message fa
   assert.match(source, /className=\{`lf-v52-category-add\$\{useTiles \? " lf-round-add" : ""\}`\}/);
   assert.match(source, /window\.setTimeout\(\(\) => setStatus\(""\), 4000\)/);
 });
+
+test("a bottom tab closes the open menu (Home did nothing when already on Home)", () => {
+  assert.match(readFileSync("app/(app)/layout.tsx", "utf8"), /onClick=\{\(\) => \{ if \(menuState\.mobileNavOpen\) closeNavigationState\("item_select"\); \}\} className=\{`lf-mobile-bottom-nav-item/);
+});
