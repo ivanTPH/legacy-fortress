@@ -1421,7 +1421,10 @@ export default function UniversalRecordWorkspace({
 
   const unorderedActiveRecords = filteredRecords.filter((row) => row.status === "active");
   // Asset tiles (owner, 9 Dec 2026): banks first; separate cards, star to pin, owner's own order.
-  const useTiles = isBankCategory;
+  // All asset lists use the cards and the one-page summary (owner, 9 Dec 2026: "apply to all assets").
+  const useTiles = !isWillsWorkspace && !isTrustedContacts && (isFinanceSection || isCanonicalProperty || isCanonicalBusiness || isCanonicalDigital || isPossessions);
+  const tileNoun = (({ bank: ["account", "accounts"], pensions: ["pension", "pensions"], investments: ["investment", "investments"], insurance: ["policy", "policies"], debts: ["loan or mortgage", "loans and mortgages"], cards: ["card", "cards"], "direct-debits": ["payment", "payments"] } as Record<string, [string, string]>)[categoryKey])
+    ?? (isCanonicalProperty ? ["property", "properties"] : isCanonicalBusiness ? ["business interest", "business interests"] : isCanonicalDigital ? ["digital asset", "digital assets"] : isPossessions ? ["item", "items"] : ["record", "records"]);
   const tileKey = `${sectionKey}/${categoryKey}`;
   const [tilePrefs, setTilePrefs] = useState<VaultPreferences | null>(null);
   const [tileMenuFor, setTileMenuFor] = useState<string | null>(null);
@@ -3964,7 +3967,7 @@ export default function UniversalRecordWorkspace({
     const valueAsOf = canonicalBankAsset?.valuation_date || canonicalPropertyAsset?.valuation_date || canonicalBusinessAsset?.valuation_date || canonicalDigitalAsset?.valuation_date || String(row.metadata?.valuation_date ?? "");
     // Bank account page (owner, 9 Dec 2026): a short summary with action rows; each action is its own view and the
     // back link returns to the summary. Other record types keep the full page for now.
-    const bankView = isBankCategory && detailMode ? "summary" : null;
+    const bankView = useTiles && detailMode ? "summary" : null;
     const show = (part: "summary" | "documents" | "cards" | "payments" | "people" | "history") => !bankView || part === "summary" || bankOpen === part;
     const bankCards = bankView ? accountCards.filter((item) => (item.metadata as Record<string, unknown> | null)?.card_bank_id === linkRef("asset", row.id)).length : 0;
     const bankPayments = bankView ? accountPayments.filter((item) => (item.metadata as Record<string, unknown> | null)?.payment_from_id === linkRef("asset", row.id)).length : 0;
@@ -3979,11 +3982,16 @@ export default function UniversalRecordWorkspace({
           const pinned = (tilePrefs?.pinnedRecords?.[tileKey] ?? []).includes(row.id);
           const position = activeRecords.findIndex((item) => item.id === row.id);
           const canArrange = viewer.mode !== "linked" && row.status === "active";
-          const reference = lastFour(canonicalBankAsset?.account_number);
+          const reference = isBankCategory ? lastFour(canonicalBankAsset?.account_number)
+            : isFinanceSection ? lastFour(row.metadata?.policy_number ?? row.metadata?.account_number ?? row.metadata?.reference_number ?? row.metadata?.card_last4 ?? "")
+            : "";
           return (
             <div className="lf-asset-tile" data-tile-id={row.id}>
               <button type="button" className="lf-asset-tile-main" onClick={() => router.push(recordHref(row.id))} aria-label={`${primaryRecordTitle}, ${recordType}${showListValue ? `, ${formatCurrency(toMajorUnits(row.value_minor), rowCurrency)}` : ""}. Open`}>
-                <span className="lf-asset-tile-logo"><ProviderBadge provider={provider} fallbackLabel={row.title ?? bankProviderName} categoryKey={categoryKey} /></span>
+                <span className="lf-asset-tile-logo">{isPossessions && previewUrl && !thumbFailed
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={previewUrl} alt="" onError={() => setFailedThumbs((prev) => ({ ...prev, [row.id]: true }))} />
+                  : <ProviderBadge provider={provider} fallbackLabel={isBankCategory ? row.title ?? bankProviderName : row.provider_name ?? row.title ?? "Record"} categoryKey={isPossessions ? categoryKeyFromRow : categoryKey} />}</span>
                 <span className="lf-asset-tile-type">{recordType}</span>
                 <span className="lf-asset-tile-ref">{[primaryRecordTitle, reference].filter(Boolean).join("  ·  ")}</span>
                 <span className="lf-asset-tile-foot">
@@ -4017,7 +4025,7 @@ export default function UniversalRecordWorkspace({
                   <button type="button" role="menuitem" disabled={position <= 0} onClick={() => { setTileMenuFor(null); moveTileBy(row.id, -position); }}><Icon name="vertical_align_top" size={20} /> Move to the top</button>
                   <button type="button" role="menuitem" disabled={position <= 0} onClick={() => { setTileMenuFor(null); moveTileBy(row.id, -1); }}><Icon name="arrow_upward" size={20} /> Move up</button>
                   <button type="button" role="menuitem" disabled={position < 0 || position >= activeRecords.length - 1} onClick={() => { setTileMenuFor(null); moveTileBy(row.id, 1); }}><Icon name="arrow_downward" size={20} /> Move down</button>
-                  <button type="button" role="menuitem" className="is-danger" onClick={() => { setTileMenuFor(null); void deleteRecord(row.id); }}><Icon name="delete" size={20} /> Delete account</button>
+                  <button type="button" role="menuitem" className="is-danger" onClick={() => { setTileMenuFor(null); void deleteRecord(row.id); }}><Icon name="delete" size={20} /> {isBankCategory ? "Delete account" : "Delete"}</button>
                 </div>
               ) : null}
             </div>
@@ -4486,11 +4494,11 @@ export default function UniversalRecordWorkspace({
               )}
             </div> : null}
             {bankView ? <div className="lf-bank-sections">
-              {bankSection("cards", "credit_card", "Cards", bankCards ? `${bankCards} on this account` : "None yet")}
-              {show("cards") ? <div id={`bank-cards-${row.id}`}><AccountCardsList accountRef={linkRef("asset", row.id)} cards={accountCards} /></div> : null}
-              {bankSection("payments", "receipt_long", "Direct debits", bankPayments ? `${bankPayments} from this account` : "None yet")}
-              {show("payments") ? <div id={`bank-payments-${row.id}`}><AccountPaymentsList accountRef={linkRef("asset", row.id)} payments={accountPayments} /></div> : null}
-              {bankSection("people", "group", "People linked", "Joint holders, executors and helpers")}
+              {isBankCategory ? bankSection("cards", "credit_card", "Cards", bankCards ? `${bankCards} on this account` : "None yet") : null}
+              {isBankCategory && show("cards") ? <div id={`bank-cards-${row.id}`}><AccountCardsList accountRef={linkRef("asset", row.id)} cards={accountCards} /></div> : null}
+              {isBankCategory ? bankSection("payments", "receipt_long", "Direct debits", bankPayments ? `${bankPayments} from this account` : "None yet") : null}
+              {isBankCategory && show("payments") ? <div id={`bank-payments-${row.id}`}><AccountPaymentsList accountRef={linkRef("asset", row.id)} payments={accountPayments} /></div> : null}
+              {canShowLinkedPeople || rowContacts.length ? bankSection("people", "group", "People linked", isBankCategory ? "Joint holders, executors and helpers" : "Who is linked to this, and helpers") : null}
             </div> : null}
             </div>
             {show("people") || show("history") || bankView ? <aside className="lf-v52-record-rail" aria-label="Record context" id={bankView ? `bank-people-${row.id}` : undefined}>
@@ -4527,10 +4535,10 @@ export default function UniversalRecordWorkspace({
                   </>
                 ) : <p>{isWillsWorkspace ? "No executor recorded." : "No linked people available in this view."}</p>}
               </section>}
-              {bankView && show("people") && viewer.mode !== "linked" && canEditWorkspaceRow(row.id) ? <Link className="lf-bank-access-link" href={`/access-sharing?asset=${encodeURIComponent(row.id)}`}>Choose who can see this account</Link> : null}
+              {bankView && show("people") && viewer.mode !== "linked" && canEditWorkspaceRow(row.id) ? <Link className="lf-bank-access-link" href={`/access-sharing?asset=${encodeURIComponent(row.id)}`}>Choose who can see this</Link> : null}
               {bankView && viewer.mode !== "linked" ? <div className="lf-bank-sections">{bankSection("history", "history", "History", `Updated ${formatDate(row.updated_at)}`)}</div> : null}
               {viewer.mode === "linked" || !show("history") ? null : <div id={bankView ? `bank-history-${row.id}` : undefined}><RecordHistoryPanel recordId={row.id} /></div>}
-              {bankView && canEditWorkspaceRow(row.id) ? <button type="button" className="lf-bank-delete" onClick={() => void deleteRecord(row.id)}><Icon name="delete" size={22} /><span>Delete account</span></button> : null}
+              {bankView && canEditWorkspaceRow(row.id) ? <button type="button" className="lf-bank-delete" onClick={() => void deleteRecord(row.id)}><Icon name="delete" size={22} /><span>{isBankCategory ? "Delete account" : "Delete"}</span></button> : null}
             </aside> : null}
           </div>
         ) : null}
@@ -4621,11 +4629,13 @@ export default function UniversalRecordWorkspace({
         {useTiles ? (
           // A white summary card in line with the tiles (owner, 9 Dec 2026): the total like a balance, short help.
           <div className="lf-asset-summary">
-            <div><strong>{categoryActiveCount} account{categoryActiveCount === 1 ? "" : "s"}</strong><small>Add your accounts here so your loved ones can find what’s yours.</small></div>
-            {viewer.mode !== "linked" && totals.active ? (() => {
+            <div><strong>{categoryActiveCount} {categoryActiveCount === 1 ? tileNoun[0] : tileNoun[1]}</strong><small>Add your {tileNoun[1]} here so your loved ones can find what’s yours.</small></div>
+            {viewer.mode !== "linked" && isDirectDebits ? <span className="lf-asset-summary-total"><small>Each month</small><strong>{directDebitMonthlyHeader(records).replace(/^\s*·\s*/, "") || "—"}</strong></span>
+              : viewer.mode !== "linked" && !isCards && totals.active ? (() => {
+              const owed = isFinanceSection && categoryKey === "debts";
               const text = formatCurrency(totals.active, "GBP");
               const dot = text.lastIndexOf(".");
-              return <span className="lf-asset-summary-total"><small>Total</small><strong>{dot < 0 ? text : <>{text.slice(0, dot)}<span className="lf-asset-tile-pence">{text.slice(dot)}</span></>}</strong></span>;
+              return <span className="lf-asset-summary-total"><small>{owed ? "Total owed" : "Total"}</small><strong className={owed ? "lf-amount-owed" : undefined}>{dot < 0 ? text : <>{text.slice(0, dot)}<span className="lf-asset-tile-pence">{text.slice(dot)}</span></>}</strong></span>;
             })() : null}
           </div>
         ) : <>
@@ -4800,7 +4810,7 @@ export default function UniversalRecordWorkspace({
           ) : null}
           {renderRow(selectedRecord, true)}
           {isCanonicalProperty ? <PropertyLoansList propertyRef={linkRef("asset", selectedRecord.id)} loans={propertyLoans} /> : null}
-          {viewer.mode !== "linked" && !isBankCategory ? <details className="lf-v52-record-more-actions"><summary>More record actions</summary>
+          {viewer.mode !== "linked" && !useTiles ? <details className="lf-v52-record-more-actions"><summary>More record actions</summary>
             {!isWillsWorkspace && canEditWorkspaceRow(selectedRecord.id) ? <Link href={`/access-sharing?asset=${encodeURIComponent(selectedRecord.id)}`}>Manage record access</Link> : null}
             {!isPossessions && !isTrustedContacts && !usesCanonicalAssets && !isFinanceSection && selectedRecord.status !== "archived" ? <button type="button" disabled={archivingFor === selectedRecord.id} onClick={() => void archiveRecord(selectedRecord.id)}>{archivingFor === selectedRecord.id ? "Archiving..." : "Archive record"}</button> : null}
             <button type="button" className="lf-v52-record-delete" onClick={() => void deleteRecord(selectedRecord.id)}>Delete record</button>

@@ -41,7 +41,7 @@ test("tile menu: Edit opens on the list, Add document opens the file picker; emp
 
 test("banks header: round + on phones, summary card with total, saved message fades", () => {
   const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
-  assert.match(source, /Add your accounts here so your loved ones can find what’s yours\./);
+  assert.match(source, /bank: \["account", "accounts"\]/);
   assert.match(source, /className=\{`lf-v52-category-add\$\{useTiles \? " lf-round-add" : ""\}`\}/);
   assert.match(source, /window\.setTimeout\(\(\) => setStatus\(""\), 4000\)/);
 });
@@ -56,7 +56,15 @@ test("bank account page: one page, sections open in place, saving returns to the
   for (const key of ["documents", "cards", "payments", "people", "history"]) assert.match(source, new RegExp(`bankSection\\("${key}"`), key);
   assert.match(source, /aria-expanded=\{bankOpen === key\}/);
   assert.match(source, /if \(useTiles && editingId && recordId\) \{ setBankOpen\(null\); router\.push\(recordHref\(recordId\)\); window\.scrollTo\(\{ top: 0 \}\); \}/);
-  assert.match(source, /viewer\.mode !== "linked" && !isBankCategory \? <details className="lf-v52-record-more-actions">/);
+  assert.match(source, /viewer\.mode !== "linked" && !useTiles \? <details className="lf-v52-record-more-actions">/);
   assert.match(readFileSync("components/records/BankNumbers.tsx", "utf8"), /setTimeout\(\(\) => setShown\(false\), 30_000\)/);
   assert.match(readFileSync("app/globals.css", "utf8"), /\.lf-linked-people-add-row::before \{ content: none !important;/);
+});
+
+test("cards and the one-page summary apply to every asset type (9 Dec 2026)", () => {
+  const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
+  assert.match(source, /const useTiles = !isWillsWorkspace && !isTrustedContacts && \(isFinanceSection \|\| isCanonicalProperty \|\| isCanonicalBusiness \|\| isCanonicalDigital \|\| isPossessions\)/);
+  assert.match(source, /const bankView = useTiles && detailMode \? "summary" : null/);
+  assert.match(source, /Add your \{tileNoun\[1\]\} here so your loved ones can find what’s yours\./);
+  assert.match(source, /owed \? "Total owed" : "Total"/);
 });
