@@ -13,6 +13,11 @@ const extractionFlag = process.env.NEXT_PUBLIC_DOCUMENT_EXTRACTION;
 const documentExtractionEnabled = extractionFlag === "true" || (
   extractionFlag === undefined && publicSupabaseUrl === "https://supabase-test.mylegacyfortress.com"
 );
+const passkeysFlag = process.env.NEXT_PUBLIC_PASSKEYS_ENABLED;
+// Passkeys (owner-approved two-step sign-in): on for TEST builds by default, never implied anywhere else.
+const passkeysEnabled = passkeysFlag === "true" || (
+  passkeysFlag === undefined && publicSupabaseUrl === "https://supabase-test.mylegacyfortress.com"
+);
 const buildCommitSha = getBuildCommitSha();
 const buildId = buildCommitSha.slice(0, 12) || process.env.LF_BUILD_ID || "unknown";
 const localDevelopmentConnectSrc = isProduction ? [] : ["http://127.0.0.1:55421"];
@@ -93,6 +98,7 @@ const nextConfig: NextConfig = {
     ...(publicSupabaseAnonKey ? { NEXT_PUBLIC_SUPABASE_ANON_KEY: publicSupabaseAnonKey } : {}),
     NEXT_PUBLIC_LINKED_PEOPLE_V52: linkedPeopleEnabled ? "true" : "false",
     NEXT_PUBLIC_DOCUMENT_EXTRACTION: documentExtractionEnabled ? "true" : "false",
+    NEXT_PUBLIC_PASSKEYS_ENABLED: passkeysEnabled ? "true" : "false",
   },
   generateBuildId: async () => buildId,
   // The public website (owner decision 7 Nov 2026): the home page and its pages are static files in

@@ -89,5 +89,6 @@ test("browser bundles receive only public Supabase configuration from build env"
     NEXT_PUBLIC_SUPABASE_ANON_KEY: "public-anon-key",
     NEXT_PUBLIC_LINKED_PEOPLE_V52: "false",
     NEXT_PUBLIC_DOCUMENT_EXTRACTION: "false",
+    NEXT_PUBLIC_PASSKEYS_ENABLED: "false",
   });
 });

@@ -5,7 +5,9 @@ const NON_PRODUCTION_ENVS = new Set(["local", "test", "staging"]);
 export function isPasskeyEnrollmentEnabled() {
   if (process.env.NEXT_PUBLIC_PASSKEYS_ENABLED !== "true") return false;
   const appEnv = String(process.env.NEXT_PUBLIC_APP_ENV ?? "").trim().toLowerCase();
-  if (!NON_PRODUCTION_ENVS.has(appEnv)) return false;
+  // TEST's build has no NEXT_PUBLIC_APP_ENV, so the TEST database address also counts as non-production.
+  const testDatabase = process.env.NEXT_PUBLIC_SUPABASE_URL === "https://supabase-test.mylegacyfortress.com";
+  if (!NON_PRODUCTION_ENVS.has(appEnv) && !testDatabase) return false;
   if (typeof window !== "undefined" && /legacy-fortress\.vercel\.app|production/i.test(window.location.hostname)) return false;
   return true;
 }
