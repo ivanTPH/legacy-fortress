@@ -37,7 +37,8 @@ test("cards: credit cards saved in Debts show in Cards and leave Debts; debit ca
   assert.match(workspace, /\.in\("category_key", readsLegacyCards \? \[categoryKey, "debts"\] : \[categoryKey\]\)/);
   assert.match(workspace, /filter\(\(option: \{ value: string \}\) => option\.value !== "credit_card"\)/);
   assert.match(workspace, /form\.card_type === "debit_card" && !form\.card_bank_id/);
-  assert.match(workspace, /<AccountCardsList accountRef=\{linkRef\("asset", selectedRecord\.id\)\}/);
+  // Inside the bank account page's "Cards" section since 9 Dec 2026.
+  assert.match(workspace, /<AccountCardsList accountRef=\{linkRef\("asset", row\.id\)\}/);
   assert.equal(findCardBrand("Blue Light Card")?.logo, "/logos/apps/blue-light-card.png");
   assert.equal(findCardBrand("Amex")?.key, "american-express");
 });

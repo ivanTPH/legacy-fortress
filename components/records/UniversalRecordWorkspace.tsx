@@ -1425,6 +1425,8 @@ export default function UniversalRecordWorkspace({
   const tileKey = `${sectionKey}/${categoryKey}`;
   const [tilePrefs, setTilePrefs] = useState<VaultPreferences | null>(null);
   const [tileMenuFor, setTileMenuFor] = useState<string | null>(null);
+  // Bank account page sections that open in place, one at a time (owner, 9 Dec 2026).
+  const [bankOpen, setBankOpen] = useState<string | null>(null);
   useEffect(() => {
     if (!useTiles || viewer.mode === "linked") return;
     let active = true;
@@ -3207,7 +3209,7 @@ export default function UniversalRecordWorkspace({
       await new Promise((resolve) => setTimeout(resolve, 1200));
       setSavedConfirmation("");
       resetFormState({ focusExistingRecords: true });
-      if (useTiles && editingId && recordId) router.push(recordHref(recordId));
+      if (useTiles && editingId && recordId) { setBankOpen(null); router.push(recordHref(recordId)); window.scrollTo({ top: 0 }); }
     }
     pushBankSubmitTrace(`reload completed: asset_id="${recordId ?? ""}"`);
     mergeDevBankContextTrace({
@@ -3962,8 +3964,15 @@ export default function UniversalRecordWorkspace({
     const valueAsOf = canonicalBankAsset?.valuation_date || canonicalPropertyAsset?.valuation_date || canonicalBusinessAsset?.valuation_date || canonicalDigitalAsset?.valuation_date || String(row.metadata?.valuation_date ?? "");
     // Bank account page (owner, 9 Dec 2026): a short summary with action rows; each action is its own view and the
     // back link returns to the summary. Other record types keep the full page for now.
-    const bankView = isBankCategory && detailMode ? (["documents", "people", "history"].includes(searchParams.get("view") ?? "") ? String(searchParams.get("view")) : "summary") : null;
-    const show = (part: "summary" | "documents" | "people" | "history") => !bankView || bankView === part;
+    const bankView = isBankCategory && detailMode ? "summary" : null;
+    const show = (part: "summary" | "documents" | "cards" | "payments" | "people" | "history") => !bankView || part === "summary" || bankOpen === part;
+    const bankCards = bankView ? accountCards.filter((item) => (item.metadata as Record<string, unknown> | null)?.card_bank_id === linkRef("asset", row.id)).length : 0;
+    const bankPayments = bankView ? accountPayments.filter((item) => (item.metadata as Record<string, unknown> | null)?.payment_from_id === linkRef("asset", row.id)).length : 0;
+    const bankSection = (key: string, icon: string, label: string, note: string) => bankView ? (
+      <button type="button" className={`lf-bank-section${bankOpen === key ? " is-open" : ""}`} aria-expanded={bankOpen === key} aria-controls={`bank-${key}-${row.id}`} onClick={() => setBankOpen(bankOpen === key ? null : key)}>
+        <Icon name={icon} size={22} /><span>{label}<small>{note}</small></span><Icon name="expand_more" size={22} />
+      </button>
+    ) : null;
     return (
       <article key={row.id} className={`lf-record-card lf-v52-record-entry${detailMode ? " is-open lf-v52-detail-view" : ""}${detailMode && isFinanceSection ? " lf-v52-finance-detail" : ""}`} data-record-id={row.id} data-occupancy={isCanonicalProperty ? occupancyTone(canonicalPropertyAsset?.occupancy_status) : undefined}>
         {useTiles && !detailMode ? (() => {
@@ -4262,7 +4271,7 @@ export default function UniversalRecordWorkspace({
         </div> : null}
 
         {isOpen ? (
-          <div style={detailsPanelStyle} className="lf-v52-record-detail-grid">
+          <div style={detailsPanelStyle} className={`lf-v52-record-detail-grid${bankView ? " is-bank-summary" : ""}`}>
             <div className="lf-v52-record-main">
             {isDirectDebits ? (
               // A payment is an outgoing, not a value: show what it costs and how often instead.
@@ -4453,18 +4462,8 @@ export default function UniversalRecordWorkspace({
               </div>
             ) : null}
 
-            {bankView === "summary" ? (
-              <nav className="lf-bank-actions" aria-label="Account actions">
-                <Link href={`${recordHref(row.id)}&view=documents`}><Icon name="description" size={22} /><span>Documents<small>{rowAttachments.length ? `${rowAttachments.length} saved` : "None yet"}</small></span><Icon name="chevron_right" size={20} /></Link>
-                {canShowLinkedPeople || rowContacts.length ? <Link href={`${recordHref(row.id)}&view=people`}><Icon name="group" size={22} /><span>People linked<small>Joint holders, executors and helpers</small></span><Icon name="chevron_right" size={20} /></Link> : null}
-                {viewer.mode !== "linked" ? <Link href={`${recordHref(row.id)}&view=history`}><Icon name="history" size={22} /><span>History<small>Updated {formatDate(row.updated_at)}</small></span><Icon name="chevron_right" size={20} /></Link> : null}
-                {canEditWorkspaceRow(row.id) ? <button type="button" onClick={() => startEdit(row)}><Icon name="edit" size={22} /><span>Edit details<small>Change any of the details above</small></span><Icon name="chevron_right" size={20} /></button> : null}
-                {canEditWorkspaceRow(row.id) ? <button type="button" className="is-danger" onClick={() => void deleteRecord(row.id)}><Icon name="delete" size={22} /><span>Delete account</span></button> : null}
-              </nav>
-            ) : bankView ? (
-              <Link href={recordHref(row.id)} className="lf-bank-view-back"><Icon name="chevron_left" size={20} /> Back to {primaryRecordTitle}</Link>
-            ) : null}
-            {show("documents") ? <div className="lf-v52-record-documents">
+            {bankView ? <div className="lf-bank-sections">{bankSection("documents", "description", "Documents", rowAttachments.length ? `${rowAttachments.length} saved` : "None yet")}</div> : null}
+            {show("documents") ? <div className="lf-v52-record-documents" id={`bank-documents-${row.id}`}>
               <div className="lf-v52-record-documents-heading"><h2>Documents</h2>
                 {canEditWorkspaceRow(row.id) ? <AddDocumentControl accept={DOCUMENT_UPLOAD_ACCEPT} disabled={uploadingFor === row.id} onFilesSelected={(files) => files.forEach((file) => void uploadAttachment(row.id, file, "document"))} multiple /> : null}
               </div>
@@ -4486,8 +4485,15 @@ export default function UniversalRecordWorkspace({
                 />
               )}
             </div> : null}
+            {bankView ? <div className="lf-bank-sections">
+              {bankSection("cards", "credit_card", "Cards", bankCards ? `${bankCards} on this account` : "None yet")}
+              {show("cards") ? <div id={`bank-cards-${row.id}`}><AccountCardsList accountRef={linkRef("asset", row.id)} cards={accountCards} /></div> : null}
+              {bankSection("payments", "receipt_long", "Direct debits", bankPayments ? `${bankPayments} from this account` : "None yet")}
+              {show("payments") ? <div id={`bank-payments-${row.id}`}><AccountPaymentsList accountRef={linkRef("asset", row.id)} payments={accountPayments} /></div> : null}
+              {bankSection("people", "group", "People linked", "Joint holders, executors and helpers")}
+            </div> : null}
             </div>
-            {show("people") || show("history") ? <aside className="lf-v52-record-rail" aria-label="Record context">
+            {show("people") || show("history") || bankView ? <aside className="lf-v52-record-rail" aria-label="Record context" id={bankView ? `bank-people-${row.id}` : undefined}>
               {!show("people") ? null : canShowLinkedPeople ? <LinkedPeopleSection
                 key={`${usesCanonicalAssetReadPath ? "asset" : "record"}:${row.id}`}
                 ownerUserId={row.owner_user_id}
@@ -4521,7 +4527,10 @@ export default function UniversalRecordWorkspace({
                   </>
                 ) : <p>{isWillsWorkspace ? "No executor recorded." : "No linked people available in this view."}</p>}
               </section>}
-              {viewer.mode === "linked" || !show("history") ? null : <RecordHistoryPanel recordId={row.id} />}
+              {bankView && show("people") && viewer.mode !== "linked" && canEditWorkspaceRow(row.id) ? <Link className="lf-bank-access-link" href={`/access-sharing?asset=${encodeURIComponent(row.id)}`}>Choose who can see this account</Link> : null}
+              {bankView && viewer.mode !== "linked" ? <div className="lf-bank-sections">{bankSection("history", "history", "History", `Updated ${formatDate(row.updated_at)}`)}</div> : null}
+              {viewer.mode === "linked" || !show("history") ? null : <div id={bankView ? `bank-history-${row.id}` : undefined}><RecordHistoryPanel recordId={row.id} /></div>}
+              {bankView && canEditWorkspaceRow(row.id) ? <button type="button" className="lf-bank-delete" onClick={() => void deleteRecord(row.id)}><Icon name="delete" size={22} /><span>Delete account</span></button> : null}
             </aside> : null}
           </div>
         ) : null}
@@ -4773,7 +4782,7 @@ export default function UniversalRecordWorkspace({
         <section className="lf-v52-record-page" aria-label="Record detail">
           <div className="lf-v52-record-page-nav">
             <Link href={pathname} className="lf-v52-record-page-back"><Icon name="chevron_left" size={20} /> {title}</Link>
-            {canEditWorkspaceRow(selectedRecord.id) && !(isBankCategory && searchParams.get("view")) ? <button type="button" className="lf-v52-record-page-edit" onClick={() => startEdit(selectedRecord)}><Icon name="edit" size={18} /> Edit</button> : null}
+            {canEditWorkspaceRow(selectedRecord.id) ? <button type="button" className="lf-v52-record-page-edit" onClick={() => startEdit(selectedRecord)}><Icon name="edit" size={18} /> Edit</button> : null}
           </div>
           {isPossessions && photoPreviews[selectedRecord.id] && !failedThumbs[selectedRecord.id] ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -4791,9 +4800,7 @@ export default function UniversalRecordWorkspace({
           ) : null}
           {renderRow(selectedRecord, true)}
           {isCanonicalProperty ? <PropertyLoansList propertyRef={linkRef("asset", selectedRecord.id)} loans={propertyLoans} /> : null}
-          {isBankCategory ? <AccountCardsList accountRef={linkRef("asset", selectedRecord.id)} cards={accountCards} /> : null}
-          {isBankCategory ? <AccountPaymentsList accountRef={linkRef("asset", selectedRecord.id)} payments={accountPayments} /> : null}
-          {viewer.mode !== "linked" ? <details className="lf-v52-record-more-actions"><summary>More record actions</summary>
+          {viewer.mode !== "linked" && !isBankCategory ? <details className="lf-v52-record-more-actions"><summary>More record actions</summary>
             {!isWillsWorkspace && canEditWorkspaceRow(selectedRecord.id) ? <Link href={`/access-sharing?asset=${encodeURIComponent(selectedRecord.id)}`}>Manage record access</Link> : null}
             {!isPossessions && !isTrustedContacts && !usesCanonicalAssets && !isFinanceSection && selectedRecord.status !== "archived" ? <button type="button" disabled={archivingFor === selectedRecord.id} onClick={() => void archiveRecord(selectedRecord.id)}>{archivingFor === selectedRecord.id ? "Archiving..." : "Archive record"}</button> : null}
             <button type="button" className="lf-v52-record-delete" onClick={() => void deleteRecord(selectedRecord.id)}>Delete record</button>

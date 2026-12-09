@@ -24,7 +24,8 @@ test("direct debits: amounts are outgoings, never counted in value; paid-from li
   assert.match(workspace, /const payee = form\.payment_payee\.trim\(\);[\s\S]{0,600}valueMajor: "0"/);
   assert.match(workspace, /row\.category_key === "bank"\)\.map/);
   assert.match(workspace, /isLegacyCreditCard\(row as/);
-  assert.match(workspace, /<AccountPaymentsList accountRef=\{linkRef\("asset", selectedRecord\.id\)\}/);
+  // Inside the bank account page's "Direct debits" section since 9 Dec 2026.
+  assert.match(workspace, /<AccountPaymentsList accountRef=\{linkRef\("asset", row\.id\)\}/);
   assert.match(workspace, /payeeAddHref\(payee\)/);
   const finances = read("app/(app)/finances/page.tsx");
   assert.match(finances, /section\.key === "insurance" \|\| section\.key === "direct-debits" \? 0/);
