@@ -78,3 +78,17 @@ test("documents and linked people use the ⋯ button, not a More actions link", 
   assert.match(readFileSync("components/documents/AttachmentGallery.tsx", "utf8"), /title="More actions"><Icon name="more_vert" size=\{22\} \/><\/summary>/);
   assert.match(readFileSync("app/globals.css", "utf8"), /\.lf-linked-people-row-menu \{ display: none !important; \}/);
 });
+
+test("cross-links stay visible in the new cards and summary (owner, 9 Dec 2026)", () => {
+  const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
+  // Loan card and loan page say which property it is secured on, linking back to it.
+  assert.match(source, /categoryKey === "debts" \? `on \$\{linked\}`/);
+  assert.match(source, /categoryKey === "debts" \? <SecuredOnRow metadata=/);
+  assert.match(source, /Secured on: <Link href=\{`\/vault\/property\?asset=/);
+  // Direct debits and cards keep their account on the card.
+  assert.match(source, /isDirectDebits \? `from \$\{linked\}`/);
+  assert.match(source, /isCards \? `\$\{linked\} account`/);
+  // The property's mortgages open in place in its summary, not below Delete.
+  assert.match(source, /bankSection\("loans", "account_balance", "Mortgages and loans"/);
+  assert.match(source, /isCanonicalProperty && !useTiles \? <PropertyLoansList/);
+});
