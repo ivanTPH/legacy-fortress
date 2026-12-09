@@ -3990,8 +3990,10 @@ export default function UniversalRecordWorkspace({
               ) : null}
               {tileMenuFor === row.id ? (
                 <div className="lf-asset-tile-menu" role="menu" aria-label={`${primaryRecordTitle} actions`}>
-                  <button type="button" role="menuitem" onClick={() => { setTileMenuFor(null); router.push(recordHref(row.id)); startEdit(row); }}><Icon name="edit" size={20} /> Edit</button>
-                  <button type="button" role="menuitem" onClick={() => { setTileMenuFor(null); router.push(recordHref(row.id)); }}><Icon name="note_add" size={20} /> Add document</button>
+                  {/* Edit opens the edit form over the list; saving or cancelling comes straight back to the list (owner, 9 Dec 2026). */}
+                  <button type="button" role="menuitem" onClick={() => { setTileMenuFor(null); startEdit(row); }}><Icon name="edit" size={20} /> Edit</button>
+                  {/* Add document opens the file picker at once and stays on the list. */}
+                  <label role="menuitem" className="lf-asset-tile-menu-file"><Icon name="note_add" size={20} /> Add document<input type="file" accept={DOCUMENT_UPLOAD_ACCEPT} multiple onChange={(event) => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = ""; setTileMenuFor(null); files.forEach((file) => void uploadAttachment(row.id, file, "document")); }} /></label>
                   <button type="button" role="menuitem" disabled={position <= 0} onClick={() => { setTileMenuFor(null); moveTileBy(row.id, -position); }}><Icon name="vertical_align_top" size={20} /> Move to the top</button>
                   <button type="button" role="menuitem" disabled={position <= 0} onClick={() => { setTileMenuFor(null); moveTileBy(row.id, -1); }}><Icon name="arrow_upward" size={20} /> Move up</button>
                   <button type="button" role="menuitem" disabled={position < 0 || position >= activeRecords.length - 1} onClick={() => { setTileMenuFor(null); moveTileBy(row.id, 1); }}><Icon name="arrow_downward" size={20} /> Move down</button>
