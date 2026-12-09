@@ -1422,9 +1422,10 @@ export default function UniversalRecordWorkspace({
   const unorderedActiveRecords = filteredRecords.filter((row) => row.status === "active");
   // Asset tiles (owner, 9 Dec 2026): banks first; separate cards, star to pin, owner's own order.
   // All asset lists use the cards and the one-page summary (owner, 9 Dec 2026: "apply to all assets").
-  const useTiles = !isWillsWorkspace && !isTrustedContacts && (isFinanceSection || isCanonicalProperty || isCanonicalBusiness || isCanonicalDigital || isPossessions);
+  // Every record list and record page works the same way (owner, 9 Dec 2026), Wills and legal documents included.
+  const useTiles = !isTrustedContacts;
   const tileNoun = (({ bank: ["account", "accounts"], pensions: ["pension", "pensions"], investments: ["investment", "investments"], insurance: ["policy", "policies"], debts: ["loan or mortgage", "loans and mortgages"], cards: ["card", "cards"], "direct-debits": ["payment", "payments"] } as Record<string, [string, string]>)[categoryKey])
-    ?? (isCanonicalProperty ? ["property", "properties"] : isCanonicalBusiness ? ["business interest", "business interests"] : isCanonicalDigital ? ["digital asset", "digital assets"] : isPossessions ? ["item", "items"] : ["record", "records"]);
+    ?? (isWillsWorkspace ? ["Will", "Wills"] : sectionKey === "legal" ? ["document", "documents"] : isCanonicalProperty ? ["property", "properties"] : isCanonicalBusiness ? ["business interest", "business interests"] : isCanonicalDigital ? ["digital asset", "digital assets"] : isPossessions ? ["item", "items"] : ["record", "records"]);
   const tileKey = `${sectionKey}/${categoryKey}`;
   const [tilePrefs, setTilePrefs] = useState<VaultPreferences | null>(null);
   const [tileMenuFor, setTileMenuFor] = useState<string | null>(null);
@@ -3968,7 +3969,8 @@ export default function UniversalRecordWorkspace({
     // Bank account page (owner, 9 Dec 2026): a short summary with action rows; each action is its own view and the
     // back link returns to the summary. Other record types keep the full page for now.
     const bankView = useTiles && detailMode ? "summary" : null;
-    const show = (part: "summary" | "documents" | "cards" | "payments" | "people" | "history") => !bankView || part === "summary" || bankOpen === part;
+    const peopleRequested = selectedWorkspaceRecordId === row.id && searchParams.get("addPerson") === "1";
+    const show = (part: "summary" | "documents" | "cards" | "payments" | "people" | "history") => !bankView || part === "summary" || bankOpen === part || (part === "people" && peopleRequested && bankOpen === null);
     const bankCards = bankView ? accountCards.filter((item) => (item.metadata as Record<string, unknown> | null)?.card_bank_id === linkRef("asset", row.id)).length : 0;
     const bankPayments = bankView ? accountPayments.filter((item) => (item.metadata as Record<string, unknown> | null)?.payment_from_id === linkRef("asset", row.id)).length : 0;
     const bankSection = (key: string, icon: string, label: string, note: string) => bankView ? (
@@ -4498,7 +4500,7 @@ export default function UniversalRecordWorkspace({
               {isBankCategory && show("cards") ? <div id={`bank-cards-${row.id}`}><AccountCardsList accountRef={linkRef("asset", row.id)} cards={accountCards} /></div> : null}
               {isBankCategory ? bankSection("payments", "receipt_long", "Direct debits", bankPayments ? `${bankPayments} from this account` : "None yet") : null}
               {isBankCategory && show("payments") ? <div id={`bank-payments-${row.id}`}><AccountPaymentsList accountRef={linkRef("asset", row.id)} payments={accountPayments} /></div> : null}
-              {canShowLinkedPeople || rowContacts.length ? bankSection("people", "group", "People linked", isBankCategory ? "Joint holders, executors and helpers" : "Who is linked to this, and helpers") : null}
+              {canShowLinkedPeople || rowContacts.length || isWillsWorkspace ? bankSection("people", "group", isWillsWorkspace ? "Executors" : "People linked", isBankCategory ? "Joint holders, executors and helpers" : isWillsWorkspace ? "Executors and replacements" : "Who is linked to this, and helpers") : null}
             </div> : null}
             </div>
             {show("people") || show("history") || bankView ? <aside className="lf-v52-record-rail" aria-label="Record context" id={bankView ? `bank-people-${row.id}` : undefined}>
@@ -4538,6 +4540,7 @@ export default function UniversalRecordWorkspace({
               {bankView && show("people") && viewer.mode !== "linked" && canEditWorkspaceRow(row.id) ? <Link className="lf-bank-access-link" href={`/access-sharing?asset=${encodeURIComponent(row.id)}`}>Choose who can see this</Link> : null}
               {bankView && viewer.mode !== "linked" ? <div className="lf-bank-sections">{bankSection("history", "history", "History", `Updated ${formatDate(row.updated_at)}`)}</div> : null}
               {viewer.mode === "linked" || !show("history") ? null : <div id={bankView ? `bank-history-${row.id}` : undefined}><RecordHistoryPanel recordId={row.id} /></div>}
+              {bankView && canEditWorkspaceRow(row.id) && !isPossessions && !usesCanonicalAssets && !isFinanceSection && row.status !== "archived" ? <button type="button" className="lf-bank-delete is-plain" disabled={archivingFor === row.id} onClick={() => void archiveRecord(row.id)}><Icon name="archive" size={22} /><span>{archivingFor === row.id ? "Archiving…" : "Archive"}</span></button> : null}
               {bankView && canEditWorkspaceRow(row.id) ? <button type="button" className="lf-bank-delete" onClick={() => void deleteRecord(row.id)}><Icon name="delete" size={22} /><span>{isBankCategory ? "Delete account" : "Delete"}</span></button> : null}
             </aside> : null}
           </div>

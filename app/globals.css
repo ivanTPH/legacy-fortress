@@ -8603,3 +8603,7 @@ button.lf-bank-delete { grid-template-columns: 28px minmax(0, 1fr); margin-top: 
 .is-bank-summary .lf-v52-record-documents, .is-bank-summary .lf-v52-account-payments { margin: -6px 0 6px; }
 .lf-bank-access-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--lf-link); font-size: 16px; }
 .lf-asset-tile-logo img { object-fit: cover; border-radius: 8px; }
+/* Section rows sit flush in their card: no inherited padding, dividers full width (owner screenshot, 9 Dec 2026). */
+.lf-v52-record-main .lf-bank-sections, .lf-v52-record-rail .lf-bank-sections, .lf-bank-sections { padding: 0 !important; gap: 0 !important; box-shadow: none; }
+.lf-bank-sections > button.lf-bank-section { margin: 0 !important; }
+button.lf-bank-delete.is-plain { color: var(--lf-text) !important; }
