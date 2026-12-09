@@ -73,3 +73,8 @@ test("cards and the one-page summary apply to every asset type (9 Dec 2026)", ()
 test("the People section stays open after Save, then add a person tidies the address", () => {
   assert.match(readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8"), /useEffect\(\(\) => \{ if \(addPersonRequested\) setBankOpen\("people"\); \}, \[addPersonRequested\]\);/);
 });
+
+test("documents and linked people use the ⋯ button, not a More actions link", () => {
+  assert.match(readFileSync("components/documents/AttachmentGallery.tsx", "utf8"), /title="More actions"><Icon name="more_vert" size=\{22\} \/><\/summary>/);
+  assert.match(readFileSync("app/globals.css", "utf8"), /\.lf-linked-people-row-menu \{ display: none !important; \}/);
+});
