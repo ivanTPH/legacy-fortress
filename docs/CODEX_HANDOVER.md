@@ -996,3 +996,4 @@ Isolated branch `feat/v5-2-interface-consolidation` starts at verified TEST `57e
 - Order and stars are stored in the owner's vault preferences (`recordOrder`, `pinnedRecords` keyed "finances/bank"), never on the records; helpers in `lib/records/tileOrder.ts`. Linked viewers see the cards without the tools.
 - Bank detail header: bank name as the title, type and "Updated" underneath.
 - Passkeys: platform authenticator requested (`PASSKEY_CREATE`/`PASSKEY_REQUEST` in `lib/auth/secondStep.ts`).
+- Bank account page (9 Dec 2026): summary (header, value, account holder, `BankNumbers` with one Show for account number and sort code, hidden after 30 s) then action rows; `?asset=<id>&view=documents|people|history` shows one part with "Back to <bank>". Saving an edit to a bank account finishes on its summary. "Add another person" shows one + only.

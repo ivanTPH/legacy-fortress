@@ -3,6 +3,7 @@
 import { confirmDialog } from "../ui/confirmDialog";
 import { binRecord } from "../../lib/records/recentlyDeleted";
 import RecordHistoryPanel from "./RecordHistoryPanel";
+import BankNumbers from "./BankNumbers";
 import { startDocumentExtraction, takeBankPrefill } from "../../lib/documents/extraction/client";
 import DocumentFindings from "../documents/DocumentFindings";
 import WillDateLine from "../documents/WillDateLine";
@@ -3206,6 +3207,7 @@ export default function UniversalRecordWorkspace({
       await new Promise((resolve) => setTimeout(resolve, 1200));
       setSavedConfirmation("");
       resetFormState({ focusExistingRecords: true });
+      if (useTiles && editingId && recordId) router.push(recordHref(recordId));
     }
     pushBankSubmitTrace(`reload completed: asset_id="${recordId ?? ""}"`);
     mergeDevBankContextTrace({
@@ -3958,6 +3960,10 @@ export default function UniversalRecordWorkspace({
     const rowCurrency = (row.currency_code ?? "GBP").toUpperCase();
     const rowAmount = (major: number) => isOwedRow ? <span className="lf-amount-owed">{formatOwed(major, rowCurrency, { whole: false })}</span> : formatCurrency(major, rowCurrency);
     const valueAsOf = canonicalBankAsset?.valuation_date || canonicalPropertyAsset?.valuation_date || canonicalBusinessAsset?.valuation_date || canonicalDigitalAsset?.valuation_date || String(row.metadata?.valuation_date ?? "");
+    // Bank account page (owner, 9 Dec 2026): a short summary with action rows; each action is its own view and the
+    // back link returns to the summary. Other record types keep the full page for now.
+    const bankView = isBankCategory && detailMode ? (["documents", "people", "history"].includes(searchParams.get("view") ?? "") ? String(searchParams.get("view")) : "summary") : null;
+    const show = (part: "summary" | "documents" | "people" | "history") => !bankView || bankView === part;
     return (
       <article key={row.id} className={`lf-record-card lf-v52-record-entry${detailMode ? " is-open lf-v52-detail-view" : ""}${detailMode && isFinanceSection ? " lf-v52-finance-detail" : ""}`} data-record-id={row.id} data-occupancy={isCanonicalProperty ? occupancyTone(canonicalPropertyAsset?.occupancy_status) : undefined}>
         {useTiles && !detailMode ? (() => {
@@ -4265,7 +4271,7 @@ export default function UniversalRecordWorkspace({
                 <p>{paymentAmountText(row.metadata ?? {}) ?? "Amount not recorded"}</p>
                 <div><span>{paymentOptionLabel(PAYMENT_FREQUENCY_OPTIONS, row.metadata?.payment_frequency) ?? "How often not recorded"}{row.metadata?.payment_day ? ` · usually ${String(row.metadata.payment_day)}` : ""}</span></div>
               </section>
-            ) : viewer.mode !== "linked" && !isSocialProfileRow && (isFinanceSection || isCanonicalProperty || isCanonicalBusiness || isCanonicalDigital || isPossessions) ? (
+            ) : show("summary") && viewer.mode !== "linked" && !isSocialProfileRow && (isFinanceSection || isCanonicalProperty || isCanonicalBusiness || isCanonicalDigital || isPossessions) ? (
               <section className="lf-v52-record-value" aria-label={isOwedRow ? "Amount owed" : "Record value"}>
                 <div><strong>{isOwedRow ? "Amount owed" : "Value"}</strong><span>Owner-recorded estimate</span></div>
                 <p>{isOwedRow ? (hasRecordedValue ? rowAmount(toMajorUnits(row.value_minor)) : "Amount not recorded") : hasRecordedValue ? formatCurrency(canonicalBankAsset?.current_balance ?? canonicalPropertyAsset?.estimated_value_major ?? canonicalBusinessAsset?.estimated_value_major ?? canonicalDigitalAsset?.estimated_value_major ?? toMajorUnits(row.value_minor), (row.currency_code ?? "GBP").toUpperCase()) : "Value not recorded"}</p>
@@ -4396,22 +4402,23 @@ export default function UniversalRecordWorkspace({
                 </>}
                 <div>Notes: {canonicalPropertyAsset?.notes || "No additional notes."}</div>
               </div>
-            ) : isFinanceSection ? (
+            ) : isFinanceSection && show("summary") ? (
               <section className={categoryKey === "bank" ? "lf-v52-account-details" : "lf-v52-record-generic-details"}>
                 <h2>{categoryKey === "bank" ? "Account details" : "Details"}</h2>
                 {categoryKey === "bank" ? (
-                  <dl className="lf-v52-account-rows">
-                    <div><dt>Provider</dt><dd>{canonicalBankAsset?.provider_name || "Not set"}</dd></div>
-                    <div><dt>Account type</dt><dd>{bankAccountTypeLabel || "Not set"}</dd></div>
-                    <div><dt>Account holder</dt><dd>{canonicalBankAsset?.account_holder || "Not set"}</dd></div>
-                    <div><dt>Country</dt><dd>{canonicalBankAsset?.country || "Not set"}</dd></div>
-                    <div><dt>Currency</dt><dd>{canonicalBankAsset?.currency || "Not set"}</dd></div>
-                    <div><dt>Account number</dt><dd><MaskedField label="Account number" showLabel={false} value={canonicalBankAsset?.account_number ?? ""} /></dd></div>
-                    <div><dt>Sort code</dt><dd><MaskedField label="Sort code" showLabel={false} value={canonicalBankAsset?.sort_code ?? ""} /></dd></div>
-                    <div><dt>IBAN</dt><dd><MaskedField label="IBAN" showLabel={false} value={canonicalBankAsset?.iban ?? ""} /></dd></div>
-                    <div><dt>SWIFT / BIC</dt><dd><MaskedField label="SWIFT / BIC" showLabel={false} value={String(row.metadata?.swift_bic ?? "")} /></dd></div>
-                    {canonicalBankAsset?.notes ? <div><dt>Notes</dt><dd>{canonicalBankAsset.notes}</dd></div> : null}
-                  </dl>
+                  <>
+                    <dl className="lf-v52-account-rows">
+                      <div><dt>Account holder</dt><dd>{canonicalBankAsset?.account_holder || "Not set"}</dd></div>
+                      {!bankView ? <div><dt>Provider</dt><dd>{canonicalBankAsset?.provider_name || "Not set"}</dd></div> : null}
+                      {!bankView ? <div><dt>Account type</dt><dd>{bankAccountTypeLabel || "Not set"}</dd></div> : null}
+                      {canonicalBankAsset?.country && canonicalBankAsset.country !== "UK" && canonicalBankAsset.country !== "United Kingdom" ? <div><dt>Country</dt><dd>{canonicalBankAsset.country}</dd></div> : null}
+                      {canonicalBankAsset?.currency && canonicalBankAsset.currency !== "GBP" ? <div><dt>Currency</dt><dd>{canonicalBankAsset.currency}</dd></div> : null}
+                      {canonicalBankAsset?.iban ? <div><dt>IBAN</dt><dd><MaskedField label="IBAN" showLabel={false} value={canonicalBankAsset.iban} /></dd></div> : null}
+                      {row.metadata?.swift_bic ? <div><dt>SWIFT / BIC</dt><dd><MaskedField label="SWIFT / BIC" showLabel={false} value={String(row.metadata.swift_bic)} /></dd></div> : null}
+                      {canonicalBankAsset?.notes ? <div><dt>Notes</dt><dd>{canonicalBankAsset.notes}</dd></div> : null}
+                    </dl>
+                    <BankNumbers accountNumber={canonicalBankAsset?.account_number ?? ""} sortCode={canonicalBankAsset?.sort_code ?? ""} />
+                  </>
                 ) : null}
                 {categoryKey === "investments" ? <div>Ownership: {String(row.metadata?.ownership_type ?? "Not set")}</div> : null}
                 {categoryKey === "pensions" ? <div>Scheme: {String(row.metadata?.scheme_name ?? "Not set")}</div> : null}
@@ -4446,7 +4453,18 @@ export default function UniversalRecordWorkspace({
               </div>
             ) : null}
 
-            <div className="lf-v52-record-documents">
+            {bankView === "summary" ? (
+              <nav className="lf-bank-actions" aria-label="Account actions">
+                <Link href={`${recordHref(row.id)}&view=documents`}><Icon name="description" size={22} /><span>Documents<small>{rowAttachments.length ? `${rowAttachments.length} saved` : "None yet"}</small></span><Icon name="chevron_right" size={20} /></Link>
+                {canShowLinkedPeople || rowContacts.length ? <Link href={`${recordHref(row.id)}&view=people`}><Icon name="group" size={22} /><span>People linked<small>Joint holders, executors and helpers</small></span><Icon name="chevron_right" size={20} /></Link> : null}
+                {viewer.mode !== "linked" ? <Link href={`${recordHref(row.id)}&view=history`}><Icon name="history" size={22} /><span>History<small>Updated {formatDate(row.updated_at)}</small></span><Icon name="chevron_right" size={20} /></Link> : null}
+                {canEditWorkspaceRow(row.id) ? <button type="button" onClick={() => startEdit(row)}><Icon name="edit" size={22} /><span>Edit details<small>Change any of the details above</small></span><Icon name="chevron_right" size={20} /></button> : null}
+                {canEditWorkspaceRow(row.id) ? <button type="button" className="is-danger" onClick={() => void deleteRecord(row.id)}><Icon name="delete" size={22} /><span>Delete account</span></button> : null}
+              </nav>
+            ) : bankView ? (
+              <Link href={recordHref(row.id)} className="lf-bank-view-back"><Icon name="chevron_left" size={20} /> Back to {primaryRecordTitle}</Link>
+            ) : null}
+            {show("documents") ? <div className="lf-v52-record-documents">
               <div className="lf-v52-record-documents-heading"><h2>Documents</h2>
                 {canEditWorkspaceRow(row.id) ? <AddDocumentControl accept={DOCUMENT_UPLOAD_ACCEPT} disabled={uploadingFor === row.id} onFilesSelected={(files) => files.forEach((file) => void uploadAttachment(row.id, file, "document"))} multiple /> : null}
               </div>
@@ -4467,10 +4485,10 @@ export default function UniversalRecordWorkspace({
                   onRename={canEditWorkspaceRow(row.id) ? (entry, title) => renameAttachment(entry.attachment, title) : undefined}
                 />
               )}
+            </div> : null}
             </div>
-            </div>
-            <aside className="lf-v52-record-rail" aria-label="Record context">
-              {canShowLinkedPeople ? <LinkedPeopleSection
+            {show("people") || show("history") ? <aside className="lf-v52-record-rail" aria-label="Record context">
+              {!show("people") ? null : canShowLinkedPeople ? <LinkedPeopleSection
                 key={`${usesCanonicalAssetReadPath ? "asset" : "record"}:${row.id}`}
                 ownerUserId={row.owner_user_id}
                 recordId={row.id}
@@ -4503,8 +4521,8 @@ export default function UniversalRecordWorkspace({
                   </>
                 ) : <p>{isWillsWorkspace ? "No executor recorded." : "No linked people available in this view."}</p>}
               </section>}
-              {viewer.mode === "linked" ? null : <RecordHistoryPanel recordId={row.id} />}
-            </aside>
+              {viewer.mode === "linked" || !show("history") ? null : <RecordHistoryPanel recordId={row.id} />}
+            </aside> : null}
           </div>
         ) : null}
         </div> : null}
@@ -4629,7 +4647,7 @@ export default function UniversalRecordWorkspace({
               <Icon name="check" size={40} />
             </span>
             <strong>{savedConfirmation}</strong>
-            {savedRecordId && !isWillsWorkspace && viewer.mode !== "linked" ? <Link href={`/access-sharing?asset=${encodeURIComponent(savedRecordId)}`} className="lf-secondary-btn">Choose who can see this</Link> : null}
+            {savedRecordId && !isWillsWorkspace && !useTiles && viewer.mode !== "linked" ? <Link href={`/access-sharing?asset=${encodeURIComponent(savedRecordId)}`} className="lf-secondary-btn">Choose who can see this</Link> : null}
           </div>
         </div>
       ) : null}
@@ -4755,7 +4773,7 @@ export default function UniversalRecordWorkspace({
         <section className="lf-v52-record-page" aria-label="Record detail">
           <div className="lf-v52-record-page-nav">
             <Link href={pathname} className="lf-v52-record-page-back"><Icon name="chevron_left" size={20} /> {title}</Link>
-            {canEditWorkspaceRow(selectedRecord.id) ? <button type="button" className="lf-v52-record-page-edit" onClick={() => startEdit(selectedRecord)}><Icon name="edit" size={18} /> Edit</button> : null}
+            {canEditWorkspaceRow(selectedRecord.id) && !(isBankCategory && searchParams.get("view")) ? <button type="button" className="lf-v52-record-page-edit" onClick={() => startEdit(selectedRecord)}><Icon name="edit" size={18} /> Edit</button> : null}
           </div>
           {isPossessions && photoPreviews[selectedRecord.id] && !failedThumbs[selectedRecord.id] ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -5378,7 +5396,7 @@ export default function UniversalRecordWorkspace({
             <button type="button" className="lf-v4-form-cancel" style={ghostBtn} onClick={cancelForm}><Icon name="close" size={16} />Cancel</button>
             {(!editingId ? canCreateRecords : canEditWorkspaceRow(editingId)) ? <button type="button" className="lf-v4-form-save" style={primaryBtn} disabled={saving} onClick={() => void saveRecord(savesThenChoosesPeople)} title={editingId ? "Save changes to this record" : "Save this new record"}>
               <Icon name="save" size={16} style={{ marginRight: 6, verticalAlign: "text-bottom" }} />
-              {saving ? "Saving..." : <><span className="lf-v4-form-save-desktop">{editingId ? "Save changes" : statementPrefill ? "Confirm and add to Vault" : saveLabel}</span><span className="lf-v4-form-save-mobile">{editingId ? "Save changes" : statementPrefill ? "Confirm and add" : "Save record"}</span></>}
+              {saving ? (savedConfirmation ? "Saved" : "Saving...") : <><span className="lf-v4-form-save-desktop">{editingId ? "Save changes" : statementPrefill ? "Confirm and add to Vault" : saveLabel}</span><span className="lf-v4-form-save-mobile">{editingId ? "Save changes" : statementPrefill ? "Confirm and add" : "Save record"}</span></>}
             </button> : null}
             {editingId && viewer.mode !== "linked" ? <button type="button" className="lf-v4-form-delete" style={dangerBtn} onClick={() => void deleteRecord(editingId)}><Icon name="delete" size={16} />Delete</button> : null}
           </div>
