@@ -11,7 +11,8 @@ import { PREMIUM_SHEET_COPY, addDocumentPack, loadBillingStatus, startCheckout, 
  */
 export default function PremiumSheet() {
   const [reason, setReason] = useState<PremiumReason | null>(null);
-  const [interval, setInterval] = useState<"month" | "year">("month");
+  // Yearly is the suggested option (owner, 9 Dec 2026): 10 months' price, two months free.
+  const [interval, setInterval] = useState<"month" | "year">("year");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");

@@ -1,4 +1,6 @@
--- 30-day notice for accounts already on the free plan (owner decision, 8 Dec 2026).
+-- 30-day notice before a vault becomes read-only (owner decisions, 8 and 9 Dec 2026). Used when:
+--   * an account still on the old free plan is given notice by Admin, or
+--   * a Premium subscription ends because payment stopped (card or Direct Debit failed or expired) or it was cancelled.
 --
 -- Own vaults need a subscription from 8 Dec 2026. Accounts already on the free plan keep their free limits until
 -- Admin starts the notice: that sets free_access_ends_at to 30 days ahead and emails them (content-free). After that
@@ -11,7 +13,7 @@
 
 ALTER TABLE public.billing_profiles ADD COLUMN IF NOT EXISTS free_access_ends_at timestamptz;
 COMMENT ON COLUMN public.billing_profiles.free_access_ends_at IS
-  'Free plan notice: after this time a non-Premium owner''s own vault is read-only. Set only by the server.';
+  'Access notice: after this time a non-Premium owner''s own vault is read-only (free plan ended, or payment stopped). Set only by the server.';
 
 -- The browser can never set or move the date (same guard as every other plan column).
 CREATE OR REPLACE FUNCTION public.lf_guard_billing_plan()

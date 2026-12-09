@@ -984,3 +984,9 @@ Isolated branch `feat/v5-2-interface-consolidation` starts at verified TEST `57e
 ## Gifts found in the Will (8 Dec 2026)
 - Gifts to charity → "Find gifts in my Will": `/api/wishes/will-gifts` reads the owner's Will text in memory (`readWillText` in `lib/wishes/willCheck.ts`) and `lib/wishes/willGifts.ts` finds charity gifts (known charities by name or number; others only with a registered number; never people). Returns suggestions not yet recorded; nothing is stored; "Check and add" opens the add form filled in (`tools` prop on `WishesRecordsWorkspace`).
 - Design check fixed: three stale assertions in `scripts/design-guardian-check.mjs` (Finances moved to `VaultSectionGrid`; hover colour now from the design tokens). `npm run design:check` passes.
+
+## Rolling payments and warnings (9 Dec 2026)
+- Stripe subscriptions renew automatically (monthly or yearly); yearly is now the default choice in the Premium sheet and billing page.
+- `/api/billing/payment-health`: `failed` (plan_status past_due) or `expiring` (card expires within 30 days or before the next payment); the Vault banner (`components/billing/FreePlanNotice.tsx`) offers "Update payment details" (Stripe portal).
+- When a Stripe subscription ends (canceled/unpaid/incomplete_expired) `applySubscription` starts a 30-day notice (`startLapseNotice`, content-free email); after it the vault is read-only (same database switch as the free plan notice). Back on Premium clears it. Nothing is ever deleted automatically.
+- `20261209100000_test_only_synthetic_premium.sql`: TEST only (guarded by the demo account), every account on manual Premium, no charge. Needs `20261208190000` first.
