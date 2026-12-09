@@ -8551,3 +8551,15 @@ button.lf-sec-switch > span { top: 50%; margin-top: -13px; }
 /* An empty star is a quiet option; only a pinned account's star stands out (owner, 9 Dec 2026). */
 .lf-asset-tile-star { color: var(--lf-text-secondary) !important; opacity: .55; }
 .lf-asset-tile-star.is-on { color: #B7791F !important; opacity: 1; }
+/* Banks header (owner, 9 Dec 2026): round black + on phones, and a white summary card in line with the tiles. */
+@media (max-width: 767px) {
+  .lf-v52-category-add.lf-round-add { display: inline-grid; place-items: center; width: 48px; min-width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 999px; }
+  .lf-round-add .lf-add-label-wide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+.lf-asset-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 4px; padding: 14px 16px; border-radius: 8px; background: var(--lf-surface-card, #fff); box-shadow: 0 1px 4px rgba(43, 27, 23, .12); }
+.lf-asset-summary > div { display: grid; gap: 2px; min-width: 0; }
+.lf-asset-summary > div strong { font-size: 17px; font-weight: 600; }
+.lf-asset-summary > div small { color: var(--lf-text-secondary); font-size: 14px; line-height: 1.35; }
+.lf-asset-summary-total { display: grid; justify-items: end; flex: none; }
+.lf-asset-summary-total small { color: var(--lf-text-secondary); font-size: 13px; }
+.lf-asset-summary-total strong { font-size: 22px; font-weight: 700; white-space: nowrap; }
