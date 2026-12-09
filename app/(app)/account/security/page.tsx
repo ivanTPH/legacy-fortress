@@ -245,7 +245,7 @@ export default function SecurityPage() {
             <span className="lf-sec-icon"><Icon name="phonelink_lock" size={22} /></span>
             <span className="lf-sec-text"><strong id="sec-two-step-label">Two-step verification</strong><small>{twoStep.loading ? "Checking…" : twoStep.factorId ? "On · authenticator app" : "Off"}</small></span>
             {/* A switch like the design's Face ID row: turning it on starts set-up, turning it off asks to confirm. */}
-            <button type="button" role="switch" className="lf-sec-switch" aria-checked={Boolean(twoStep.factorId)} aria-labelledby="sec-two-step-label" disabled={twoStep.loading} onClick={() => setOpen(open === "two-step" ? null : "two-step")}><span aria-hidden="true" /></button>
+            <button type="button" role="switch" className="lf-sec-switch" aria-checked={open === "two-step" ? !twoStep.factorId : Boolean(twoStep.factorId)} aria-labelledby="sec-two-step-label" disabled={twoStep.loading} onClick={() => setOpen(open === "two-step" ? null : "two-step")}><span aria-hidden="true" /></button>
           </div>
           {/* Opens straight under its own row so it is visible on a phone (owner report, 9 Dec 2026). */}
           {open === "two-step" ? <div className="lf-sec-panel"><TwoStepPanel state={twoStep} autoStart onChanged={async () => { await reloadTwoStep(); setOpen(null); }} onCancel={() => setOpen(null)} /></div> : null}
