@@ -1,10 +1,13 @@
 {
-  "approvedBy": "Ivan (owner), 8 Dec 2026 10:15: Approve – funeral plan/pet insurance types eaa1f782…bef2b27a, paid own vault 77322191…8094a0b, partner links and branding 6c76e4e9…9f937b5f",
+  "approvedBy": "Ivan (owner), 9 Dec 2026 17:32: \"Approve to both\" – read-only notice period efa58dff…2f570222, TEST synthetic Premium f82c0e33…27ac19d2",
   "mode": "apply",
-  "attempt": 44,
+  "attempt": 45,
   "files": [
-    { "file": "20261208090000_funeral_plan_and_pet_insurance_types.sql", "sha256": "eaa1f7826a8eb47e9f35a3cc8a6ce0e2248729d624eafaad47c7027bbef2b27a" },
-    { "file": "20261208100000_paid_own_vault.sql", "sha256": "773221915fd86a3cdb8906fe5f98c25350e4cfc3de3976c50d491c1578094a0b" },
-    { "file": "20261208110000_partner_links_and_branding.sql", "sha256": "6c76e4e9a0a297c5a3fa7b9f61da9f65235dfa2ed560e93321cfdbfa9f937b5f" }
+    { "file": "20261208190000_free_plan_notice_period.sql",
+      "sha256": "efa58dff5b97d3c1375f60feea9284577b1417ca86ecb5292bb25d6f32570222"
+    },
+    { "file": "20261209100000_test_only_synthetic_premium.sql",
+      "sha256": "f82c0e3302ca499211ec0796342009665c99377634fd64afd27dcced27ac19d2"
+    }
   ]
 }
