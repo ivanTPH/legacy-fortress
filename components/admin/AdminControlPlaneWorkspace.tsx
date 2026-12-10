@@ -1603,7 +1603,7 @@ function adminDecisions(input: { metrics: DashboardMetric[]; support: SupportSna
  * Admin Home (owner, 10 Dec 2026): the Vault's pattern. A summary card says how many things need you, a short
  * list opens each one, then four areas. Every figure that is only interesting moved to Reports.
  */
-function AdminHome({ metrics, support, verification, probate, capabilities, funnel, analytics, includeTests }: { metrics: DashboardMetric[]; support: SupportSnapshot | null; verification: VerificationItem[]; probate: ProbateCase[]; capabilities: string[]; funnel: ActivationFunnel | null; analytics: AdminAnalytics | null; includeTests: boolean }) {
+function AdminHome({ metrics, support, verification, probate, capabilities, funnel, analytics }: { metrics: DashboardMetric[]; support: SupportSnapshot | null; verification: VerificationItem[]; probate: ProbateCase[]; capabilities: string[]; funnel: ActivationFunnel | null; analytics: AdminAnalytics | null; includeTests: boolean }) {
   const decisions = adminDecisions({ metrics, support, verification, probate, capabilities, analytics });
   const waiting = decisions.length;
   const canVerify = capabilities.includes("verification:read");
@@ -1618,7 +1618,6 @@ function AdminHome({ metrics, support, verification, probate, capabilities, funn
   ].filter((item): item is { icon: string; label: string; line: string; href: string } => item !== null);
   return (
     <div className="lf-admin-home">
-      {includeTests ? <p className="lf-admin-test-chip" role="status"><Icon name="science" size={16} /> Test accounts included</p> : null}
       <section className="lf-admin-home-summary" aria-live="polite">
         <strong>{waiting === 0 ? "All clear" : `${waiting} ${waiting === 1 ? "thing needs" : "things need"} you today`}</strong>
         <small>Counts only. Vault contents are never shown.</small>
@@ -2307,11 +2306,12 @@ function renderUsers(
       </form>
       {resourceId ? renderUserOperationalDetail(detail, detailLoading, resourceId, supportFetch) : null}
       {showingNewest && !resourceId ? (
-        <p className="lf-admin-new-accounts" role="status">
-          <strong>Newest accounts first</strong> · {newThisWeek === null ? "" : `${newThisWeek} new in the last 7 days${includeTests ? "" : " (test accounts hidden)"}`}
-          {query.trim() ? null : <span className="lf-admin-muted"> · Search to find anyone else</span>}
+        // The Vault's summary card (owner, 10 Dec 2026): what this list is, then the cards.
+        <section className="lf-admin-home-summary lf-admin-list-summary" role="status">
+          <strong>Newest accounts first</strong>
+          <small>{newThisWeek === null ? "Search by email or name to find anyone." : `${newThisWeek} new in the last 7 days${includeTests ? "" : " · test accounts hidden"}. Search to find anyone else.`}</small>
           <label className="lf-admin-test-toggle"><input type="checkbox" checked={includeTests} onChange={(event) => setIncludeTests(event.target.checked)} /> Show test accounts</label>
-        </p>
+        </section>
       ) : null}
       {loading && !results.length && !resourceId ? <p className="lf-admin-muted" role="status">Loading accounts…</p> : null}
       {(resourceId || loading) && !results.length ? null : <div className="lf-admin-table-card">
@@ -2359,12 +2359,13 @@ function renderUserOperationalDetail(detail: UserOperationalDetail | null, loadi
             <h2>Organisation</h2>
             {detail.organisations.length ? detail.organisations.map((organisation) => <p key={organisation.id} className="lf-admin-muted"><Link href={`/admin/organisations/${organisation.id}`} prefetch={false}>{organisation.name}</Link> · {labelise(organisation.role).toLowerCase()} · {labelise(organisation.status).toLowerCase()}</p>) : <p className="lf-admin-muted">Personal account, not part of an organisation.</p>}
           </section>
-          <section className="lf-admin-table-card lf-admin-form-card" aria-label="Unavailable actions">
-            <h2>Not available in admin</h2>
+          {/* Opens in place, like the Vault's summary sections (owner, 10 Dec 2026). */}
+          <details className="lf-admin-table-card lf-admin-form-card lf-admin-fold" aria-label="Unavailable actions">
+            <summary><h2>Not available in admin</h2><Icon name="expand_more" size={20} /></summary>
             <ul className="lf-admin-plain-list">
               {detail.unavailableActions.map((item) => <li key={item.action}><strong>{sentenceCaseStatus(item.action)}</strong><small>{item.reason}</small></li>)}
             </ul>
-          </section>
+          </details>
       </div>
       <Link className="lf-admin-row-button" href="/admin/audit" prefetch={false}>Open audit history</Link>
     </div>
