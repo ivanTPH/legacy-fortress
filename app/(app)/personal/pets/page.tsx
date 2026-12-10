@@ -1,5 +1,6 @@
 "use client";
 
+import Icon from "../../../../components/ui/Icon";
 import WishesRecordsWorkspace, { WILL_STATUS_OPTIONS, type WishField } from "../../../../components/wishes/WishesRecordsWorkspace";
 
 const PET_TYPES = ["Cat", "Dog", "Rabbit", "Guinea pig", "Bird", "Horse or pony", "Fish", "Reptile", "Other"].map((label) => ({ value: label.toLowerCase().replace(/[^a-z]+/g, "_"), label }));
@@ -28,15 +29,15 @@ export default function PetsPage() {
     guidance={<p>In law a pet is treated as property, so it can’t inherit money itself. The usual way is to leave your pet, and some money for its care, to a person in your Will. These notes work as your wishes alongside it – helpful, but not binding unless your Will says the same.</p>}
     fields={FIELDS}
     titleFrom={(form) => form.pet_name ?? ""}
-    renderCardTop={(row, people) => {
+    noun={["pet", "pets"]}
+    summaryHelp="Add your pets here so your loved ones know who will look after them."
+    renderLogo={() => <span className="lf-wishes-pet-mark" aria-hidden="true"><Icon name="pets" size={20} /></span>}
+    cardLine={(row, people) => {
       const metadata = row.metadata;
       const carer = people.get(String(metadata.carer_person_id ?? "")) ?? String(metadata.carer_person_id_name ?? "");
       const type = PET_TYPES.find((option) => option.value === metadata.pet_type)?.label ?? "";
-      return <>
-        <strong className="lf-wishes-card-title">{row.title}</strong>
-        <span className="lf-wishes-card-sub">{[type, String(metadata.pet_description ?? "")].filter(Boolean).join(" · ")}</span>
-        <span className="lf-wishes-card-sub">{carer ? `To be looked after by ${carer}` : "No carer chosen yet"}{metadata.money_for_care ? ` · £${Number(metadata.money_for_care).toLocaleString("en-GB")} for their care` : ""}</span>
-      </>;
+      return [type, carer ? `cared for by ${carer}` : "no carer chosen yet"].filter(Boolean).join(" · ");
     }}
+    cardAmount={(row) => row.metadata.money_for_care ? `£${Number(row.metadata.money_for_care).toLocaleString("en-GB")}` : null}
   />;
 }
