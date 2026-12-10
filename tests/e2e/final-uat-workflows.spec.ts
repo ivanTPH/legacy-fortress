@@ -401,9 +401,11 @@ async function uploadRecordDocument(page: Page, token: string, file: ReturnType<
 }
 
 async function uploadLegacyDocument(page: Page, token: string, file: ReturnType<typeof testFile>) {
-  const card = page.locator("article").filter({ hasText: token }).first();
+  // Section records are cards now: open the card's summary page, then add the document there (10 Dec 2026).
+  const card = page.locator("li.lf-asset-tile").filter({ hasText: token }).first();
   await expect(card).toBeVisible({ timeout: 15000 });
-  await card.locator("label").filter({ hasText: /Upload file/i }).locator("input[type=file]").first().setInputFiles(file);
+  await card.locator(".lf-asset-tile-main").click();
+  await page.locator("label").filter({ hasText: /Add document/i }).locator("input[type=file]").first().setInputFiles(file);
   await expectAttachmentText(page, file.name);
 }
 

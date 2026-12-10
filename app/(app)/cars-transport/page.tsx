@@ -10,6 +10,9 @@ export default function CarsTransportPage() {
       title="Cars & Transport"
       subtitle="Track vehicles, ownership details, finance, insurance, and key transport documentation."
       addLabel="Add transport record"
+      noun={["vehicle", "vehicles"]}
+      summaryHelp="Add your vehicles here so your loved ones can find what’s yours."
+      icon="directions_car"
       extraFields={[
         { key: "registration_number", label: "Registration number" },
         { key: "serial_number", label: "Body serial number" },

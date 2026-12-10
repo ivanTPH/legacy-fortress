@@ -8620,3 +8620,22 @@ button.lf-bank-delete.is-plain { color: var(--lf-text) !important; }
 .lf-v52-document-options[open] .lf-attachment-actions > * { justify-content: flex-start; width: 100%; min-height: 44px; }
 .lf-linked-people-row-menu { display: none !important; }
 .lf-linked-people-mobile-actions { display: grid !important; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; margin: -6px -6px 0 0; border: 0; border-radius: 999px; background: transparent; color: var(--lf-text); cursor: pointer; }
+/* Pets and Gifts to charity use the asset cards and one-page summary (owner, 10 Dec 2026). */
+.lf-wishes-list.lf-asset-tiles { gap: 10px; }
+.lf-asset-tile-foot .lf-wishes-will { font-size: 13px; }
+.lf-wishes-list.lf-asset-tiles .lf-asset-tile-main { padding-right: 16px; }
+.lf-wishes-list.lf-asset-tiles .lf-asset-tile-ref { white-space: normal; }
+.lf-wishes-pet-mark { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--lf-surface-muted, #F3ECE6); color: var(--lf-text); }
+.lf-wishes-detail-logo { display: inline-grid; flex: none; }
+.lf-wishes-detail-logo > * { width: 40px !important; height: 40px !important; }
+.lf-wishes-saved { margin: 0; color: var(--lf-status-success-text, #23663a); animation: lf-wishes-fade 4s forwards; }
+@keyframes lf-wishes-fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lf-wishes-saved { animation: none; } }
+details.lf-wishes-guidance > summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+details.lf-wishes-guidance[open] > summary { margin-bottom: 6px; }
+.lf-wishes-form h2 { margin: 0; font-size: 20px; }
+.lf-wishes-details { padding: 4px 16px 8px; border-radius: 8px; background: var(--lf-surface-card, #fff); box-shadow: 0 1px 4px rgba(43, 27, 23, .12); }
+.lf-wishes-details h2 { margin: 10px 0 6px; font-size: 18px; }
+.lf-wishes-detail-extra { margin: 8px 0 4px; font-size: 14px; }
+.lf-v52-record-page.lf-wishes-page .lf-v52-record-page-heading { display: flex; gap: 12px; align-items: center; }
+.lf-v52-record-page.lf-wishes-page .lf-v52-record-page-heading p { margin: 2px 0 0; color: var(--lf-text-secondary); }

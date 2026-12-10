@@ -88,9 +88,9 @@ function WillGiftFinder({ startAddWith }: { startAddWith: (values: Record<string
 
 function Summary({ rows }: { rows: WishRow[] }) {
   const shares = rows.filter((row) => ["share", "residue"].includes(String(row.metadata.gift_type))).reduce((total, row) => total + Number(row.metadata.percent ?? 0), 0);
-  const sums = rows.filter((row) => row.metadata.gift_type === "fixed_sum").reduce((total, row) => total + Number(row.metadata.amount ?? 0), 0);
+  if (!shares) return null;
   return <div className="lf-wishes-summary">
-    <p><strong>{rows.length} {rows.length === 1 ? "gift" : "gifts"} to charity</strong>{sums ? ` · £${sums.toLocaleString("en-GB")} in fixed sums` : ""}{shares ? ` · ${shares}% in shares` : ""}</p>
+    <p><strong>{shares}% of your estate</strong> in shares to charity.</p>
     {shares >= 10 ? <p>Leaving 10% or more of your net estate to charity can lower the Inheritance Tax rate on the rest from 40% to 36%. Ask your will-writer or adviser to check how this applies to you.</p> : null}
   </div>;
 }
@@ -109,13 +109,14 @@ export default function CharityGiftsPage() {
     validate={(form) => form.charity_number && !/^\d{6,8}$/.test(form.charity_number.trim()) ? "A registered charity number is 6 to 8 digits." : null}
     renderSummary={(rows) => <Summary rows={rows} />}
     tools={(startAddWith) => <WillGiftFinder startAddWith={startAddWith} />}
-    renderCardTop={(row) => <div className="lf-wishes-card-row">
-      <CharityMark name={row.title} number={String(row.metadata.charity_number ?? "")} />
-      <span>
-        <strong className="lf-wishes-card-title">{row.title}</strong>
-        <span className="lf-wishes-card-sub">{giftLine(row.metadata)}</span>
-        {row.metadata.charity_number ? <a className="lf-wishes-card-sub" href={CHARITY_REGISTER_URL()} target="_blank" rel="noreferrer">Registered charity {String(row.metadata.charity_number)} ✓</a> : null}
-      </span>
-    </div>}
+    noun={["gift", "gifts"]}
+    summaryHelp="Add the charities you’d like to remember so your executors know your wishes."
+    summaryTotal={(rows) => {
+      const sums = rows.filter((row) => row.metadata.gift_type === "fixed_sum").reduce((total, row) => total + Number(row.metadata.amount ?? 0), 0);
+      return sums ? { label: "Fixed sums", value: `£${sums.toLocaleString("en-GB")}` } : null;
+    }}
+    renderLogo={(row) => <CharityMark name={row.title} number={String(row.metadata.charity_number ?? "")} size={32} />}
+    detailExtras={(row) => row.metadata.charity_number ? <a href={CHARITY_REGISTER_URL()} target="_blank" rel="noreferrer">Check charity {String(row.metadata.charity_number)} on the Charity Commission register</a> : null}
+    cardLine={(row) => [giftLine(row.metadata), row.metadata.charity_number ? `Charity ${String(row.metadata.charity_number)}` : null].filter(Boolean).join(" · ")}
   />;
 }

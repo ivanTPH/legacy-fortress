@@ -2,7 +2,8 @@
 
 import { confirmDialog } from "../ui/confirmDialog";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { waitForActiveUser } from "../../lib/auth/session";
 import { trackClientEvent } from "../../lib/observability/clientEvents";
 import { supabase } from "../../lib/supabaseClient";
@@ -14,7 +15,7 @@ import {
   sanitizeFileName,
   validateUploadFile,
 } from "../../lib/validation/upload";
-import AttachmentGallery, { AttachmentGallerySummary } from "../documents/AttachmentGallery";
+import AttachmentGallery from "../documents/AttachmentGallery";
 import { useViewerAccess } from "../access/ViewerAccessContext";
 import Icon from "../ui/Icon";
 import { canEditRecordForViewer } from "../../lib/access-control/viewerAccess";
@@ -69,6 +70,17 @@ type SectionWorkspaceProps = {
     label: string;
     inputType?: "text" | "date";
   }>;
+  /** Card design (owner, 10 Dec 2026): "wish" / "wishes" for the summary card count. */
+  noun?: [string, string];
+  /** One line under the count on the summary card. */
+  summaryHelp?: string;
+  /** Where the back link on the list goes. */
+  backHref?: string;
+  backLabel?: string;
+  /** Icon on each card and on the summary page. */
+  icon?: string;
+  /** Hide the estimated value where it means nothing (e.g. personal wishes). */
+  showValue?: boolean;
 };
 
 const EMPTY_FORM = {
@@ -83,14 +95,21 @@ export default function SectionWorkspace({
   categoryKey,
   title,
   subtitle,
-  showPageHeading = false,
   addLabel = "Add record",
   uploadsRequireCanonicalParent = false,
   uploadBlockedMessage = "Choose a saved record before uploading so the file is attached to the right item.",
   detailsLabel = "Details",
   extraFields = [],
+  noun = ["record", "records"],
+  summaryHelp,
+  backHref = "/dashboard",
+  backLabel = "Home",
+  icon = "description",
+  showValue = true,
 }: SectionWorkspaceProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const [menuFor, setMenuFor] = useState<string | null>(null);
   const searchParams = useSearchParams();
   const { viewer } = useViewerAccess();
   const [loading, setLoading] = useState(true);
@@ -286,17 +305,17 @@ export default function SectionWorkspace({
     setSaving(false);
   }
 
-  async function remove(id: string) {
+  async function remove(id: string): Promise<boolean> {
     if (viewer.mode === "linked") {
       setStatus("This shared view is read-only. The vault owner controls changes.");
-      return;
+      return false;
     }
-    if (tableUnavailable) return;
+    if (tableUnavailable) return false;
     const ok = await confirmDialog({ title: "Delete this record?", body: "This can’t be undone.", confirmLabel: "Delete", tone: "danger" });
-    if (!ok) return;
+    if (!ok) return false;
 
     const user = await requireUser(router);
-    if (!user) return;
+    if (!user) return false;
 
     const current = rows.find((row) => row.id === id);
     if (current?.file_path) {
@@ -312,7 +331,7 @@ export default function SectionWorkspace({
       } else {
         setStatus(`❌ Delete failed: ${toSafeSupabaseMessage(error, "Unknown error")}`);
       }
-      return;
+      return false;
     }
 
     setStatus("Record deleted.");
@@ -323,6 +342,7 @@ export default function SectionWorkspace({
       setExtraFieldValues({});
       setShowForm(false);
     }
+    return true;
   }
 
   function startEdit(row: SectionEntry) {
@@ -606,16 +626,94 @@ export default function SectionWorkspace({
     await reload();
   }
 
-  return (
-    <section style={{ display: "grid", gap: 14 }}>
-      <div style={{ display: "grid", gap: 6 }}>
-        {showPageHeading ? (
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <h1 style={{ margin: 0, fontSize: 28 }}>{title}</h1>
-            {helpMessage ? <InfoTip label={`Explain ${title}`} message={helpMessage} /> : null}
+  const selectedRow = selectedEntryId ? rows.find((row) => row.id === selectedEntryId) ?? null : null;
+  const closeForm = () => { setShowForm(false); setEditingId(null); setForm(EMPTY_FORM); setExtraFieldValues({}); };
+  const valueText = (value: number) => {
+    const text = formatCurrency(value, "GBP");
+    const dot = text.lastIndexOf(".");
+    return dot < 0 ? text : <>{text.slice(0, dot)}<span className="lf-asset-tile-pence">{text.slice(dot)}</span></>;
+  };
+  const formView = showForm && !tableUnavailable ? (
+    <section className="lf-wishes-form lf-section-form">
+      <h2>{editingId ? "Edit" : addLabel}</h2>
+      <label className="lf-wishes-field"><span>Title</span><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
+      <label className="lf-wishes-field"><span>Summary</span><input value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} /></label>
+      {showValue ? <label className="lf-wishes-field"><span>Estimated value (£)</span><input type="number" inputMode="decimal" value={form.estimated_value} onChange={(e) => setForm({ ...form, estimated_value: e.target.value })} /></label> : null}
+      {extraFields.map((field) => (
+        <label key={field.key} className="lf-wishes-field">
+          <span>{field.label}</span>
+          <input type={field.inputType ?? "text"} value={extraFieldValues[field.key] ?? ""} onChange={(e) => setExtraFieldValues((prev) => ({ ...prev, [field.key]: e.target.value }))} />
+        </label>
+      ))}
+      <label className="lf-wishes-field"><span>{detailsLabel}</span><textarea rows={4} value={form.details_text} onChange={(e) => setForm({ ...form, details_text: e.target.value })} /></label>
+      <div className="lf-wishes-actions">
+        {(!editingId ? canCreateRecords : canEditRow(editingId)) ? <button type="button" className="lf-primary-btn" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Save"}</button> : null}
+        <button type="button" className="lf-secondary-btn" onClick={closeForm} disabled={saving}>Cancel</button>
+      </div>
+    </section>
+  ) : null;
+
+  const statusLine = status ? <p className={/^(Changes saved securely|Record added securely|Record deleted)/.test(status) ? "lf-wishes-saved" : "lf-section-status"} role="status">{status}</p> : null;
+
+  // One-page summary of an entry (owner, 9 Dec 2026): details, documents, then Delete at the bottom.
+  if (selectedEntryId) {
+    return (
+      <section className="lf-wishes-page lf-v52-record-page" aria-label="Record detail">
+        <div className="lf-v52-record-page-nav">
+          <Link href={pathname} className="lf-v52-record-page-back"><Icon name="chevron_left" size={20} /> {title.replace(/^Personal · /, "")}</Link>
+          {selectedRow && canEditRow(selectedRow.id) && !showForm ? <button type="button" className="lf-v52-record-page-edit" onClick={() => { startEdit(selectedRow); window.scrollTo({ top: 0 }); }}><Icon name="edit" size={18} /> Edit</button> : null}
+        </div>
+        {statusLine}
+        {loading ? <p className="lf-muted-note">Loading…</p> : !selectedRow ? <p className="lf-muted-note">This record isn’t available. It may have been removed.</p> : showForm ? formView : <>
+          <div className="lf-v52-record-page-heading">
+            <span className="lf-wishes-pet-mark lf-section-mark" aria-hidden="true"><Icon name={icon} size={22} /></span>
+            <div><h1>{selectedRow.title || "Untitled record"}</h1><p>{[selectedRow.summary || null, `Added ${formatDay(selectedRow.created_at)}`].filter(Boolean).join(" · ")}</p></div>
           </div>
-        ) : null}
-        <p style={{ margin: showPageHeading ? "6px 0 0" : 0, color: "var(--lf-text-secondary)" }}>{subtitle}</p>
+          <section className="lf-v52-account-details lf-wishes-details">
+            <h2>Details</h2>
+            <dl className="lf-v52-account-rows">
+              {showValue && selectedRow.estimated_value ? <div><dt>Estimated value</dt><dd>{formatCurrency(selectedRow.estimated_value, "GBP")}</dd></div> : null}
+              {extraFields.map((field) => selectedRow.extra_fields[field.key] ? <div key={field.key}><dt>{field.label}</dt><dd>{selectedRow.extra_fields[field.key]}</dd></div> : null)}
+              {selectedRow.details_text ? <div><dt>{detailsLabel}</dt><dd className="lf-section-details-text">{selectedRow.details_text}</dd></div> : null}
+              {!selectedRow.details_text && !extraFields.some((field) => selectedRow.extra_fields[field.key]) && !(showValue && selectedRow.estimated_value) ? <div><dt>{detailsLabel}</dt><dd>Nothing added yet</dd></div> : null}
+            </dl>
+          </section>
+          <section className="lf-wishes-details lf-section-documents">
+            <div className="lf-v52-record-documents-heading"><h2>Documents</h2>{!directUploadsEnabled
+              ? <button type="button" className="lf-secondary-btn" onClick={() => setStatus(uploadBlockedMessage)}><Icon name="note_add" size={20} /> Add document</button>
+              : canEditRow(selectedRow.id) ? <label className="lf-secondary-btn lf-section-add-doc"><Icon name="note_add" size={20} /> {uploadingFor === selectedRow.id ? "Uploading…" : "Add document"}
+                <input type="file" accept={DOCUMENT_UPLOAD_ACCEPT} onChange={(event) => { const file = event.target.files?.[0]; event.currentTarget.value = ""; if (file) void uploadLegacyAttachment(selectedRow.id, file); }} /></label> : null}</div>
+            <AttachmentGallery
+              items={selectedRow.attachments.map((item) => ({ id: item.id, fileName: item.file_name, mimeType: item.mime_type, createdAt: item.created_at, attachment: item }))}
+              emptyText="No documents yet."
+              onResolvePreviewUrl={(entry) => resolveAttachmentUrl(entry.attachment)}
+              onDownload={(entry) => void downloadAttachment(entry.attachment)}
+              onPrint={(entry) => void printAttachment(entry.attachment)}
+              onReplace={canEditRow(selectedRow.id) ? (entry, file) => void replaceLegacyAttachment(selectedRow.id, entry.attachment, file) : undefined}
+              replaceAccept={DOCUMENT_UPLOAD_ACCEPT}
+              onRemove={canEditRow(selectedRow.id) ? (entry) => void removeAttachment(selectedRow.id, entry.attachment) : undefined}
+            />
+          </section>
+          {viewer.mode !== "linked" ? <button type="button" className="lf-bank-delete" onClick={() => void remove(selectedRow.id).then((removed) => { if (removed) router.push(pathname); })}><Icon name="delete" size={22} /><span>Delete</span></button> : null}
+        </>}
+      </section>
+    );
+  }
+
+  return (
+    <section className="lf-wishes-page">
+      <div className="lf-v52-category-heading">
+        <Link href={backHref} className="lf-v52-record-page-back"><Icon name="chevron_left" size={20} /> {backLabel}</Link>
+        <div className="lf-v52-category-title-row">
+          <h1>{title.replace(/^Personal · /, "")}</h1>
+          {canCreateRecords && !showForm ? <button type="button" className="lf-v52-category-add lf-round-add" onClick={() => setShowForm(true)} disabled={tableUnavailable} aria-label={addLabel}><Icon name="add" size={20} /> <span className="lf-add-label-wide">{addLabel}</span></button> : null}
+        </div>
+        {/* The same white summary card as the asset pages (owner, 9 Dec 2026). */}
+        <div className="lf-asset-summary">
+          <div><strong>{rows.length} {rows.length === 1 ? noun[0] : noun[1]}</strong><small>{summaryHelp ?? subtitle}</small></div>
+          {showValue && totalValue ? <span className="lf-asset-summary-total"><small>Total</small><strong>{valueText(totalValue)}</strong></span> : null}
+        </div>
+        {helpMessage ? <InfoTip label={`Explain ${title}`} message={helpMessage} /> : null}
         {viewer.mode === "linked" ? (
           <div style={linkedPanelChipStyle}>
             <Icon name="visibility_lock" size={14} />
@@ -624,153 +722,58 @@ export default function SectionWorkspace({
         ) : null}
       </div>
 
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        {canCreateRecords ? <button style={primaryBtn} onClick={() => setShowForm(true)} disabled={tableUnavailable}>{addLabel}</button> : null}
-        {showForm ? <button style={ghostBtn} onClick={() => { setShowForm(false); setEditingId(null); setForm(EMPTY_FORM); setExtraFieldValues({}); }}>Cancel</button> : null}
-        <span style={{ color: "var(--lf-text-secondary)", fontSize: 13 }}>Total tracked value: {formatCurrency(totalValue, "GBP")}</span>
-      </div>
+      {statusLine}
+      {formView}
 
-      {status ? <div style={{ color: "var(--lf-text-secondary)", fontSize: 13 }}>{status}</div> : null}
-
-      {showForm && !tableUnavailable ? (
-        <section style={cardStyle}>
-          <h2 style={{ margin: 0, fontSize: 17 }}>{editingId ? "Edit record" : "Add record"}</h2>
-          <div className="lf-content-grid">
-            <label style={fieldStyle}><span style={labelStyle}>Title</span><input style={inputStyle} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
-            <label style={fieldStyle}><span style={labelStyle}>Summary</span><input style={inputStyle} value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} /></label>
-            <label style={fieldStyle}><span style={labelStyle}>Estimated value</span><input type="number" style={inputStyle} value={form.estimated_value} onChange={(e) => setForm({ ...form, estimated_value: e.target.value })} /></label>
-            {extraFields.map((field) => (
-              <label key={field.key} style={fieldStyle}>
-                <span style={labelStyle}>{field.label}</span>
-                <input
-                  type={field.inputType ?? "text"}
-                  style={inputStyle}
-                  value={extraFieldValues[field.key] ?? ""}
-                  onChange={(e) => setExtraFieldValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                />
-              </label>
-            ))}
-            <label style={fieldStyle}><span style={labelStyle}>{detailsLabel}</span><textarea style={textAreaStyle} value={form.details_text} onChange={(e) => setForm({ ...form, details_text: e.target.value })} /></label>
-          </div>
-          {(!editingId ? canCreateRecords : canEditRow(editingId)) ? <button style={primaryBtn} disabled={saving} onClick={() => void save()}>{saving ? "Saving..." : editingId ? "Save changes" : "Save record"}</button> : null}
-        </section>
+      {!showForm && rows.length > 5 ? (
+        <label className="lf-wishes-field lf-section-search">
+          <span className="lf-section-search-label"><Icon name="search" size={16} /> Search</span>
+          <input placeholder="Search title, summary, details, or documents…" value={search} onChange={(event) => setSearch(event.target.value)} />
+        </label>
       ) : null}
-
-      {loading || tableUnavailable || rows.length > 0 ? (
-      <section style={cardStyle}>
-        <h2 style={{ margin: 0, fontSize: 17 }}>Saved records</h2>
-        {!loading && !tableUnavailable && rows.length > 0 ? (
-          <label style={fieldStyle}>
-            <span style={labelStyle}>
-              <Icon name="search" size={16} />
-              Search
-            </span>
-            <input
-              style={inputStyle}
-              placeholder="Search title, summary, details, or attachments..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
-        ) : null}
-        {loading ? <div style={{ color: "var(--lf-text-secondary)" }}>Loading records...</div> : null}
-        {!loading && tableUnavailable ? <div style={{ color: "var(--lf-text-secondary)" }}>Section table unavailable. Run latest migrations and refresh.</div> : null}
-        {!loading && !tableUnavailable && rows.length === 0 ? (
-          <div style={{ color: "var(--lf-text-secondary)", fontSize: 13, lineHeight: 1.45 }}>
-            No saved records yet. Use this section to keep your details together in your vault, then start with <strong>{addLabel.toLowerCase()}</strong>.
-          </div>
-        ) : null}
-        {!loading && !tableUnavailable && rows.length > 0 && filteredRows.length === 0 ? (
-          <div style={{ color: "var(--lf-text-secondary)", fontSize: 13 }}>
-            No matching records. Try another title, detail, or attachment name.
-          </div>
-        ) : null}
-        {!loading && !tableUnavailable ? (
-          <div style={{ display: "grid", gap: 10 }}>
-            {filteredRows.map((row) => (
-              <article key={row.id} style={selectedEntryId === row.id ? selectedRowCardStyle : rowCardStyle} data-record-id={row.id}>
-                <div style={{ display: "grid", gap: 3 }}>
-                  <div style={{ fontWeight: 700 }}>{row.title || "Untitled record"}</div>
-                  <div style={{ color: "var(--lf-text-secondary)", fontSize: 13 }}>{row.summary || "No summary provided."}</div>
-                  <div style={{ color: "var(--lf-text-secondary)", fontSize: 13 }}>
-                    Added {formatDate(row.created_at)} · {formatCurrency(row.estimated_value, "GBP")}
-                  </div>
-                  {extraFields.length > 0 ? (
-                    <div style={{ color: "var(--lf-text-secondary)", fontSize: 13, display: "grid", gap: 2 }}>
-                      {extraFields.map((field) => (
-                        <div key={`${row.id}-${field.key}`}>
-                          {field.label}: {row.extra_fields[field.key] || "Not set"}
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-                  {row.attachments.length > 0 ? (
-                    <AttachmentGallerySummary
-                      items={row.attachments.map((item) => ({
-                        id: item.id,
-                        fileName: item.file_name,
-                        mimeType: item.mime_type,
-                        createdAt: item.created_at,
-                      }))}
-                    />
-                  ) : null}
-                  {!directUploadsEnabled ? (
-                    <div style={{ color: "var(--lf-text-secondary)", fontSize: 13 }}>
-                      Parent asset required: attach documents from the relevant asset workspace.
-                    </div>
-                  ) : null}
-                </div>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {canEditRow(row.id) ? <button style={ghostBtn} onClick={() => startEdit(row)}>Edit record</button> : null}
-                  {viewer.mode !== "linked" ? <button style={dangerBtn} onClick={() => void remove(row.id)}>Delete record</button> : null}
-                  {!directUploadsEnabled ? (
-                    <button
-                      type="button"
-                      style={ghostBtn}
-                      onClick={() => setStatus(uploadBlockedMessage)}
-                    >
-                      Attach from asset
-                    </button>
-                  ) : canEditRow(row.id) ? (
-                    <label style={ghostBtn}>
-                      {uploadingFor === row.id ? "Uploading..." : "Upload file"}
-                      <input
-                        type="file"
-                        accept={DOCUMENT_UPLOAD_ACCEPT}
-                        style={{ display: "none" }}
-                        onChange={(event) => {
-                          const file = event.target.files?.[0];
-                          if (file) void uploadLegacyAttachment(row.id, file);
-                          event.currentTarget.value = "";
-                        }}
-                      />
-                    </label>
-                  ) : null}
-                </div>
-                <AttachmentGallery
-                  items={row.attachments.map((item) => ({
-                    id: item.id,
-                    fileName: item.file_name,
-                    mimeType: item.mime_type,
-                    createdAt: item.created_at,
-                    attachment: item,
-                  }))}
-                  emptyText="No attachments yet."
-                  onResolvePreviewUrl={(entry) => resolveAttachmentUrl(entry.attachment)}
-                  onDownload={(entry) => void downloadAttachment(entry.attachment)}
-                  onPrint={(entry) => void printAttachment(entry.attachment)}
-                  onReplace={canEditRow(row.id) ? (entry, file) => void replaceLegacyAttachment(row.id, entry.attachment, file) : undefined}
-                  replaceAccept={DOCUMENT_UPLOAD_ACCEPT}
-                  onRemove={canEditRow(row.id) ? (entry) => void removeAttachment(row.id, entry.attachment) : undefined}
-                />
-              </article>
-            ))}
-          </div>
-        ) : null}
-      </section>
+      {loading ? <p className="lf-muted-note">Loading…</p> : null}
+      {!loading && tableUnavailable ? <p className="lf-muted-note">This section isn’t available just now. Please try again later.</p> : null}
+      {!loading && !tableUnavailable && rows.length === 0 && !showForm ? (
+        <div className="lf-wishes-empty"><p>Nothing added yet.</p>{canCreateRecords ? <button type="button" className="lf-primary-btn" onClick={() => setShowForm(true)}>{addLabel}</button> : null}</div>
+      ) : null}
+      {!loading && !tableUnavailable && rows.length > 0 && filteredRows.length === 0 ? <p className="lf-muted-note">No matching records. Try another word.</p> : null}
+      {!loading && !tableUnavailable && !showForm && filteredRows.length > 0 ? (
+        <ul className="lf-wishes-list lf-asset-tiles">
+          {filteredRows.map((row) => (
+            <li key={row.id} className="lf-asset-tile" data-record-id={row.id}>
+              <button type="button" className="lf-asset-tile-main" onClick={() => { setMenuFor(null); router.push(`${pathname}?record=${encodeURIComponent(row.id)}`); }} aria-label={`${row.title || "Untitled record"}. Open`}>
+                <span className="lf-asset-tile-logo"><span className="lf-wishes-pet-mark" aria-hidden="true"><Icon name={icon} size={20} /></span></span>
+                <span className="lf-asset-tile-type">{row.title || "Untitled record"}</span>
+                {row.summary ? <span className="lf-asset-tile-ref">{row.summary}</span> : null}
+                <span className="lf-asset-tile-foot">
+                  <small>{row.attachments.length ? `${row.attachments.length} document${row.attachments.length === 1 ? "" : "s"} · ` : ""}Added {formatDay(row.created_at)}</small>
+                  {showValue && row.estimated_value ? <strong className="lf-asset-tile-value">{valueText(row.estimated_value)}</strong> : null}
+                </span>
+              </button>
+              {viewer.mode !== "linked" ? <div className="lf-asset-tile-tools">
+                <button type="button" className="lf-asset-tile-more" aria-haspopup="menu" aria-expanded={menuFor === row.id} aria-label={`More for ${row.title || "this record"}`} onClick={() => setMenuFor(menuFor === row.id ? null : row.id)}>
+                  <Icon name="more_vert" size={22} />
+                </button>
+              </div> : null}
+              {menuFor === row.id ? <div className="lf-asset-tile-menu" role="menu" aria-label={`${row.title || "Record"} actions`}>
+                {canEditRow(row.id) ? <button type="button" role="menuitem" onClick={() => { setMenuFor(null); startEdit(row); window.scrollTo({ top: 0 }); }}><Icon name="edit" size={20} /> Edit</button> : null}
+                {!directUploadsEnabled
+                  ? <button type="button" role="menuitem" onClick={() => { setMenuFor(null); setStatus(uploadBlockedMessage); }}><Icon name="note_add" size={20} /> Add document</button>
+                  : canEditRow(row.id) ? <label role="menuitem" className="lf-asset-tile-menu-file"><Icon name="note_add" size={20} /> {uploadingFor === row.id ? "Uploading…" : "Add document"}
+                    <input type="file" accept={DOCUMENT_UPLOAD_ACCEPT} onChange={(event) => { const file = event.target.files?.[0]; event.currentTarget.value = ""; setMenuFor(null); if (file) void uploadLegacyAttachment(row.id, file); }} /></label> : null}
+                <button type="button" role="menuitem" className="is-danger" onClick={() => { setMenuFor(null); void remove(row.id); }}><Icon name="delete" size={20} /> Delete</button>
+              </div> : null}
+            </li>
+          ))}
+        </ul>
       ) : null}
     </section>
   );
+}
+
+function formatDay(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
 async function requireUser(router: ReturnType<typeof useRouter>) {
@@ -782,13 +785,6 @@ async function requireUser(router: ReturnType<typeof useRouter>) {
   return user;
 }
 
-function formatDate(value: string) {
-  try {
-    return new Date(value).toLocaleString();
-  } catch {
-    return value;
-  }
-}
 
 function readSectionAttachments(row: SectionEntryRow): SectionAttachment[] {
   const details = row.details ?? {};
@@ -860,64 +856,13 @@ function isPrintableMimeType(mimeType: string) {
   return normalized === "application/pdf" || normalized.startsWith("image/");
 }
 
-const cardStyle: CSSProperties = {
-  border: "1px solid var(--lf-border)",
-  borderRadius: 16,
-  background: "var(--lf-surface-card)",
-  padding: 14,
-  display: "grid",
-  gap: 12,
-};
 
-const rowCardStyle: CSSProperties = {
-  border: "1px solid var(--lf-divider)",
-  borderRadius: 12,
-  background: "var(--lf-surface-card)",
-  padding: 12,
-  display: "grid",
-  gap: 10,
-};
 
-const selectedRowCardStyle: CSSProperties = {
-  ...rowCardStyle,
-  borderColor: "var(--lf-focus)",
-  boxShadow: "0 0 0 2px rgba(37, 99, 235, 0.12)",
-};
 
-const fieldStyle: CSSProperties = {
-  display: "grid",
-  gap: 6,
-};
 
-const labelStyle: CSSProperties = {
-  color: "var(--lf-text-secondary)",
-  fontSize: 13,
-};
 
-const inputStyle: CSSProperties = {
-  border: "1px solid var(--lf-border-input)",
-  borderRadius: 10,
-  padding: "9px 10px",
-  fontSize: 14,
-  width: "100%",
-};
 
-const textAreaStyle: CSSProperties = {
-  ...inputStyle,
-  minHeight: 90,
-  resize: "vertical",
-};
 
-const primaryBtn: CSSProperties = {
-  border: "1px solid var(--lf-primary-bg)",
-  background: "var(--lf-primary-bg)",
-  color: "var(--lf-primary-text)",
-  borderRadius: 10,
-  padding: "8px 12px",
-  fontSize: 13,
-  fontWeight: 600,
-  cursor: "pointer",
-};
 
 const linkedPanelChipStyle: CSSProperties = {
   display: "inline-flex",
@@ -934,23 +879,4 @@ const linkedPanelChipStyle: CSSProperties = {
   fontWeight: 700,
 };
 
-const ghostBtn: CSSProperties = {
-  border: "1px solid var(--lf-border-input)",
-  background: "var(--lf-surface-card)",
-  color: "var(--lf-text)",
-  borderRadius: 10,
-  padding: "8px 12px",
-  fontSize: 13,
-  fontWeight: 600,
-  cursor: "pointer",
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-};
 
-const dangerBtn: CSSProperties = {
-  ...ghostBtn,
-  borderColor: "var(--lf-status-rejected-bg)",
-  color: "var(--lf-status-rejected-text)",
-  background: "#fff1f2",
-};

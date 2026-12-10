@@ -14,5 +14,5 @@ test("cars and transport uses the shared section workspace with direct upload su
   assert.doesNotMatch(carsPage, /uploadsRequireCanonicalParent=\{true\}/);
   assert.match(sectionWorkspace, /uploadsRequireCanonicalParent = false/);
   assert.match(sectionWorkspace, /AttachmentGallery/);
-  assert.match(sectionWorkspace, /Upload file/);
+  assert.match(sectionWorkspace, /Add document/);
 });
