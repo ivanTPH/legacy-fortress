@@ -8691,3 +8691,11 @@ details.lf-wishes-guidance[open] > summary { margin-bottom: 6px; }
   .lf-admin-shell--platform .lf-admin-verification-list { display: grid; gap: 10px; border: 0; overflow: visible; }
   .lf-admin-shell--platform .lf-admin-verification-row { border: 0 !important; border-radius: 12px !important; padding: 14px 40px 14px 16px !important; background: var(--lf-surface-card, #fff) !important; box-shadow: 0 1px 4px rgba(43, 27, 23, .12); }
 }
+/* Face ID unlock when the app is opened again (owner, 10 Dec 2026). Opaque: nothing of the Vault shows through. */
+.lf-app-lock { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 24px; background: var(--lf-bg, #F5F3F0); }
+.lf-app-lock-card { display: grid; justify-items: center; gap: 14px; width: min(100%, 380px); text-align: center; }
+.lf-app-lock-brand { width: 64px; height: 64px; }
+.lf-app-lock-card h1 { margin: 0; font-size: 28px; }
+.lf-app-lock-card p { margin: 0; color: var(--lf-text-secondary); font-size: 17px; }
+.lf-app-lock-main { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; font-size: 18px; }
+.lf-app-lock-message { color: var(--lf-status-danger-text, #8f2d2d) !important; }
