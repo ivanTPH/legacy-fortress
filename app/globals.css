@@ -8668,3 +8668,11 @@ details.lf-wishes-guidance[open] > summary { margin-bottom: 6px; }
 @media (hover: hover) { .lf-admin-home-row:hover, .lf-admin-home-area:hover { background: var(--lf-surface-hover, #FAF6F3); } }
 .lf-admin-home-row:focus-visible, .lf-admin-home-area:focus-visible { outline: 2px solid var(--lf-focus); outline-offset: 2px; }
 @media (min-width: 900px) { .lf-admin-home-areas { grid-template-columns: repeat(4, minmax(0, 1fr)); } .lf-admin-home { max-width: 960px; } }
+/* Face ID unlock when the app is opened again (owner, 10 Dec 2026). Opaque: nothing of the Vault shows through. */
+.lf-app-lock { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 24px; background: var(--lf-bg, #F5F3F0); }
+.lf-app-lock-card { display: grid; justify-items: center; gap: 14px; width: min(100%, 380px); text-align: center; }
+.lf-app-lock-brand { width: 64px; height: 64px; }
+.lf-app-lock-card h1 { margin: 0; font-size: 28px; }
+.lf-app-lock-card p { margin: 0; color: var(--lf-text-secondary); font-size: 17px; }
+.lf-app-lock-main { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; font-size: 18px; }
+.lf-app-lock-message { color: var(--lf-status-danger-text, #8f2d2d) !important; }

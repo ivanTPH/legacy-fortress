@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { APP_LOCK_AFTER_MS, shouldLock, readLockState, markUnlocked, setAppLockSwitchedOn, appLockSwitchedOn } from "../lib/auth/appLock.ts";
+
+function memory() {
+  const map = new Map();
+  return { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k) };
+}
+
+test("Face ID unlock: asks on a fresh open and after five minutes away, never without a passkey (10 Dec 2026)", () => {
+  const now = Date.parse("2026-12-10T22:00:00Z");
+  assert.equal(APP_LOCK_AFTER_MS, 5 * 60 * 1000);
+  assert.equal(shouldLock({ now, hasPasskey: true, switchedOn: true, unlockedThisSession: false, lastActive: null }), true);
+  assert.equal(shouldLock({ now, hasPasskey: true, switchedOn: true, unlockedThisSession: true, lastActive: now - 60_000 }), false);
+  assert.equal(shouldLock({ now, hasPasskey: true, switchedOn: true, unlockedThisSession: true, lastActive: now - 6 * 60_000 }), true);
+  assert.equal(shouldLock({ now, hasPasskey: false, switchedOn: true, unlockedThisSession: false, lastActive: null }), false);
+  assert.equal(shouldLock({ now, hasPasskey: true, switchedOn: false, unlockedThisSession: false, lastActive: null }), false);
+});
+
+test("Face ID unlock: the setting and the unlock are per device and per tab", () => {
+  const local = memory(); const session = memory();
+  assert.equal(appLockSwitchedOn(local), true);
+  setAppLockSwitchedOn(false, local);
+  assert.equal(appLockSwitchedOn(local), false);
+  setAppLockSwitchedOn(true, local);
+  markUnlocked(1000, { local, session });
+  assert.deepEqual(readLockState({ local, session }), { switchedOn: true, unlockedThisSession: true, lastActive: 1000 });
+});
+
+test("Face ID unlock is wired in: lock screen over the Vault, sign-in counts as unlocked, sign-out clears it", () => {
+  const layout = readFileSync("app/(app)/layout.tsx", "utf8");
+  const lock = readFileSync("components/auth/AppLock.tsx", "utf8");
+  const signIn = readFileSync("components/auth/SignInForm.tsx", "utf8");
+  assert.match(layout, /<AppLock \/>/);
+  assert.match(layout, /clearUnlock\(\);\n\s+const \{ error \} = await supabase\.auth\.signOut\(\);/);
+  assert.match(signIn, /\(await import\("\.\.\/\.\.\/lib\/auth\/appLock"\)\)\.markUnlocked\(\);/);
+  assert.match(lock, /shell\.setAttribute\("inert", ""\)/);
+  assert.match(lock, /confirmWithPasskey\(supabase, factorId\)/);
+  assert.match(lock, /Sign in with your password instead/);
+});

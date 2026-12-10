@@ -16,6 +16,7 @@ import { getBrowserAuthRedirect } from "../../../../lib/auth/redirects";
 import { supabase } from "../../../../lib/supabaseClient";
 import { normalizePhone } from "../../../../lib/validation/profile";
 import { isPasskeyEnrollmentEnabled, supportsPasskeyBrowser } from "../../../../lib/auth/passkeys";
+import { appLockSwitchedOn, setAppLockSwitchedOn } from "../../../../lib/auth/appLock";
 import { addPasskey as registerPasskey, loadSecondSteps, textCodesEnabled, mobileEnding, type SecondSteps } from "../../../../lib/auth/secondStep";
 import TextCodesPanel from "../../../../components/auth/TextCodesPanel";
 import RecoveryCodesPanel from "../../../../components/auth/RecoveryCodesPanel";
@@ -51,6 +52,9 @@ export default function SecurityPage() {
     setDevicesBusy(false);
   };
   const [passkeyBusy, setPasskeyBusy] = useState(false);
+  // Face ID unlock on opening the app: a setting for this device only (10 Dec 2026).
+  const [appLockOn, setAppLockOn] = useState(true);
+  useEffect(() => { setAppLockOn(appLockSwitchedOn()); }, []);
   const [open, setOpen] = useState<"password" | "two-step" | "text-codes" | "recovery" | "mobile" | null>(null);
   // "Turn on two-step" from the Protect your access card opens set-up straight away.
   useEffect(() => {
@@ -230,6 +234,11 @@ export default function SecurityPage() {
             <span className="lf-sec-icon"><Icon name="face" size={22} /></span>
             <span className="lf-sec-text"><strong>Face ID or fingerprint</strong><small>{passkeyStatus || (steps.passkeys.length ? `On · ${steps.passkeys.length} ${steps.passkeys.length === 1 ? "device" : "devices"}` : "Sign in by looking at your screen or touching the sensor")}</small></span>
             <button type="button" className="lf-sec-action" onClick={() => void addPasskey()} disabled={passkeyBusy}>{passkeyBusy ? "Adding…" : steps.passkeys.length ? "Add this device" : "Add"}</button>
+          </div> : null}
+          {isPasskeyEnrollmentEnabled() && supportsPasskeyBrowser() && steps.passkeys.length ? <div className="lf-sec-row">
+            <span className="lf-sec-icon"><Icon name="lock" size={22} /></span>
+            <span className="lf-sec-text"><strong id="sec-app-lock-label">Unlock with Face ID</strong><small>{appLockOn ? "Asks when you open the app after 5 minutes away" : "Off on this device"}</small></span>
+            <button type="button" role="switch" className="lf-sec-switch" aria-checked={appLockOn} aria-labelledby="sec-app-lock-label" onClick={() => { setAppLockSwitchedOn(!appLockOn); setAppLockOn(!appLockOn); }}><span aria-hidden="true" /></button>
           </div> : null}
           <button type="button" className="lf-sec-row" aria-expanded={open === "password"} onClick={() => setOpen(open === "password" ? null : "password")}>
             <span className="lf-sec-icon"><Icon name="password" size={22} /></span>
