@@ -100,6 +100,9 @@ export default function SignInForm({
         return;
       }
 
+      // They have just proved who they are, so the Face ID unlock doesn't ask again straight away (10 Dec 2026).
+      (await import("../../lib/auth/appLock")).markUnlocked();
+
       // New phone or computer? Check it's them with an emailed code first (4 Nov 2026).
       const { checkDeviceTrust, verifyDeviceHref, readReturningVisitor, saveReturningVisitor } = await import("../../lib/auth/deviceTrustClient");
       const device = await checkDeviceTrust();
