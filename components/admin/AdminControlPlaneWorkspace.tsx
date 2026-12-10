@@ -1603,7 +1603,7 @@ function adminDecisions(input: { metrics: DashboardMetric[]; support: SupportSna
  * Admin Home (owner, 10 Dec 2026): the Vault's pattern. A summary card says how many things need you, a short
  * list opens each one, then four areas. Every figure that is only interesting moved to Reports.
  */
-function AdminHome({ metrics, support, verification, probate, capabilities, funnel, analytics, includeTests }: { metrics: DashboardMetric[]; support: SupportSnapshot | null; verification: VerificationItem[]; probate: ProbateCase[]; capabilities: string[]; funnel: ActivationFunnel | null; analytics: AdminAnalytics | null; includeTests: boolean }) {
+function AdminHome({ metrics, support, verification, probate, capabilities, funnel, analytics }: { metrics: DashboardMetric[]; support: SupportSnapshot | null; verification: VerificationItem[]; probate: ProbateCase[]; capabilities: string[]; funnel: ActivationFunnel | null; analytics: AdminAnalytics | null; includeTests: boolean }) {
   const decisions = adminDecisions({ metrics, support, verification, probate, capabilities, analytics });
   const waiting = decisions.length;
   const canVerify = capabilities.includes("verification:read");
@@ -1618,7 +1618,6 @@ function AdminHome({ metrics, support, verification, probate, capabilities, funn
   ].filter((item): item is { icon: string; label: string; line: string; href: string } => item !== null);
   return (
     <div className="lf-admin-home">
-      {includeTests ? <p className="lf-admin-test-chip" role="status"><Icon name="science" size={16} /> Test accounts included</p> : null}
       <section className="lf-admin-home-summary" aria-live="polite">
         <strong>{waiting === 0 ? "All clear" : `${waiting} ${waiting === 1 ? "thing needs" : "things need"} you today`}</strong>
         <small>Counts only. Vault contents are never shown.</small>
