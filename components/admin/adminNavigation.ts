@@ -21,8 +21,10 @@ export const PLATFORM_ADMIN_NAVIGATION: AdminNavigationGroup[] = [
   {
     label: "",
     items: [
+      // Home shows only what needs you; the figures are in Reports (owner, 10 Dec 2026).
+      { key: "overview", label: "Home", href: "/admin", icon: "home", capability: "admin.dashboard.read" },
       { key: "inbox", label: "Inbox", href: "/admin/inbox", icon: "inbox", capability: "users:lookup" },
-      { key: "overview", label: "Overview", href: "/admin", icon: "space_dashboard", capability: "admin.dashboard.read" },
+      { key: "reports", label: "Reports", href: "/admin/reports", icon: "analytics", capability: "admin.dashboard.read" },
     ],
   },
   {

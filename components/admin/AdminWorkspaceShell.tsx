@@ -172,7 +172,7 @@ export default function AdminWorkspaceShell({
     : adminRole === "probate_reviewer" ? ["overview", "probate", "verification"]
     : adminRole === "enterprise_admin" ? ["overview", "organisations", "audit"]
     : adminRole === "auditor" ? ["overview", "audit", "admin-users"]
-    : ["inbox", "overview", "probate", "verification"];
+    : ["overview", "inbox", "users", "probate"];
   const mobileTabs = [
     ...preferredTabs.map((key) => visibleItems.find((item) => item.key === key)),
     ...visibleItems,
@@ -428,7 +428,7 @@ function toDisplayRole(value: string) {
 const MOBILE_TAB_LABEL: Record<string, string> = {
   "enterprise-overview": "Overview", "enterprise-users": "Team", "enterprise-invitations": "Invitations",
   verification: "Checks", probate: "Cases", users: "Customers", invitations: "Help", "admin-users": "Team",
-  organisations: "Partners", audit: "Audit", overview: "Overview", inbox: "Inbox",
+  organisations: "Partners", audit: "Audit", overview: "Home", inbox: "Inbox", reports: "Reports",
 };
 
 const adminShellCss = `
