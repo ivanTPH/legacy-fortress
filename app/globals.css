@@ -8668,3 +8668,26 @@ details.lf-wishes-guidance[open] > summary { margin-bottom: 6px; }
 @media (hover: hover) { .lf-admin-home-row:hover, .lf-admin-home-area:hover { background: var(--lf-surface-hover, #FAF6F3); } }
 .lf-admin-home-row:focus-visible, .lf-admin-home-area:focus-visible { outline: 2px solid var(--lf-focus); outline-offset: 2px; }
 @media (min-width: 900px) { .lf-admin-home-areas { grid-template-columns: repeat(4, minmax(0, 1fr)); } .lf-admin-home { max-width: 960px; } }
+/* Admin lists on a phone look like the Vault's cards (owner, 10 Dec 2026): white, rounded, the whole card opens. */
+.lf-admin-list-summary { gap: 6px; }
+.lf-admin-list-summary .lf-admin-test-toggle { margin-top: 4px; }
+.lf-admin-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; min-height: 44px; }
+.lf-admin-fold > summary::-webkit-details-marker { display: none; }
+.lf-admin-fold > summary h2 { margin: 0; }
+.lf-admin-fold[open] > summary .lf-icon { transform: rotate(180deg); }
+@media (max-width: 860px) {
+  .lf-admin-shell--platform .lf-admin-data-card { position: relative; border: 0; border-radius: 12px; padding: 14px 16px; background: var(--lf-surface-card, #fff); box-shadow: 0 1px 4px rgba(43, 27, 23, .12); }
+  .lf-admin-shell--platform .lf-admin-data-cards { display: grid; gap: 10px; }
+  .lf-admin-shell--platform .lf-admin-data-card .lf-admin-row-chevron::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+  .lf-admin-shell--platform .lf-admin-data-card .lf-admin-cell-title { font-size: 17px; }
+  .lf-admin-shell--platform .lf-admin-table-card:has(> .lf-admin-data-table-wrap) { background: transparent; border: 0; box-shadow: none; padding: 0; }
+  .lf-admin-stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); border: 0; border-radius: 12px; box-shadow: 0 1px 4px rgba(43, 27, 23, .12); }
+  .lf-admin-stat-strip > div { border-left: 0; padding: 14px 16px; }
+  .lf-admin-stat-strip > div:nth-child(even) { border-left: 1px solid var(--lf-border-subtle, #EFE7E1); }
+  .lf-admin-stat-strip > div:nth-child(n + 3) { border-top: 1px solid var(--lf-border-subtle, #EFE7E1); }
+}
+@media (max-width: 860px) {
+  .lf-admin-shell--platform .lf-admin-data-card .lf-admin-data-card-action > a:only-child::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+  .lf-admin-shell--platform .lf-admin-verification-list { display: grid; gap: 10px; border: 0; overflow: visible; }
+  .lf-admin-shell--platform .lf-admin-verification-row { border: 0 !important; border-radius: 12px !important; padding: 14px 40px 14px 16px !important; background: var(--lf-surface-card, #fff) !important; box-shadow: 0 1px 4px rgba(43, 27, 23, .12); }
+}
