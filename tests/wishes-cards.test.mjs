@@ -31,3 +31,16 @@ test("personal wishes, employment and cars use the same cards and summary page",
   assert.match(page, /showValue=\{false\}/);
   assert.match(page, /backHref="\/funeral-wishes"/);
 });
+
+test("a pet can have a photo, shown in place of the icon (owner, 10 Dec 2026)", () => {
+  const pets = readFileSync("app/(app)/personal/pets/page.tsx", "utf8");
+  assert.match(pets, /\n\s+photos\n/);
+  // Stored as the record's own photo document, images only, signed briefly; a new photo replaces the old one.
+  assert.match(wishes, /createCanonicalAssetDocument\(supabase, \{ context, file, kind: "photo"/);
+  assert.match(wishes, /allowedMimeTypes: IMAGE_UPLOAD_MIME_TYPES/);
+  assert.match(wishes, /createSignedUrl\(doc\.path, 900\)/);
+  assert.match(wishes, /if \(previous\) await deletePhotoFile\(previous\)/);
+  // Removing asks first; the card and summary show the photo instead of the icon.
+  assert.match(wishes, /title: "Remove this photo\?"/);
+  assert.match(wishes, /<span className="lf-asset-tile-logo">\{logoFor\(row\)\}<\/span>/);
+});

@@ -13,6 +13,9 @@ import { createAsset, updateAsset } from "../../lib/assets/createAsset";
 import { fetchCanonicalAssets } from "../../lib/assets/fetchCanonicalAssets";
 import { resolveWalletContextForRead } from "../../lib/canonicalPersistence";
 import { loadCanonicalContactsForOwner } from "../../lib/contacts/canonicalContacts";
+import { createCanonicalAssetDocument, resolveCanonicalAssetDocumentContext } from "../../lib/assets/documentLinks";
+import { IMAGE_UPLOAD_ACCEPT, IMAGE_UPLOAD_MIME_TYPES, validateUploadFile } from "../../lib/validation/upload";
+import { confirmDialog } from "../ui/confirmDialog";
 
 /**
  * Pets and Gifts to charity (owner, 8 Dec 2026): small structured records under Personal wishes.
@@ -64,6 +67,8 @@ type Props = {
   cardLine: (row: WishRow, people: Map<string, string>) => string;
   /** The figure bottom-right on a card (e.g. £2,000). */
   cardAmount?: (row: WishRow) => string | null;
+  /** Let each record have a photo that replaces the icon (pets, owner 10 Dec 2026). */
+  photos?: boolean;
   /** Extra lines on the summary page, under the details (e.g. a link to the charity register). */
   detailExtras?: (row: WishRow) => ReactNode;
   /** Extra notes under the summary card, e.g. the 36% Inheritance Tax note. */
@@ -94,6 +99,10 @@ export default function WishesRecordsWorkspace(props: Props) {
   const [checkNote, setCheckNote] = useState("");
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<VaultPreferences | null>(null);
+  // Newest photo per record: signed for 15 minutes, never stored in the page (owner, 10 Dec 2026).
+  const [photos, setPhotos] = useState<Record<string, { url: string; id: string; bucket: string; path: string }>>({});
+  const [photoBusy, setPhotoBusy] = useState<string | null>(null);
+  const [newPhoto, setNewPhoto] = useState<File | null>(null);
   const tileKey = `personal/${props.categorySlug}`;
 
   async function checkWill() {
@@ -120,14 +129,31 @@ export default function WishesRecordsWorkspace(props: Props) {
       fetchCanonicalAssets(supabase, { userId: owner, walletId: wallet.walletId, sectionKey: "personal", categoryKey: props.categorySlug, select: "id,title,metadata_json,created_at,updated_at" }),
       readOnly ? Promise.resolve([]) : loadCanonicalContactsForOwner(supabase, owner),
     ]);
-    setRows(((assets.data ?? []) as unknown as Array<{ id: string; title: string | null; metadata_json: Record<string, unknown> | null; updated_at?: string | null }>)
-      .map((row) => ({ id: row.id, title: String(row.title ?? ""), metadata: row.metadata_json ?? {}, updated_at: row.updated_at ?? null })));
+    const loaded = ((assets.data ?? []) as unknown as Array<{ id: string; title: string | null; metadata_json: Record<string, unknown> | null; updated_at?: string | null }>)
+      .map((row) => ({ id: row.id, title: String(row.title ?? ""), metadata: row.metadata_json ?? {}, updated_at: row.updated_at ?? null }));
+    setRows(loaded);
+    if (props.photos && loaded.length) {
+      const docs = await supabase.from("documents").select("id,asset_id,storage_bucket,storage_path,created_at")
+        .in("asset_id", loaded.map((row) => row.id)).eq("document_kind", "photo").is("deleted_at", null)
+        .order("created_at", { ascending: false });
+      const latest = new Map<string, { id: string; bucket: string; path: string }>();
+      for (const doc of (docs.data ?? []) as Array<{ id: string; asset_id: string; storage_bucket: string; storage_path: string }>) {
+        if (!latest.has(doc.asset_id)) latest.set(doc.asset_id, { id: doc.id, bucket: doc.storage_bucket, path: doc.storage_path });
+      }
+      const signed = await Promise.all([...latest.entries()].map(async ([assetId, doc]) => {
+        const result = await supabase.storage.from(doc.bucket).createSignedUrl(doc.path, 900);
+        return [assetId, result.data?.signedUrl ? { ...doc, url: result.data.signedUrl } : null] as const;
+      }));
+      const next: Record<string, { url: string; id: string; bucket: string; path: string }> = {};
+      for (const [assetId, value] of signed) if (value) next[assetId] = value;
+      setPhotos(next);
+    } else setPhotos({});
     setPeople(((contacts ?? []) as Array<{ id: string; full_name?: string | null }>)
       .map((contact) => ({ id: String(contact.id), name: String(contact.full_name ?? "").trim() }))
       .filter((person) => person.name)
       .sort((a, b) => a.name.localeCompare(b.name)));
     setLoading(false);
-  }, [props.categorySlug, readOnly, viewer.targetOwnerUserId]);
+  }, [props.categorySlug, props.photos, readOnly, viewer.targetOwnerUserId]);
 
   useEffect(() => { void load(); }, [load]);
   // "+" on a hub tile opens straight into adding one.
@@ -172,10 +198,49 @@ export default function WishesRecordsWorkspace(props: Props) {
     void saveOrder({ order: moveTile(ids, id, ids.indexOf(id) + delta) });
   }
 
+  async function deletePhotoFile(photo: { id: string; bucket: string; path: string }) {
+    await supabase.storage.from(photo.bucket).remove([photo.path]);
+    await supabase.from("documents").delete().eq("id", photo.id).eq("owner_user_id", userId);
+  }
+  /** Adds a photo to a record; a new photo replaces the old one so only one is kept. */
+  async function uploadPhoto(assetId: string, file: File) {
+    const check = validateUploadFile(file, { allowedMimeTypes: IMAGE_UPLOAD_MIME_TYPES, maxBytes: 15 * 1024 * 1024 });
+    if (!check.ok) { setMessage(`${check.error}. Use a JPG or PNG up to 15MB.`); return false; }
+    setPhotoBusy(assetId); setMessage("");
+    try {
+      const context = await resolveCanonicalAssetDocumentContext(supabase, { assetId, ownerUserId: userId });
+      if (!context) { setMessage("The photo couldn’t be added just now. Please try again."); return false; }
+      const result = await createCanonicalAssetDocument(supabase, { context, file, kind: "photo", displayTitle: "Photo" });
+      if (!result.ok) { setMessage(result.error); return false; }
+      const previous = photos[assetId];
+      if (previous) await deletePhotoFile(previous);
+      setSaved(previous ? "Photo changed." : "Photo added.");
+      await load();
+      return true;
+    } finally { setPhotoBusy(null); }
+  }
+  async function removePhoto(assetId: string) {
+    const photo = photos[assetId];
+    if (!photo) return;
+    const ok = await confirmDialog({ title: "Remove this photo?", body: "The photo is deleted. You can add another at any time.", confirmLabel: "Remove", tone: "danger" });
+    if (!ok) return;
+    setPhotoBusy(assetId);
+    await deletePhotoFile(photo);
+    setPhotoBusy(null);
+    setSaved("Photo removed.");
+    await load();
+  }
+  const logoFor = (row: WishRow, large = false) => photos[row.id]
+    // eslint-disable-next-line @next/next/no-img-element
+    ? <img className={`lf-wishes-photo${large ? " is-large" : ""}`} src={photos[row.id].url} alt={large ? `Photo of ${row.title}` : ""} onError={() => setPhotos((current) => { const next = { ...current }; delete next[row.id]; return next; })} />
+    : props.renderLogo(row);
+
   function startAdd() {
+    setNewPhoto(null);
     setForm({}); setEditing("new"); setMessage("");
   }
   function startAddWith(values: Record<string, string>) {
+    setNewPhoto(null);
     setForm(values); setEditing("new"); setMessage("");
   }
   function startEdit(row: WishRow) {
@@ -216,7 +281,11 @@ export default function WishesRecordsWorkspace(props: Props) {
       metadata.will_check = null;
       const title = props.titleFrom(form).trim() || props.addLabel;
       const wasNew = editing === "new";
-      if (wasNew) await createAsset(supabase, { userId, categorySlug: props.categorySlug, title, metadata });
+      if (wasNew) {
+        const created = await createAsset(supabase, { userId, categorySlug: props.categorySlug, title, metadata });
+        if (newPhoto && created?.id) await uploadPhoto(created.id, newPhoto);
+        setNewPhoto(null);
+      }
       else if (editing) await updateAsset(supabase, { assetId: editing, userId, categorySlug: props.categorySlug, title, metadata });
       setEditing(null);
       setSaved(wasNew ? "Added." : "Changes saved.");
@@ -242,6 +311,11 @@ export default function WishesRecordsWorkspace(props: Props) {
 
   const formView = editing ? <form className="lf-wishes-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
     <h2>{editing === "new" ? props.addLabel : "Edit"}</h2>
+    {props.photos && editing === "new" ? <label className="lf-wishes-field">
+      <span>Photo <em>Optional</em></span>
+      <input type="file" accept={IMAGE_UPLOAD_ACCEPT} onChange={(event) => setNewPhoto(event.target.files?.[0] ?? null)} />
+      <small>A photo shows on their card in place of the icon.</small>
+    </label> : null}
     {props.formExtras?.(form, setValue)}
     {props.fields.filter(visible).map((field) => <label key={field.key} className="lf-wishes-field">
       <span>{field.label}{"required" in field && field.required ? <em> Required</em> : null}</span>
@@ -281,7 +355,7 @@ export default function WishesRecordsWorkspace(props: Props) {
       {saved ? <p className="lf-wishes-saved" role="status">{saved}</p> : null}
       {loading ? <p className="lf-muted-note">Loading…</p> : !selected ? <p className="lf-muted-note">This record isn’t available. It may have been removed.</p> : editing ? formView : <>
         <div className="lf-v52-record-page-heading">
-          <span className="lf-wishes-detail-logo">{props.renderLogo(selected)}</span>
+          <span className={`lf-wishes-detail-logo${photos[selected.id] ? " has-photo" : ""}`}>{logoFor(selected, true)}</span>
           <div><h1>{selected.title || "Untitled"}</h1><p>{[props.cardLine(selected, peopleById), selected.updated_at ? `Updated ${formatDay(selected.updated_at)}` : null].filter(Boolean).join(" · ")}</p></div>
         </div>
         <section className="lf-v52-account-details lf-wishes-details">
@@ -295,6 +369,12 @@ export default function WishesRecordsWorkspace(props: Props) {
           </dl>
           {props.detailExtras?.(selected) ? <p className="lf-wishes-detail-extra">{props.detailExtras(selected)}</p> : null}
         </section>
+        {props.photos && !readOnly ? <div className="lf-wishes-photo-actions">
+          <label className="lf-secondary-btn lf-wishes-photo-pick"><Icon name="add_a_photo" size={20} /> {photoBusy === selected.id ? "Uploading…" : photos[selected.id] ? "Change photo" : "Add a photo"}
+            <input type="file" accept={IMAGE_UPLOAD_ACCEPT} disabled={photoBusy === selected.id} onChange={(event) => { const file = event.target.files?.[0]; event.currentTarget.value = ""; if (file) void uploadPhoto(selected.id, file); }} />
+          </label>
+          {photos[selected.id] ? <button type="button" className="lf-link-btn" disabled={photoBusy === selected.id} onClick={() => void removePhoto(selected.id)}>Remove photo</button> : null}
+        </div> : null}
         {!readOnly ? <button type="button" className="lf-bank-delete" disabled={busy} onClick={() => void remove(selected.id)}><Icon name="delete" size={22} /><span>Delete</span></button> : null}
         {message ? <p className="lf-wishes-message" role="alert">{message}</p> : null}
       </>}
@@ -329,7 +409,7 @@ export default function WishesRecordsWorkspace(props: Props) {
         const line = props.cardLine(row, peopleById);
         return <li key={row.id} className="lf-asset-tile" data-tile-id={row.id}>
           <button type="button" className="lf-asset-tile-main" onClick={() => { setMenuFor(null); router.push(`${pathname}?record=${encodeURIComponent(row.id)}`); }} aria-label={`${row.title}${line ? `, ${line}` : ""}. Open`}>
-            <span className="lf-asset-tile-logo">{props.renderLogo(row)}</span>
+            <span className="lf-asset-tile-logo">{logoFor(row)}</span>
             <span className="lf-asset-tile-type">{row.title || "Untitled"}</span>
             {line ? <span className="lf-asset-tile-ref">{line}</span> : null}
             <span className="lf-asset-tile-foot">
@@ -347,6 +427,7 @@ export default function WishesRecordsWorkspace(props: Props) {
           </div>}
           {menuFor === row.id ? <div className="lf-asset-tile-menu" role="menu" aria-label={`${row.title} actions`}>
             <button type="button" role="menuitem" onClick={() => { setMenuFor(null); startEdit(row); }}><Icon name="edit" size={20} /> Edit</button>
+            {props.photos ? <label role="menuitem" className="lf-asset-tile-menu-file"><Icon name="add_a_photo" size={20} /> {photos[row.id] ? "Change photo" : "Add a photo"}<input type="file" accept={IMAGE_UPLOAD_ACCEPT} onChange={(event) => { const file = event.target.files?.[0]; event.currentTarget.value = ""; setMenuFor(null); if (file) void uploadPhoto(row.id, file); }} /></label> : null}
             <button type="button" role="menuitem" disabled={position <= 0} onClick={() => { setMenuFor(null); moveBy(row.id, -position); }}><Icon name="vertical_align_top" size={20} /> Move to the top</button>
             <button type="button" role="menuitem" disabled={position <= 0} onClick={() => { setMenuFor(null); moveBy(row.id, -1); }}><Icon name="arrow_upward" size={20} /> Move up</button>
             <button type="button" role="menuitem" disabled={position >= ordered.length - 1} onClick={() => { setMenuFor(null); moveBy(row.id, 1); }}><Icon name="arrow_downward" size={20} /> Move down</button>
