@@ -36,6 +36,8 @@ import WorkspaceAccountLinks from "../../components/navigation/WorkspaceAccountL
 import PremiumSheet from "../../components/billing/PremiumSheet";
 import PartnerBrandBadge from "../../components/partners/PartnerBrand";
 import FreePlanNotice from "../../components/billing/FreePlanNotice";
+import AppLock from "../../components/auth/AppLock";
+import { clearUnlock } from "../../lib/auth/appLock";
 import { DEMO_EXPERIENCE_LABEL, DEMO_EXPERIENCE_SUBLABEL, isDemoSessionUser } from "../../lib/demo/config";
 import {
   canViewPath,
@@ -871,6 +873,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
 
   const signOut = async () => {
     setSignOutError("");
+    clearUnlock();
     const { error } = await supabase.auth.signOut();
     if (error) {
       setSignOutError("Sign out could not be completed. Please try again.");
@@ -1022,6 +1025,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     <ViewerAccessProvider value={viewerContextValue}>
     <AccessibilityPreferencesProvider value={{ preferences: accessibilityPreferences, setPreferences: setAccessibilityPreferences }}>
     <VaultPreferencesProvider value={{ preferences: vaultPreferences, setPreferences: setVaultPreferences }}>
+    <AppLock />
     <div
       className="lf-shell"
       data-lf-text-size={accessibilityPreferences.textSize}
