@@ -29,6 +29,7 @@ export default function PetsPage() {
     guidance={<p>In law a pet is treated as property, so it can’t inherit money itself. The usual way is to leave your pet, and some money for its care, to a person in your Will. These notes work as your wishes alongside it – helpful, but not binding unless your Will says the same.</p>}
     fields={FIELDS}
     titleFrom={(form) => form.pet_name ?? ""}
+    photos
     noun={["pet", "pets"]}
     summaryHelp="Add your pets here so your loved ones know who will look after them."
     renderLogo={() => <span className="lf-wishes-pet-mark" aria-hidden="true"><Icon name="pets" size={20} /></span>}
