@@ -128,7 +128,7 @@ test("enterprise saved views are server persisted and licence actions map to exp
 test("merged Admin menu keeps every page's own route and capability (owner approved 18 Nov 2026)", async () => {
   const { PLATFORM_ADMIN_NAVIGATION, filterAdminNavigation } = await import("../components/admin/adminNavigation.ts");
   const top = PLATFORM_ADMIN_NAVIGATION.flatMap((group) => group.items);
-  assert.equal(top.length, 9);
+  assert.equal(top.length, 10); // Reports added beside Home (owner, 10 Dec 2026)
   const pages = top.flatMap((item) => item.tabs ?? [item]);
   for (const href of ["/admin/support", "/admin/access", "/admin/authorities", "/admin/licences", "/admin/system-health", "/admin/settings"]) {
     assert.ok(pages.some((page) => page.href === href), `${href} is still reachable`);
@@ -149,4 +149,17 @@ test("admin action results show where they can be seen; disabled actions say why
   const css = read("app/v3-screens.css");
   assert.match(css, /\.lf-admin-toast \{ position: fixed;/);
   assert.match(css, /\.lf-admin-shell button:disabled/);
+});
+
+test("admin Home shows what needs you and four areas; the figures moved to Reports (owner, 10 Dec 2026)", () => {
+  const source = fs.readFileSync("components/admin/AdminControlPlaneWorkspace.tsx", "utf8");
+  const navigation = fs.readFileSync("components/admin/adminNavigation.ts", "utf8");
+  assert.match(source, /\{section === "overview" \? <AdminHome /);
+  assert.match(source, /\{section === "reports" \? renderOverview\(/);
+  assert.match(source, /"All clear"/);
+  assert.match(source, /aria-label="Areas"/);
+  assert.match(navigation, /\{ key: "reports", label: "Reports", href: "\/admin\/reports", icon: "analytics", capability: "admin\.dashboard\.read" \}/);
+  // Counts only: Home never reads record names, values or documents.
+  const home = source.slice(source.indexOf("function AdminHome("), source.indexOf("function renderOverview("));
+  assert.doesNotMatch(home, /from\("(assets|documents|records)"\)/);
 });

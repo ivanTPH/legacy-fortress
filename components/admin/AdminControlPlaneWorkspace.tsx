@@ -31,6 +31,7 @@ import { getSupportNextStep, getSupportOperationalState } from "@/lib/admin/oper
 
 type AdminControlPlaneSection =
   | "overview"
+  | "reports"
   | "inbox"
   | "organisations"
   | "organisation-detail"
@@ -477,9 +478,15 @@ type HealthState = {
 
 const PAGE_COPY: Record<AdminControlPlaneSection, { title: string; eyebrow: string; description: string }> = {
   overview: {
-    title: "Overview",
+    title: "Home",
     eyebrow: "Platform Admin",
-    description: "What needs a decision today. Customer Vault contents and documents are never shown in admin.",
+    description: "What needs you today. Customer Vault contents and documents are never shown in admin.",
+  },
+  // Reports (owner, 10 Dec 2026): the figures moved off Home so Home shows only what needs a decision.
+  reports: {
+    title: "Reports",
+    eyebrow: "Platform Admin",
+    description: "Counts only: sign-ups, what customers record, sharing and plans. Never names, values or documents.",
   },
   inbox: {
     title: "Inbox",
@@ -763,7 +770,7 @@ export default function AdminControlPlaneWorkspace({
     // Speed (23 Nov 2026): on the Overview the measures are the slowest request, so the page shows without
     // waiting for them and they fill in when ready.
     const allRequested = requestsForSection(section, sessionJson.admin.capabilities);
-    const deferSummary = section === "overview";
+    const deferSummary = section === "overview" || section === "reports";
     const requested = deferSummary ? allRequested.filter((item) => item.key !== "summary") : allRequested;
     if (deferSummary && allRequested.some((item) => item.key === "summary")) {
       setMetricsLoading(true);
@@ -806,7 +813,7 @@ export default function AdminControlPlaneWorkspace({
 
   // The sign-up funnel loads after the Overview has shown, so it never holds the page up.
   useEffect(() => {
-    if (state !== "ready" || section !== "overview" || !admin?.capabilities.includes("admin.dashboard.read")) return;
+    if (state !== "ready" || (section !== "overview" && section !== "reports") || !admin?.capabilities.includes("admin.dashboard.read")) return;
     let live = true;
     const org = viewingOrg ? `&org=${encodeURIComponent(viewingOrg)}` : "";
     setFunnel(null);
@@ -1266,11 +1273,12 @@ export default function AdminControlPlaneWorkspace({
         {message ? <section className="lf-admin-toast" role="status" aria-live="polite"><span>{message}</span><button type="button" aria-label="Close message" onClick={() => setMessage("")}><Icon name="close" size={20} /></button></section> : null}
         {confirmation ? <AdminConfirmationDialog confirmation={confirmation} onCancel={() => setConfirmation(null)} onConfirm={() => { const action = confirmation.onConfirm; setConfirmation(null); void action(); }} /> : null}
 
-        {["overview", "invitations", "access", "support", "verification", "probate", "authorities"].includes(section) ? (
+        {["overview", "reports", "invitations", "access", "support", "verification", "probate", "authorities"].includes(section) ? (
           <label className="lf-admin-test-toggle lf-admin-page-test-toggle"><input type="checkbox" checked={includeTestAccounts} onChange={(event) => setIncludeTestAccounts(event.target.checked)} /> Show test accounts</label>
         ) : null}
         {section === "inbox" ? <AdminInbox authFetch={authFetch} /> : null}
-        {section === "overview" ? renderOverview(metrics, support, verificationQueue, probateCases, enterprisePortfolio, capabilities, funnel, metricsLoading, analytics, viewingOrg, setViewingOrg, viewingWeeks, setViewingWeeks, includeTestAccounts) : null}
+        {section === "overview" ? <AdminHome metrics={metrics} support={support} verification={verificationQueue} probate={probateCases} capabilities={capabilities} funnel={funnel} analytics={analytics} includeTests={includeTestAccounts} /> : null}
+        {section === "reports" ? renderOverview(metrics, support, verificationQueue, probateCases, enterprisePortfolio, capabilities, funnel, metricsLoading, analytics, viewingOrg, setViewingOrg, viewingWeeks, setViewingWeeks, includeTestAccounts) : null}
         {section === "organisations" ? renderPlatformOrganisations(enterpriseViews, {
           search: enterpriseSearch,
           status: enterpriseStatusFilter,
@@ -1312,8 +1320,8 @@ export default function AdminControlPlaneWorkspace({
 
 function requestsForSection(section: AdminControlPlaneSection, capabilities: string[]) {
   const requests: Array<{ key: string; url: string }> = [];
-  if (section === "overview" || section === "system-health") requests.push({ key: "summary", url: "/api/internal/admin/dashboard-summary" });
-  if (["support", "invitations", "access", "overview", "system-health"].includes(section) && capabilities.includes("support:read")) {
+  if (section === "overview" || section === "reports" || section === "system-health") requests.push({ key: "summary", url: "/api/internal/admin/dashboard-summary" });
+  if (["support", "invitations", "access", "overview", "reports", "system-health"].includes(section) && capabilities.includes("support:read")) {
     requests.push({ key: "support", url: "/api/internal/admin/support" });
   }
   if (["verification", "verification-detail", "overview"].includes(section) && capabilities.includes("verification:read")) {
@@ -1337,6 +1345,7 @@ function requestsForSection(section: AdminControlPlaneSection, capabilities: str
 
 function currentHrefForSection(section: AdminControlPlaneSection, resourceId: string | null) {
   if (section === "overview") return "/admin";
+  if (section === "reports") return "/admin/reports";
   if (section === "organisation-detail") return `/admin/organisations/${resourceId ?? ""}`;
   if (section === "organisation-users") return `/admin/organisations/${resourceId ?? ""}/users`;
   if (section === "organisation-invitations") return `/admin/organisations/${resourceId ?? ""}/invitations`;
@@ -1563,6 +1572,80 @@ function OverviewTile({ metric }: { metric: { key: string; label: string; defini
   );
 }
 
+type AdminDecision = { icon: string; label: string; detail: string; count: number; href: string };
+
+/** What needs an admin's decision, for Home (owner, 10 Dec 2026). Counts only; each opens the list to act on. */
+function adminDecisions(input: { metrics: DashboardMetric[]; support: SupportSnapshot | null; verification: VerificationItem[]; probate: ProbateCase[]; capabilities: string[]; analytics: AdminAnalytics | null }): AdminDecision[] {
+  const { metrics, support, verification, probate, capabilities, analytics } = input;
+  const canVerify = capabilities.includes("verification:read");
+  const canViewInvitations = capabilities.includes("support:read");
+  const pending = support?.counts.verificationAwaitingReview ?? verification.length;
+  const probateToReview = probate.filter((item) => PROBATE_FILTERS.find((filter) => filter.key === "review")!.matches(item)).length;
+  const metric = (key: string) => {
+    const found = metrics.find((item) => item.key === key && item.available);
+    return typeof found?.value === "number" ? found.value : 0;
+  };
+  return [
+    canVerify && pending > 0 ? { icon: "verified_user", label: "ID checks to review", detail: "Waiting for a reviewer", count: pending, href: "/admin/verification" } : null,
+    // Same rule as the Probate page's "Needs review" (16 Nov 2026: Overview said 100 while Probate said 0; all were closed).
+    canVerify && probateToReview > 0 ? { icon: "gavel", label: "Probate evidence to review", detail: `${probateToReview === 1 ? "1 case" : `${probateToReview} cases`} awaiting a decision`, count: probateToReview, href: "/admin/probate" } : null,
+    canVerify && (analytics?.sharing.attorneyWaiting ?? 0) > 0 ? { icon: "balance", label: "Attorney requests to review", detail: "Evidence of need waiting for a decision", count: analytics?.sharing.attorneyWaiting ?? 0, href: "/admin/authorities" } : null,
+    canVerify && (analytics?.sharing.attorneyObjected ?? 0) > 0 ? { icon: "report", label: "Owner objected to an attorney request", detail: "Access stays off; check the request", count: analytics?.sharing.attorneyObjected ?? 0, href: "/admin/authorities" } : null,
+    (analytics?.campaignsAwaitingApproval ?? 0) > 0 && capabilities.includes("partner.campaign.manage") ? { icon: "campaign", label: "Offer campaigns to approve", detail: "A second admin must approve before sending", count: analytics?.campaignsAwaitingApproval ?? 0, href: "/admin/offers" } : null,
+    canViewInvitations && (support?.counts.invitationIssues ?? 0) > 0 ? { icon: "forward_to_inbox", label: "Invitation issues", detail: "Delivery or acceptance problems", count: support?.counts.invitationIssues ?? 0, href: "/admin/access" } : null,
+    metric("failedEmails") > 0 ? { icon: "mail", label: "Emails that didn’t send", detail: "Check delivery and resend", count: metric("failedEmails"), href: "/admin/access" } : null,
+    metric("openSupportIssues") > 0 ? { icon: "support_agent", label: "Help requests open", detail: "Customers waiting for a reply", count: metric("openSupportIssues"), href: "/admin/support" } : null,
+    metric("riskFlags") > 0 ? { icon: "warning", label: "Operational alerts", detail: "Something on the platform needs checking", count: metric("riskFlags"), href: "/admin/system-health" } : null,
+  ].filter((item): item is AdminDecision => item !== null);
+}
+
+/**
+ * Admin Home (owner, 10 Dec 2026): the Vault's pattern. A summary card says how many things need you, a short
+ * list opens each one, then four areas. Every figure that is only interesting moved to Reports.
+ */
+function AdminHome({ metrics, support, verification, probate, capabilities, funnel, analytics, includeTests }: { metrics: DashboardMetric[]; support: SupportSnapshot | null; verification: VerificationItem[]; probate: ProbateCase[]; capabilities: string[]; funnel: ActivationFunnel | null; analytics: AdminAnalytics | null; includeTests: boolean }) {
+  const decisions = adminDecisions({ metrics, support, verification, probate, capabilities, analytics });
+  const waiting = decisions.length;
+  const canVerify = capabilities.includes("verification:read");
+  const totalUsers = metrics.find((item) => item.key === "totalUsers" && item.available)?.value;
+  const casesWaiting = decisions.filter((item) => ["/admin/verification", "/admin/probate", "/admin/authorities"].includes(item.href)).reduce((sum, item) => sum + item.count, 0);
+  const messagesWaiting = decisions.filter((item) => ["/admin/access", "/admin/support"].includes(item.href)).reduce((sum, item) => sum + item.count, 0);
+  const areas = [
+    capabilities.includes("users:lookup") ? { icon: "groups", label: "Customers", line: [typeof totalUsers === "number" ? totalUsers.toLocaleString("en-GB") : null, funnel ? `${funnel.today.toLocaleString("en-GB")} new today` : null].filter(Boolean).join(" · ") || "Find a customer", href: "/admin/users" } : null,
+    canVerify ? { icon: "gavel", label: "Cases and checks", line: casesWaiting ? `${casesWaiting} waiting` : "Nothing waiting", href: "/admin/probate" } : null,
+    capabilities.includes("support:read") ? { icon: "forward_to_inbox", label: "Messages and help", line: messagesWaiting ? `${messagesWaiting} to look at` : "All sent", href: "/admin/invitations" } : null,
+    capabilities.includes("admin.dashboard.read") ? { icon: "analytics", label: "Reports", line: funnel ? `${funnel.last7.toLocaleString("en-GB")} sign-ups this week` : "Sign-ups, records, plans", href: "/admin/reports" } : null,
+  ].filter((item): item is { icon: string; label: string; line: string; href: string } => item !== null);
+  return (
+    <div className="lf-admin-home">
+      {includeTests ? <p className="lf-admin-test-chip" role="status"><Icon name="science" size={16} /> Test accounts included</p> : null}
+      <section className="lf-admin-home-summary" aria-live="polite">
+        <strong>{waiting === 0 ? "All clear" : `${waiting} ${waiting === 1 ? "thing needs" : "things need"} you today`}</strong>
+        <small>Counts only. Vault contents are never shown.</small>
+      </section>
+      {waiting ? <section className="lf-admin-home-list" aria-label="Needs you">
+        {decisions.map((item) => (
+          <Link key={`${item.href}-${item.label}`} href={item.href} className="lf-admin-home-row">
+            <span className="lf-admin-home-row-icon" aria-hidden="true"><Icon name={item.icon} size={22} /></span>
+            <span className="lf-admin-home-row-text"><strong>{item.label}</strong><small>{item.detail}</small></span>
+            <span className="lf-admin-home-row-count" aria-label={`${item.count} waiting`}>{item.count.toLocaleString("en-GB")}</span>
+            <Icon name="chevron_right" size={20} />
+          </Link>
+        ))}
+      </section> : null}
+      <nav className="lf-admin-home-areas" aria-label="Areas">
+        {areas.map((area) => (
+          <Link key={area.href} href={area.href} className="lf-admin-home-area">
+            <span className="lf-admin-home-area-icon" aria-hidden="true"><Icon name={area.icon} size={22} /></span>
+            <strong>{area.label}</strong>
+            <small>{area.line}</small>
+          </Link>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
 function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | null, verification: VerificationItem[], probate: ProbateCase[], _portfolio: EnterprisePortfolio | null, capabilities: string[], funnel: ActivationFunnel | null = null, metricsLoading = false, analytics: AdminAnalytics | null = null, viewingOrg = "", setViewingOrg: (value: string) => void = () => undefined, viewingWeeks = 12, setViewingWeeks: (value: number) => void = () => undefined, includeTests = false) {
   const withOrg = (href: string) => {
     if (!href.startsWith("/admin/users")) return href;
@@ -1574,15 +1657,6 @@ function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | n
   const canSeeCustomers = capabilities.includes("users:lookup");
   const pending = support?.counts.verificationAwaitingReview ?? verification.length;
   const probateToReview = probate.filter((item) => PROBATE_FILTERS.find((filter) => filter.key === "review")!.matches(item)).length;
-  const decisions = [
-    canVerify && pending > 0 ? { icon: "verified_user", label: "Identity checks to review", detail: "Waiting for a reviewer", count: pending, href: "/admin/verification" } : null,
-    // Same rule as the Probate page's "Needs review" (16 Nov 2026: Overview said 100 while Probate said 0; all were closed).
-    canVerify && probateToReview > 0 ? { icon: "gavel", label: "Probate evidence to review", detail: `${probateToReview === 1 ? "1 case" : `${probateToReview} cases`} awaiting a decision`, count: probateToReview, href: "/admin/probate" } : null,
-    canVerify && (analytics?.sharing.attorneyWaiting ?? 0) > 0 ? { icon: "balance", label: "Attorney requests to review", detail: "Evidence of need waiting for a decision", count: analytics?.sharing.attorneyWaiting ?? 0, href: "/admin/authorities" } : null,
-    canVerify && (analytics?.sharing.attorneyObjected ?? 0) > 0 ? { icon: "report", label: "Owner objected to an attorney request", detail: "Access stays off; check the request", count: analytics?.sharing.attorneyObjected ?? 0, href: "/admin/authorities" } : null,
-    (analytics?.campaignsAwaitingApproval ?? 0) > 0 && capabilities.includes("partner.campaign.manage") ? { icon: "campaign", label: "Offer campaigns to approve", detail: "A second admin must approve before sending", count: analytics?.campaignsAwaitingApproval ?? 0, href: "/admin/offers" } : null,
-    canViewInvitations && (support?.counts.invitationIssues ?? 0) > 0 ? { icon: "forward_to_inbox", label: "Invitation issues", detail: "Delivery or acceptance problems", count: support?.counts.invitationIssues ?? 0, href: "/admin/access" } : null,
-  ].filter((item): item is { icon: string; label: string; detail: string; count: number; href: string } => item !== null);
   // "Saved but not sent" is the customer's choice, not an admin decision (owner, 5 Dec 2026): a tile, not a decision.
   const readyToSend = canViewInvitations ? support?.counts.readyToSendInvitations ?? 0 : 0;
   const tiles = [
@@ -1597,7 +1671,6 @@ function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | n
   ].filter((item): item is { label: string; value: number; href: string } => item !== null);
   return (
     <div style={stackStyle} className="lf-admin-overview">
-      {includeTests ? <p className="lf-admin-test-banner" role="status"><Icon name="science" size={18} /> Including test accounts. Untick &ldquo;Show test accounts&rdquo; for real customers only.</p> : null}
       <div className="lf-admin-viewing-row">
       <label className="lf-admin-viewing">
         <span>Period</span>
@@ -1625,18 +1698,6 @@ function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | n
           {today.map((item) => <Link key={item.label} href={item.href}><strong>{item.value.toLocaleString("en-GB")}</strong><span>{item.label}</span></Link>)}
         </nav>
       ) : null}
-      <section className="lf-admin-overview-decisions" aria-labelledby="admin-decisions-title">
-        <h2 id="admin-decisions-title">Needs a decision</h2>
-        {decisions.map((item) => (
-          <Link key={item.href} href={item.href} className="lf-admin-decision-row">
-            <span className="lf-admin-decision-icon" aria-hidden="true"><Icon name={item.icon} size={20} /></span>
-            <span className="lf-admin-decision-copy"><strong>{item.label}</strong><small>{item.detail}</small></span>
-            <span className="lf-admin-decision-count" aria-label={`${item.count} waiting`}>{item.count}</span>
-            <Icon name="chevron_right" size={20} />
-          </Link>
-        ))}
-        {!decisions.length ? <p className="lf-admin-decision-empty"><Icon name="check_circle" size={18} /> Nothing waiting</p> : null}
-      </section>
       {funnel ? <ActivationFunnelCard funnel={funnel} withOrg={withOrg} /> : null}
       {analytics ? <AnalyticsCards analytics={analytics} withOrg={withOrg} canVerify={canVerify} /> : <p className="lf-admin-muted" role="status">Loading analytics…</p>}
       {viewingOrg ? <p className="lf-admin-measures-note">Platform-wide measures show when Viewing is set to All customers.</p> : <section className="lf-admin-overview-measures" aria-labelledby="admin-measures-title">

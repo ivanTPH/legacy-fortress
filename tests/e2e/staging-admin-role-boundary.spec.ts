@@ -94,7 +94,7 @@ test("platform admin remains in admin context while using users, invitations, or
   test.setTimeout(300_000);
   await signIn(page, users[0].email, "/admin");
   await expect(page).toHaveURL(`${BASE_URL}/admin`);
-  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await page.goto(`${BASE_URL}/admin/users`, { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Customers", exact: true })).toBeVisible();
   // Owner, 16 Nov 2026: newest accounts listed without searching, test accounts hidden, Refresh beside search.
@@ -120,15 +120,21 @@ test("platform admin remains in admin context while using users, invitations, or
   console.log(`Admin inbox with test accounts: ${await page.locator(".lf-admin-inbox-list li").count()} items`);
   const inboxTestsShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
   if (inboxTestsShot) console.log(`Phone-shot: admin-inbox-with-tests ${inboxTestsShot.toString("base64")}`);
-  // Overview on a phone (owner, 5 Dec 2026): one menu, Today strip, decisions first, tiles open customer lists.
+  // Home on a phone (owner, 10 Dec 2026): what needs you, then four areas; the figures are in Reports.
   await page.goto(`${BASE_URL}/admin`, { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: /^Open Platform Admin menu/ })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Platform Admin quick navigation" }).getByRole("button", { name: "Menu" })).toBeVisible();
+  await expect(page.locator(".lf-admin-home-summary strong")).toHaveText(/All clear|need(s)? you today/, { timeout: 60_000 });
+  await expect(page.getByRole("navigation", { name: "Areas" }).getByRole("link", { name: /Reports/ })).toBeVisible();
+  const homeShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
+  if (homeShot) console.log(`Phone-shot: admin-home ${homeShot.toString("base64")}`);
+  await page.goto(`${BASE_URL}/admin/reports`, { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Reports", exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".lf-admin-tiles li").first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("heading", { name: "Sign-ups", exact: true })).toBeVisible({ timeout: 60_000 });
   const overviewShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);
-  if (overviewShot) console.log(`Phone-shot: admin-overview ${overviewShot.toString("base64")}`);
+  if (overviewShot) console.log(`Phone-shot: admin-reports ${overviewShot.toString("base64")}`);
   await page.locator(".lf-admin-funnel-details summary").click();
   await page.getByRole("heading", { name: "Sign-ups", exact: true }).scrollIntoViewIfNeeded();
   const stepsShot = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" }).catch(() => null);

@@ -8646,6 +8646,28 @@ details.lf-wishes-guidance[open] > summary { margin-bottom: 6px; }
 .lf-wishes-photo-pick { position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .lf-wishes-photo-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .lf-wishes-photo-pick:focus-within { outline: 2px solid var(--lf-focus); }
+/* Admin Home in the Vault's pattern (owner, 10 Dec 2026): summary card, what needs you, four areas. */
+.lf-admin-home { display: grid; gap: 14px; }
+.lf-admin-test-chip { justify-self: start; display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 4px 10px; border-radius: 999px; background: var(--lf-status-warning-bg, #FFF4D6); color: var(--lf-status-warning-text, #7A5200); font-size: 14px; }
+.lf-admin-home-summary { display: grid; gap: 4px; padding: 16px 18px; border-radius: 12px; background: var(--lf-surface-card, #fff); box-shadow: 0 1px 4px rgba(43, 27, 23, .12); }
+.lf-admin-home-summary strong { font-size: 22px; line-height: 1.25; }
+.lf-admin-home-summary small { color: var(--lf-text-secondary); font-size: 15px; }
+.lf-admin-home-list { display: grid; border-radius: 12px; background: var(--lf-surface-card, #fff); box-shadow: 0 1px 4px rgba(43, 27, 23, .12); overflow: hidden; }
+.lf-admin-home-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 20px; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; color: var(--lf-text); text-decoration: none; }
+.lf-admin-home-row + .lf-admin-home-row { border-top: 1px solid var(--lf-border-subtle, #EFE7E1); }
+.lf-admin-home-row-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--lf-surface-muted, #F3ECE6); }
+.lf-admin-home-row-text { display: grid; gap: 2px; min-width: 0; }
+.lf-admin-home-row-text strong { font-size: 16px; }
+.lf-admin-home-row-text small { color: var(--lf-text-secondary); font-size: 14px; }
+.lf-admin-home-row-count { min-width: 28px; padding: 2px 8px; border-radius: 999px; background: var(--lf-text, #2B1B17); color: #fff; font-weight: 700; text-align: center; }
+.lf-admin-home-areas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.lf-admin-home-area { display: grid; gap: 4px; align-content: start; min-height: 112px; padding: 14px; border-radius: 12px; background: var(--lf-surface-card, #fff); box-shadow: 0 1px 4px rgba(43, 27, 23, .12); color: var(--lf-text); text-decoration: none; }
+.lf-admin-home-area-icon { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 6px; border-radius: 10px; background: var(--lf-text, #2B1B17); color: #fff; }
+.lf-admin-home-area strong { font-size: 17px; }
+.lf-admin-home-area small { color: var(--lf-text-secondary); font-size: 14px; }
+@media (hover: hover) { .lf-admin-home-row:hover, .lf-admin-home-area:hover { background: var(--lf-surface-hover, #FAF6F3); } }
+.lf-admin-home-row:focus-visible, .lf-admin-home-area:focus-visible { outline: 2px solid var(--lf-focus); outline-offset: 2px; }
+@media (min-width: 900px) { .lf-admin-home-areas { grid-template-columns: repeat(4, minmax(0, 1fr)); } .lf-admin-home { max-width: 960px; } }
 /* Face ID unlock when the app is opened again (owner, 10 Dec 2026). Opaque: nothing of the Vault shows through. */
 .lf-app-lock { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 24px; background: var(--lf-bg, #F5F3F0); }
 .lf-app-lock-card { display: grid; justify-items: center; gap: 14px; width: min(100%, 380px); text-align: center; }

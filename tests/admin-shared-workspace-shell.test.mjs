@@ -128,7 +128,9 @@ test("Personal Vault uses the same account-menu dismissal contract with explicit
 test("platform overview shows capability-filtered decisions and never exposes Vault contents", () => {
   const source = read("components/admin/AdminControlPlaneWorkspace.tsx");
   const navigation = read("components/admin/adminNavigation.ts");
-  assert.match(source, /What needs a decision today\. Customer Vault contents and documents are never shown in admin\./);
+  // Home shows what needs you; the figures are in Reports (owner, 10 Dec 2026).
+  assert.match(source, /What needs you today\. Customer Vault contents and documents are never shown in admin\./);
+  assert.match(source, /function adminDecisions\(/);
   assert.match(source, /canVerify && pending > 0/);
   // "Saved but not sent" is a tile, not a decision (owner, 5 Dec 2026); every tile opens the list behind it.
   assert.match(source, /canViewInvitations \? support\?\.counts\.readyToSendInvitations/);
