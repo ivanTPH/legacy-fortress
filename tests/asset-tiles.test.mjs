@@ -92,3 +92,14 @@ test("cross-links stay visible in the new cards and summary (owner, 9 Dec 2026)"
   assert.match(source, /bankSection\("loans", "account_balance", "Mortgages and loans"/);
   assert.match(source, /isCanonicalProperty && !useTiles \? <PropertyLoansList/);
 });
+
+test("inside a record, adding uses the round black + (owner, 11 Dec 2026)", () => {
+  const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
+  const ui = readFileSync("components/ui/LFDesignSystem.tsx", "utf8");
+  assert.match(ui, /if \(round\) return <label className="lf-section-round-add" title="Add document">/);
+  assert.match(source, /<AddDocumentControl round accept=/);
+  assert.match(source, /className="lf-section-round-add" aria-label="Add a card"/);
+  assert.match(source, /className="lf-section-round-add" aria-label="Add a direct debit"/);
+  // No second "Documents" heading inside the open Documents section.
+  assert.match(source, /\{bankView \? <div className="lf-section-add-row">/);
+});

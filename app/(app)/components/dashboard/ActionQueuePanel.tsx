@@ -615,8 +615,8 @@ function ActionCentreInbox({ items, onAction, context, guidanceItems, onGuidance
       <div className="lf-inbox-head">
         {selecting ? <p className="lf-inbox-subtitle">Tap messages to choose them</p> : <p className="lf-inbox-subtitle">{needs} {needs === 1 ? "needs" : "need"} you · {newCount} new</p>}
         <span className="lf-inbox-head-actions">
-          {!selecting && newCount ? <button type="button" className="lf-inbox-quiet" onClick={() => { entries.forEach((entry) => setRead(entry, true)); }}>Mark all as read</button> : null}
-          <button type="button" className="lf-inbox-pill-button" onClick={() => { setSelecting(!selecting); setPicked([]); setSwiped(null); }}>{selecting ? "Cancel" : "Select"}</button>
+          {!selecting && newCount ? <button type="button" className="lf-inbox-icon-button" aria-label="Mark all as read" title="Mark all as read" onClick={() => { entries.forEach((entry) => setRead(entry, true)); }}><Icon name="drafts" size={22} /></button> : null}
+          <button type="button" className="lf-inbox-text-button" onClick={() => { setSelecting(!selecting); setPicked([]); setSwiped(null); }}>{selecting ? "Cancel" : "Select"}</button>
         </span>
       </div>
       )}

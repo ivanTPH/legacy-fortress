@@ -1311,3 +1311,12 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
   .lf-designer-add { opacity: 1; }
   .lf-designer-preview iframe { height: 560px; }
 }
+
+/* Inbox top tidied (owner, 11 Dec 2026): counts and actions on one line; Select as text, Mark all as read as an icon. */
+.lf-inbox-head { flex-wrap: nowrap; }
+.lf-inbox-head .lf-inbox-subtitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-inbox-head-actions { flex: none; gap: 4px; }
+.lf-inbox-icon-button { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 999px; background: transparent; color: var(--lf-text); cursor: pointer; }
+.lf-inbox-text-button { min-height: 44px; padding: 0 8px; border: 0; background: transparent; color: var(--lf-link); font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+.lf-inbox-icon-button:focus-visible, .lf-inbox-text-button:focus-visible { outline: 2px solid var(--lf-focus); outline-offset: 2px; }
+@media (hover: hover) { .lf-inbox-icon-button:hover, .lf-inbox-text-button:hover { background: var(--lf-surface-hover); border-radius: 999px; } }

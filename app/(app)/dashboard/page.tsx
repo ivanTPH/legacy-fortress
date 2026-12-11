@@ -1734,7 +1734,8 @@ const legalSummary = useMemo(() => {
     }
     return (
       <div className="lf-action-centre-page lf-v3-area-page">
-        <PageHeader title="Inbox" description="Things to do and updates about your Vault, in one place." />
+        {/* Tighter top, like Mail (owner, 11 Dec 2026): the title, then one line of counts and actions. */}
+        <PageHeader title="Inbox" />
         {/* Until tasks load, a placeholder of similar size: no "Nothing needs your attention" flash, no jump. */}
         {loading && !loadedOnce ? <div className="lf-todo-loading" role="status" aria-busy="true"><span className="lf-visually-hidden">Loading your Inbox…</span><span className="lf-skeleton is-chips" /><span className="lf-skeleton is-row" /><span className="lf-skeleton is-row" /><span className="lf-skeleton is-row" /></div> : <ActionQueuePanel
           items={dashboardState.actions.items}
