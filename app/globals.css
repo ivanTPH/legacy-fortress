@@ -8699,3 +8699,13 @@ details.lf-wishes-guidance[open] > summary { margin-bottom: 6px; }
 .lf-app-lock-card p { margin: 0; color: var(--lf-text-secondary); font-size: 17px; }
 .lf-app-lock-main { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; font-size: 18px; }
 .lf-app-lock-message { color: var(--lf-status-danger-text, #8f2d2d) !important; }
+/* Inside a record's sections, adding is the round black + used across the app (owner, 11 Dec 2026). */
+.lf-section-add-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 4px 0; color: var(--lf-text-secondary); font-size: 16px; }
+.lf-section-add-row > span { min-width: 0; }
+.lf-section-round-add { position: relative; display: inline-grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 999px; background: var(--lf-primary-bg, #2B1B17); color: var(--lf-primary-text, #fff) !important; text-decoration: none; cursor: pointer; }
+.lf-section-round-add input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.lf-section-round-add:focus-within, .lf-section-round-add:focus-visible { outline: 2px solid var(--lf-focus); outline-offset: 3px; }
+.lf-section-round-add:has(input:disabled) { opacity: .6; cursor: progress; }
+/* "Add a person": the words on the left and the same black + on the right. */
+.lf-linked-people-add-row { justify-content: space-between; color: var(--lf-text-secondary) !important; font-weight: 400 !important; }
+.lf-linked-people-add-row .lf-linked-people-add-icon { order: 2; width: 48px; height: 48px; border: 0; background: var(--lf-primary-bg, #2B1B17); color: var(--lf-primary-text, #fff); }

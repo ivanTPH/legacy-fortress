@@ -54,7 +54,9 @@ export function AddAssetLink({ href, label = "Add a record" }: { href: string; l
   return <Link className="lf-v4-add-asset" href={href} aria-label={label} title={label}><Icon name="add" size={20} /><span className="lf-v4-add-label" aria-hidden="true">Add</span></Link>;
 }
 
-export function AddDocumentControl({ accept, onFilesSelected, disabled = false, multiple = false }: { accept: string; onFilesSelected: (files: File[]) => void; disabled?: boolean; multiple?: boolean }) {
+export function AddDocumentControl({ accept, onFilesSelected, disabled = false, multiple = false, round = false }: { accept: string; onFilesSelected: (files: File[]) => void; disabled?: boolean; multiple?: boolean; round?: boolean }) {
+  // Inside a record's sections the add is the round black + used across the app (owner, 11 Dec 2026).
+  if (round) return <label className="lf-section-round-add" title="Add document"><Icon name="add" size={24} /><span className="lf-visually-hidden">Add document</span><input type="file" aria-label="Add document" accept={accept} multiple={multiple} disabled={disabled} onChange={(event) => { const files = Array.from(event.currentTarget.files ?? []); if (files.length) onFilesSelected(files); event.currentTarget.value = ""; }} /></label>;
   return <label className="lf-v4-add-document" title="Add document"><Icon name="note_add" size={20} /><span className="lf-v4-add-label">Add document</span><input type="file" aria-label="Add document" accept={accept} multiple={multiple} disabled={disabled} onChange={(event) => { const files = Array.from(event.currentTarget.files ?? []); if (files.length) onFilesSelected(files); event.currentTarget.value = ""; }} /></label>;
 }
 

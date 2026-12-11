@@ -4487,13 +4487,16 @@ export default function UniversalRecordWorkspace({
 
             {bankView ? <div className="lf-bank-sections">{bankSection("documents", "description", "Documents", rowAttachments.length ? `${rowAttachments.length} saved` : "None yet")}</div> : null}
             {show("documents") ? <div className="lf-v52-record-documents" id={`bank-documents-${row.id}`}>
-              <div className="lf-v52-record-documents-heading"><h2>Documents</h2>
+              {bankView ? <div className="lf-section-add-row">
+                <span>{uploadingFor === row.id ? "Uploading…" : rowAttachments.length ? `${rowAttachments.length} ${rowAttachments.length === 1 ? "document" : "documents"}` : "No documents yet"}</span>
+                {canEditWorkspaceRow(row.id) ? <AddDocumentControl round accept={DOCUMENT_UPLOAD_ACCEPT} disabled={uploadingFor === row.id} onFilesSelected={(files) => files.forEach((file) => void uploadAttachment(row.id, file, "document"))} multiple /> : null}
+              </div> : <div className="lf-v52-record-documents-heading"><h2>Documents</h2>
                 {canEditWorkspaceRow(row.id) ? <AddDocumentControl accept={DOCUMENT_UPLOAD_ACCEPT} disabled={uploadingFor === row.id} onFilesSelected={(files) => files.forEach((file) => void uploadAttachment(row.id, file, "document"))} multiple /> : null}
-              </div>
+              </div>}
               {isWillsWorkspace ? <WillDateLine signedOn={String(row.metadata?.will_signed_on ?? "") || null} canEdit={canEditWorkspaceRow(row.id)} recordId={row.id} table={writesCanonicalAsset ? "assets" : "records"} onSaved={(metadata) => applySavedMetadata(row.id, metadata)} /> : null}
               {canEditWorkspaceRow(row.id) ? <DocumentFindings recordId={row.id} table={writesCanonicalAsset ? "assets" : "records"} onDateSaved={(metadata) => applySavedMetadata(row.id, metadata)} /> : null}
               {rowAttachments.length === 0 ? (
-                <div style={{ color: "var(--lf-text-secondary)", fontSize: 13 }}>No files uploaded.</div>
+                bankView ? null : <div style={{ color: "var(--lf-text-secondary)", fontSize: 13 }}>No files uploaded.</div>
               ) : (
                 <AttachmentGallery
                   items={attachmentGalleryItems}
@@ -8296,8 +8299,11 @@ function AccountPaymentsList({ accountRef, payments }: { accountRef: string; pay
             );
           })}
         </ul>
-      ) : <p>No direct debits recorded for this account yet.</p>}
-      <Link href="/finances/direct-debits?add=1" className="lf-v52-account-payments-add"><Icon name="add" size={18} /> Add a direct debit</Link>
+      ) : null}
+      <div className="lf-section-add-row">
+        <span>{mine.length ? "Add another direct debit" : "No direct debits recorded for this account yet."}</span>
+        <Link href="/finances/direct-debits?add=1" className="lf-section-round-add" aria-label="Add a direct debit" title="Add a direct debit"><Icon name="add" size={24} /></Link>
+      </div>
     </section>
   );
 }
@@ -8464,8 +8470,11 @@ function AccountCardsList({ accountRef, cards }: { accountRef: string; cards: Ar
             );
           })}
         </ul>
-      ) : <p>No cards recorded for this account yet.</p>}
-      <Link href="/finances/cards?add=1" className="lf-v52-account-payments-add"><Icon name="add" size={18} /> Add a card</Link>
+      ) : null}
+      <div className="lf-section-add-row">
+        <span>{mine.length ? "Add another card" : "No cards recorded for this account yet."}</span>
+        <Link href="/finances/cards?add=1" className="lf-section-round-add" aria-label="Add a card" title="Add a card"><Icon name="add" size={24} /></Link>
+      </div>
     </section>
   );
 }
