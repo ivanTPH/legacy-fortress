@@ -67,3 +67,12 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm run test:e2e:staging-admin
+
+      # Cross-account security test (owner, 11 Dec 2026): two synthetic owners; A must not reach anything of B's.
+      - name: Run hosted cross-account security test
+        env:
+          BASE_URL: https://test.mylegacyfortress.com
+          NEXT_PUBLIC_SUPABASE_URL: https://supabase-test.mylegacyfortress.com
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/hosted-cross-account-isolation.mjs
