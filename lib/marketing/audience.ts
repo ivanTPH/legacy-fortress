@@ -64,8 +64,8 @@ export function describeSegment(segment: SegmentDefinition, partnerName?: string
     if (answer !== "any") parts.push(words[key][answer]);
   }
   for (const item of segment.has) parts.push(`have ${HAS_RECORDED[item]} recorded`);
-  const who = partnerName ? `${partnerName} customers` : "People";
-  return parts.length ? `${who} who ${parts.join(" AND ")}` : partnerName ? `All ${partnerName} customers` : "Everyone";
+  const who = partnerName ? `${partnerName} customers` : segment.organisationId ? "Partner customers" : "Direct customers";
+  return parts.length ? `${who} who ${parts.join(" AND ")}` : partnerName ? `All ${partnerName} customers` : "All direct customers";
 }
 
 /**
@@ -95,9 +95,27 @@ export function includeTestAccountsInOffers() {
   return isUatEnvironment();
 }
 
+/** A partner's customers (members or people who joined through its link); or, with no partner, every partner's. */
+async function customersOfPartners(client: SupabaseClient, organisationId: string | null) {
+  const ids = new Set<string>();
+  if (organisationId) for (const id of await organisationMembers(client, organisationId)) ids.add(id);
+  else {
+    const members = await client.from("enterprise_memberships").select("user_id").eq("membership_status", "active").limit(20000);
+    for (const row of (members.data ?? []) as Array<{ user_id: string | null }>) if (row.user_id) ids.add(row.user_id);
+  }
+  let referrals = client.from("partner_referrals").select("user_id").limit(20000);
+  if (organisationId) referrals = referrals.eq("organisation_id", organisationId);
+  const referred = await referrals;
+  for (const row of (referred.data ?? []) as Array<{ user_id: string }>) ids.add(row.user_id);
+  return ids;
+}
+
 export async function resolveSegment(client: SupabaseClient, accounts: Account[], segment: SegmentDefinition, now = Date.now(), includeTests = includeTestAccountsInOffers()) {
-  const members = segment.organisationId ? await organisationMembers(client, segment.organisationId) : null;
-  let pool = accounts.filter((account) => (includeTests || !isTestAccountEmail(account.email)) && (!members || members.has(account.id)));
+  // Whose customers (owner, 11 Dec 2026): a partner's own customers, or direct customers only. A partner's
+  // customers never get Legacy Fortress mail sent to everyone; they get campaigns in their partner's name.
+  const partnerCustomers = await customersOfPartners(client, segment.organisationId);
+  let pool = accounts.filter((account) => (includeTests || !isTestAccountEmail(account.email))
+    && (segment.organisationId ? partnerCustomers.has(account.id) : !partnerCustomers.has(account.id)));
   const keep = (set: Set<string>, wanted = true) => { pool = pool.filter((account) => set.has(account.id) === wanted); };
   const created = (account: Account) => Date.parse(String(account.created_at ?? "")) || 0;
 

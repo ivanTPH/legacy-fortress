@@ -153,6 +153,8 @@ export type RenderContext = {
   /** Tracked address for the n-th link from collectLinks. */
   linkHref: (index: number) => string;
   offerPageUrl: string;
+  /** Sent in a partner's name (owner, 11 Dec 2026): their logo and colour at the top. Absent = Legacy Fortress. */
+  brand?: { name: string; logoUrl: string | null; color: string } | null;
 };
 
 
@@ -224,9 +226,16 @@ export function blocksToText(blocks: EmailBlock[], context: Pick<RenderContext, 
 
 /** The full email: preview text, blocks, and the footer every offer email carries. */
 export function renderDesignedEmail(input: { blocks: EmailBlock[]; preheader: string; context: RenderContext; unsubscribeUrl: string; settingsUrl: string }) {
-  const footer = `You're receiving this because you chose "Send me offers" in Legacy Fortress. Legacy Fortress never shares your records with ${input.context.providerName}.`;
+  const brand = input.context.brand ?? null;
+  const brandColor = brand && /^#[0-9A-Fa-f]{6}$/.test(brand.color) ? brand.color : "#8C4A32";
+  const footer = brand
+    ? `You're receiving this because you chose "Send me offers" in your Legacy Fortress Vault from ${brand.name}. Legacy Fortress never shares your records with ${input.context.providerName}.`
+    : `You're receiving this because you chose "Send me offers" in Legacy Fortress. Legacy Fortress never shares your records with ${input.context.providerName}.`;
+  const brandHeader = brand
+    ? `<div style="border-top:4px solid ${brandColor};padding-top:14px;margin:0 0 18px">${brand.logoUrl ? `<img src="${escape(brand.logoUrl)}" alt="${escape(brand.name)}" height="40" style="display:block;height:40px;width:auto;max-width:220px">` : `<strong style="font-size:18px;color:${brandColor}">${escape(brand.name)}</strong>`}</div>`
+    : "";
   const html = `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${escape(input.preheader)}</div>`
-    + `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:16px;line-height:1.55;color:#1F1A17;max-width:560px;margin:0 auto;padding:20px">`
+    + `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:16px;line-height:1.55;color:#1F1A17;max-width:560px;margin:0 auto;padding:20px">${brandHeader}`
     + renderBlocksHtml(input.blocks, input.context)
     + `<hr style="border:0;border-top:1px solid #EBE4DE;margin:22px 0 12px"><p style="font-size:12px;color:#6B625C;margin:0">${escape(footer)}<br><a href="${escape(input.unsubscribeUrl)}" style="color:#6B625C">Unsubscribe</a> · <a href="${escape(input.settingsUrl)}" style="color:#6B625C">Change your choices</a></p></div>`;
   const text = [blocksToText(input.blocks, input.context), `See the offer: ${input.context.offerPageUrl}`, "—", footer, `Unsubscribe: ${input.unsubscribeUrl}`].join("\n\n");

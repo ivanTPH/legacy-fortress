@@ -4,7 +4,7 @@ import { recordAdminAuditEvent } from "@/lib/admin/audit";
 import { loadAccounts } from "@/lib/admin/testAccounts";
 import { listPartners } from "@/lib/admin/analytics";
 import { describeSegment, displayCount, EMPTY_SEGMENT, HAS_RECORDED, includeTestAccountsInOffers, parseSegment, resolveSegment, SEGMENT_QUESTIONS, usesVaultDetails } from "@/lib/marketing/audience";
-import { createCampaign, moveCampaign, parseCampaignInput, publicImageUrl, renderOfferEmail, reportCount, sendCampaign, sendTestEmail } from "@/lib/marketing/campaigns";
+import { createCampaign, loadCampaignBrand, moveCampaign, parseCampaignInput, publicImageUrl, renderOfferEmail, reportCount, sendCampaign, sendTestEmail } from "@/lib/marketing/campaigns";
 import { renderDesignedEmail, validateBlocks } from "@/lib/marketing/emailBlocks";
 import { appBaseUrl } from "@/lib/summaryEmail/service";
 
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
     listPartners(client),
     client.from("offer_providers").select("id,name,website_url,website_host,logo_path,status").order("name"),
     client.from("offer_segments").select("id,name,definition,created_at").is("archived_at", null).order("created_at", { ascending: false }).limit(50),
-    client.from("admin_offer_campaigns").select("id,created_by,name,subject,status,provider_id,offer_code,uses_vault_details,audience,audience_count,eligible_count,sent_count,not_sent_count,page_views,claims,unsubscribes,created_at,sent_at,approved_at,page_token").order("created_at", { ascending: false }).limit(50),
+    client.from("admin_offer_campaigns").select("id,created_by,name,subject,status,provider_id,offer_code,uses_vault_details,audience,audience_count,eligible_count,sent_count,not_sent_count,page_views,claims,unsubscribes,created_at,sent_at,approved_at,page_token,brand_organisation_id,partner_approval,partner_note").order("created_at", { ascending: false }).limit(50),
     client.from("admin_offer_campaign_links").select("campaign_id,label,clicks,position,token,target_url").order("position"),
     client.from("offer_email_templates").select("id,name,blocks,created_at").is("archived_at", null).order("created_at", { ascending: false }).limit(50),
   ]);
@@ -73,6 +73,9 @@ export async function GET(request: Request) {
         audience: definition ? describeSegment(definition, partnerName(definition.organisationId)) : "",
         mine: row.created_by === admin.access.user.id,
         createdAt: row.created_at, sentAt: row.sent_at,
+        // Brand and the partner's own approval (owner, 11 Dec 2026).
+        brand: partnerName(row.brand_organisation_id as string | null) ?? "Legacy Fortress",
+        partnerApproval: String(row.partner_approval ?? "not_needed"), partnerNote: (row.partner_note as string | null) ?? null,
         report: {
           eligible: displayCount(Number(row.eligible_count)).label, sent: reportCount(Number(row.sent_count)), notSent: reportCount(Number(row.not_sent_count)),
           opened: reportCount(Number(row.page_views)), claimed: reportCount(Number(row.claims)), toProvider: reportCount(clicks), unsubscribed: reportCount(Number(row.unsubscribes)),
@@ -160,7 +163,8 @@ export async function POST(request: Request) {
     const sampleName = typeof body.sampleName === "string" ? body.sampleName.slice(0, 40) : "Sam";
     const email = renderDesignedEmail({
       blocks, preheader: typeof body.preheader === "string" ? body.preheader.slice(0, 150) : "",
-      context: { firstName: sampleName || null, fallback: typeof body.firstNameFallback === "string" && body.firstNameFallback.trim() ? body.firstNameFallback.slice(0, 40) : "there", logoUrl: publicImageUrl(provider?.logo_path ?? null), providerName: provider?.name ?? "the provider", imageUrl: (path) => publicImageUrl(path), linkHref: () => "#link", offerPageUrl: "#offer" },
+      context: { firstName: sampleName || null, fallback: typeof body.firstNameFallback === "string" && body.firstNameFallback.trim() ? body.firstNameFallback.slice(0, 40) : "there", logoUrl: publicImageUrl(provider?.logo_path ?? null), providerName: provider?.name ?? "the provider", imageUrl: (path) => publicImageUrl(path), linkHref: () => "#link", offerPageUrl: "#offer",
+        brand: await loadCampaignBrand(client, typeof body.brandOrganisationId === "string" && /^[0-9a-f-]{36}$/i.test(body.brandOrganisationId) ? body.brandOrganisationId : null) },
       unsubscribeUrl: "#unsubscribe", settingsUrl: "#settings",
     });
     return NextResponse.json({ ok: true, html: email.html });
@@ -221,7 +225,7 @@ export async function POST(request: Request) {
     const result = await sendCampaign(client, await accounts(), { campaignId: id, adminUserId: admin.access.user.id }).catch(() => null);
     if (!result) return fail("Sending stopped. Please check the campaign before trying again.", 503);
     if (!result.ok) {
-      const messages: Record<string, string> = { not_found: "That campaign wasn't found.", not_approved: "A second admin must approve it first.", too_small: "Fewer than 10 people in this audience can receive an offer now, so it can't be sent.", provider_archived: "That provider has been archived, so this campaign can't be sent." };
+      const messages: Record<string, string> = { not_found: "That campaign wasn't found.", not_approved: "A second admin must approve it first.", too_small: "Fewer than 10 people in this audience can receive an offer now, so it can't be sent.", provider_archived: "That provider has been archived, so this campaign can't be sent.", not_partner_approved: "The partner must approve it first, because it goes out in their name." };
       return fail(messages[result.reason] ?? "It couldn't be sent.", 409);
     }
     await audit("Offer campaign sent", { eligible: result.eligible, sent: result.sent, not_sent: result.notSent });

@@ -215,6 +215,13 @@ test("platform admin remains in admin context while using users, invitations, or
   if (campaignRow.error || !campaignRow.data) throw campaignRow.error ?? new Error("campaign_missing");
   const selfApproval = await adminClient.from("admin_offer_campaigns").update({ status: "approved", approved_by: campaignRow.data.created_by, approved_at: new Date().toISOString() }).eq("id", campaignRow.data.id);
   expect(selfApproval.error, "the writer must not be able to approve").toBeTruthy();
+  // Partner approval (owner, 11 Dec 2026): a campaign in a partner's name can't be approved without the partner.
+  const partnerBranded = await adminClient.from("admin_offer_campaigns").insert({
+    created_by: campaignRow.data.created_by, name: `Synthetic partner campaign ${RUN_MARKER.slice(-6)}`, subject: "Synthetic", body_text: "Synthetic",
+    provider_id: providerRow.data.id, page_token: `synthetic-${RUN_MARKER}`.slice(0, 40).padEnd(16, "x"), audience: { organisationId },
+    brand_organisation_id: organisationId, partner_approval: "waiting", status: "approved", approved_by: users[1].id, approved_at: new Date().toISOString(),
+  }).select("id").maybeSingle();
+  expect(partnerBranded.error, "a partner-branded campaign must wait for the partner").toBeTruthy();
   const approval = await adminClient.from("admin_offer_campaigns").update({ status: "approved", approved_by: users[1].id, approved_at: new Date().toISOString() }).eq("id", campaignRow.data.id);
   if (approval.error) throw approval.error;
   await page.reload({ waitUntil: "domcontentloaded" });

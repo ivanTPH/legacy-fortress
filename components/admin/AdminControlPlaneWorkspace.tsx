@@ -589,9 +589,9 @@ const PAGE_COPY: Record<AdminControlPlaneSection, { title: string; eyebrow: stri
     description: "A partner’s logo, colours and icon style for its own customers, its links, and a counts-only report of customers and commission.",
   },
   offers: {
-    title: "Offers",
-    eyebrow: "Customers",
-    description: "Send an offer to a group of customers who chose to receive offers. You see counts only, never who.",
+    title: "Campaigns",
+    eyebrow: "Campaigns",
+    description: "Offers to customers who chose to receive them, in the brand of whoever they belong to. Counts only, never who.",
   },
   "authority-detail": {
     title: "Power of Attorney",

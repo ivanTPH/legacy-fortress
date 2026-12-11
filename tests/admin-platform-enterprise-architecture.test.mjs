@@ -128,7 +128,7 @@ test("enterprise saved views are server persisted and licence actions map to exp
 test("merged Admin menu keeps every page's own route and capability (owner approved 18 Nov 2026)", async () => {
   const { PLATFORM_ADMIN_NAVIGATION, filterAdminNavigation } = await import("../components/admin/adminNavigation.ts");
   const top = PLATFORM_ADMIN_NAVIGATION.flatMap((group) => group.items);
-  assert.equal(top.length, 10); // Reports added beside Home (owner, 10 Dec 2026)
+  assert.equal(top.length, 11); // Reports beside Home (10 Dec 2026); Campaigns its own item (11 Dec 2026)
   const pages = top.flatMap((item) => item.tabs ?? [item]);
   for (const href of ["/admin/support", "/admin/access", "/admin/authorities", "/admin/licences", "/admin/system-health", "/admin/settings"]) {
     assert.ok(pages.some((page) => page.href === href), `${href} is still reachable`);

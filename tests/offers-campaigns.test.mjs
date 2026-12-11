@@ -8,9 +8,9 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 
 test("audiences: one answer per question, all must match, read back in plain words", () => {
   const segment = parseSegment({ will: "none", estate: "over_1m" });
-  assert.equal(describeSegment(segment), "People who have no Will AND have an estate over £1m");
+  assert.equal(describeSegment(segment), "Direct customers who have no Will AND have an estate over £1m");
   assert.equal(describeSegment(parseSegment({ will: "has_old" }), "Acme"), "Acme customers who have a Will over 5 years old");
-  assert.equal(describeSegment(EMPTY_SEGMENT), "Everyone");
+  assert.equal(describeSegment(EMPTY_SEGMENT), "All direct customers");
   assert.equal(parseSegment({ will: "maybe" }), null);
   assert.equal(parseSegment({ has: ["passwords"] }), null);
   assert.equal(usesVaultDetails(parseSegment({ plan: "premium", setUp: "done" })), false);
