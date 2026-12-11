@@ -765,7 +765,7 @@ export default function EnterpriseOperationsWorkspace() {
       {viewAs ? <div className="lf-view-as-banner" role="status"><Icon name="visibility" size={20} /><span>You’re viewing <strong>{viewAs.name}</strong>’s Partner Portal as they see it. Look only: nothing can be changed here.</span><a href={`/admin/organisations/${viewAs.id}`} onClick={() => clearViewAs()}>Back to Admin</a></div> : !partnerMode ? <div className="lf-view-as-banner is-staff" role="note"><Icon name="info" size={20} /><span>This is the staff view of every partner. To see exactly what one partner sees, open it in Admin › Partners and choose View as partner.</span></div> : null}
       {activeTab === "campaigns" ? <PartnerCampaigns authFetch={authFetch} /> : null}
       {activeTab === "help" ? <PartnerHelp organisationId={portfolio.organisations.length === 1 ? portfolio.organisations[0].id : null} /> : null}
-      {activeTab === "overview" ? partnerMode ? renderPartnerOverview(portfolio, openPartnerTab) : renderOverview(portfolio, filteredOrganisations, filteredLicences, filteredInvitations, openPartnerTab, setFilters) : null}
+      {activeTab === "overview" ? partnerMode ? <PartnerHome portfolio={portfolio} setActiveTab={openPartnerTab} authFetch={authFetch} /> : renderOverview(portfolio, filteredOrganisations, filteredLicences, filteredInvitations, openPartnerTab, setFilters) : null}
       {activeTab === "organisations" ? renderOrganisations(filteredOrganisations, portfolio, orgForm, setOrgForm, runAction, async () => {
         await runAction("create_organisation", orgForm);
         setOrganisationFormOpen(false);
@@ -782,6 +782,7 @@ export default function EnterpriseOperationsWorkspace() {
       {activeTab === "invitations" ? partnerMode ? <PartnerInvitations invitations={filteredInvitations} source={renderInvitations(filteredInvitations, portfolio, inviteForm, setInviteForm, enrolmentForm, setEnrolmentForm, bulkRows, setBulkRows, runAction, invitationLifecycleForm, setInvitationLifecycleForm, false, can("enterprise.invitation.manage"))} canInvite={can("enterprise.invitation.manage")} openForm={partnerInviteIntent} /> : renderInvitations(filteredInvitations, portfolio, inviteForm, setInviteForm, enrolmentForm, setEnrolmentForm, bulkRows, setBulkRows, runAction, invitationLifecycleForm, setInvitationLifecycleForm, false, can("enterprise.invitation.manage")) : null}
       {activeTab === "registration-links" ? renderRegistrationLinks(portfolio, enrolmentForm, setEnrolmentForm, runAction, copiedLinkId, copyRegistrationLink) : null}
       {activeTab === "adoption" ? renderAdoption(portfolio, filteredOrganisations) : null}
+      {activeTab === "reports" && partnerMode ? <><PartnerUptake memberships={portfolio.memberships} /><PartnerVaultMix mix={portfolio.vaultMix ?? null} /></> : null}
       {activeTab === "reports" ? renderReports(portfolio, reportType, setReportType, (type: string) => runAction("export_report", { reportType: type, filters })) : null}
       {activeTab === "consent" ? renderConsent(portfolio, filteredOrganisations) : null}
       {activeTab === "renewals" ? renderRenewals(filteredLicences, portfolio) : null}
@@ -790,9 +791,23 @@ export default function EnterpriseOperationsWorkspace() {
   );
 }
 
-function renderPartnerOverview(portfolio: EnterprisePortfolio, setActiveTab: (tab: EnterpriseTab) => void) {
+/**
+ * Partner Home (owner, 11 Dec 2026), in the Vault's pattern: a summary card saying what needs you, a short list to
+ * act on (campaigns to approve, invitations and links expiring, free seats, renewal), four areas, and the next
+ * set-up step. Figures (uptake, what members' Vaults hold) moved to Reports.
+ */
+function PartnerHome({ portfolio, setActiveTab, authFetch }: { portfolio: EnterprisePortfolio; setActiveTab: (tab: EnterpriseTab) => void; authFetch: (input: string, init?: RequestInit) => Promise<Response> }) {
+  const [campaignsWaiting, setCampaignsWaiting] = useState(0);
+  // The time is read once when Home opens (a component can't read the clock while drawing).
+  const [now] = useState(() => Date.now());
+  useEffect(() => {
+    let active = true;
+    void authFetch("/api/internal/enterprise/campaigns").then((res) => res.json()).then((json: { ok?: boolean; campaigns?: Array<{ partnerApproval: string; status: string }> }) => {
+      if (active && json.ok) setCampaignsWaiting((json.campaigns ?? []).filter((item) => item.partnerApproval === "waiting" && item.status === "awaiting_approval").length);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [authFetch]);
   const activeLinks = portfolio.enrolmentLinks.filter((link) => link.status === "active");
-  const now = Date.now();
   const expiresSoon = (value: string) => { const time = new Date(value).getTime(); return time >= now && time < now + 7 * 86400000; };
   const expiringInvitations = portfolio.invitations.filter((item) => ["sent", "delivered"].includes(item.status) && expiresSoon(item.expiresAt));
   const expiringLinks = activeLinks.filter((link) => expiresSoon(link.expiresAt));
@@ -802,59 +817,54 @@ function renderPartnerOverview(portfolio: EnterprisePortfolio, setActiveTab: (ta
     .filter((licence) => licence.status === "active" && (licence.renewalDate || licence.endDate))
     .map((licence) => String(licence.renewalDate || licence.endDate))
     .sort()[0];
+  const renewsSoon = renewal && new Date(renewal).getTime() >= now && new Date(renewal).getTime() < now + 30 * 86400000;
   const attention = [
+    campaignsWaiting ? { key: "campaigns", icon: "campaign", label: "Campaigns to approve", detail: "Offers Legacy Fortress would send in your name", count: campaignsWaiting, tab: "campaigns" as EnterpriseTab } : null,
     expiringInvitations.length ? { key: "invitations", icon: "forward_to_inbox", label: "Invitations expire this week", detail: "Remind or resend before they lapse", count: expiringInvitations.length, tab: "invitations" as EnterpriseTab } : null,
     expiringLinks.length ? { key: "links", icon: "link", label: "Sign-up links expire this week", detail: "Extend or replace the link", count: expiringLinks.length, tab: "registration-links" as EnterpriseTab } : null,
-    freeSeats > 0 ? { key: "seats", icon: "event_seat", label: "Seats available", detail: "Invite advisers to use them", count: freeSeats, tab: "users" as EnterpriseTab } : null,
     // Renewal reminder 30 days ahead (UX review 2, 23 Nov 2026).
-    renewal && new Date(renewal).getTime() >= now && new Date(renewal).getTime() < now + 30 * 86400000
-      ? { key: "renewal", icon: "event_repeat", label: `Licence renews on ${new Date(renewal).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}`, detail: "Your account manager will send the renewal invoice", count: Math.max(1, Math.ceil((new Date(renewal).getTime() - now) / 86400000)), tab: "licences" as EnterpriseTab }
-      : null,
+    renewsSoon ? { key: "renewal", icon: "event_repeat", label: `Licence renews on ${new Date(renewal!).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}`, detail: "Your account manager will send the renewal invoice", count: Math.max(1, Math.ceil((new Date(renewal!).getTime() - now) / 86400000)), tab: "licences" as EnterpriseTab } : null,
   ].filter((item): item is { key: string; icon: string; label: string; detail: string; count: number; tab: EnterpriseTab } => item !== null);
   // UX review 2: no licence yet reads as that, not "0 of 0" and "Not set".
   const noLicence = portfolio.licences.length === 0;
-  const stats = [
-    { label: "Seats in use", value: noLicence ? "No licence yet" : `${seats.active} of ${seats.purchased}`, tab: "users" as EnterpriseTab },
-    { label: "Invitations waiting", value: String(portfolio.summary.pendingInvitations), tab: "invitations" as EnterpriseTab },
-    { label: "Active sign-up links", value: String(activeLinks.length), tab: "registration-links" as EnterpriseTab },
-    { label: "Renews", value: renewal ? new Date(renewal).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : noLicence ? "No licence yet" : "Not set", tab: null },
-    ...(noLicence ? [] : [{ label: "Invoice", value: invoiceLabel(portfolio.licences), tab: "licences" as EnterpriseTab }]),
+  const used = seats.active + seats.invited;
+  const share = seats.purchased ? Math.min(100, Math.round((used / seats.purchased) * 100)) : 0;
+  const areas: Array<{ key: string; icon: string; label: string; line: string; tab: EnterpriseTab }> = [
+    { key: "members", icon: "groups", label: "Members", line: noLicence ? "No licence yet" : `${seats.active.toLocaleString("en-GB")} of ${seats.purchased.toLocaleString("en-GB")} seats${freeSeats ? ` · ${freeSeats.toLocaleString("en-GB")} free` : ""}`, tab: "users" },
+    { key: "links", icon: "link", label: "Sign-up link", line: activeLinks.length ? `${activeLinks.length} active` : "Create your link", tab: "registration-links" },
+    { key: "campaigns", icon: "campaign", label: "Campaigns", line: campaignsWaiting ? `${campaignsWaiting} to approve` : "Nothing to approve", tab: "campaigns" },
+    { key: "reports", icon: "analytics", label: "Reports", line: "Uptake and what Vaults hold", tab: "reports" },
   ];
-  return <div className="lf-partner-overview">
+  const waiting = attention.length;
+  return <div className="lf-admin-home lf-partner-home">
     {noLicence ? <p className="lf-partner-no-licence">Your organisation doesn’t have a licence yet. Legacy Fortress sets this up once your agreement is in place; contact your account manager.</p> : null}
-    <section className="lf-partner-stat-strip" aria-label="Organisation summary">
-      {stats.map((stat) => stat.tab
-        ? <button key={stat.label} type="button" onClick={() => setActiveTab(stat.tab as EnterpriseTab)}><span>{stat.label}</span><strong>{stat.value}</strong></button>
-        : <div key={stat.label}><span>{stat.label}</span><strong>{stat.value}</strong></div>)}
+    <section className="lf-admin-home-summary" aria-live="polite">
+      <strong>{waiting === 0 ? "All clear" : `${waiting} ${waiting === 1 ? "thing needs" : "things need"} you`}</strong>
+      <small>{noLicence ? "Clients’ Vaults stay private unless they share records with you." : `${used.toLocaleString("en-GB")} of ${seats.purchased.toLocaleString("en-GB")} registrations used${renewal ? ` · renews ${new Date(renewal).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}. Clients’ Vaults stay private.`}</small>
+      {/* Licence usage (owner decision 18 Nov 2026): warned at 80% and 95%. */}
+      {!noLicence ? <span className={`lf-partner-usage-bar${share >= 95 ? " is-critical" : share >= 80 ? " is-warning" : ""}`} role="progressbar" aria-label="Registrations used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share}><span style={{ width: `${share}%` }} /></span> : null}
+      {!noLicence && share >= 80 ? <small>{share >= 95 ? "Nearly all used. When the licence is full, new people can still join but pay Legacy Fortress directly. Talk to your account manager to add more." : `${share}% used. Talk to your account manager if you expect more people to join.`}</small> : null}
     </section>
-    {/* Licence usage (owner decision 18 Nov 2026): registrations against the licence, warned at 80% and 95%. */}
-    {!noLicence ? (() => {
-      const used = seats.active + seats.invited;
-      const share = seats.purchased ? Math.min(100, Math.round((used / seats.purchased) * 100)) : 0;
-      const band = share >= 95 ? "is-critical" : share >= 80 ? "is-warning" : "";
-      return <section className={`lf-partner-usage ${band}`} aria-labelledby="partner-usage-title">
-        <div className="lf-partner-usage-head"><h2 id="partner-usage-title">Registrations</h2><strong>{used.toLocaleString("en-GB")} of {seats.purchased.toLocaleString("en-GB")} used</strong></div>
-        <div className="lf-partner-usage-bar" role="progressbar" aria-label="Registrations used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share}><span style={{ width: `${share}%` }} /></div>
-        <p>{share >= 95 ? `Nearly all used. When the licence is full, new people can still join but pay Legacy Fortress directly. Talk to your account manager to add more.`
-          : share >= 80 ? `${share}% used. Talk to your account manager if you expect more people to join.`
-          : `${(seats.purchased - used).toLocaleString("en-GB")} still available. Invitations count once sent.`}</p>
-      </section>;
-    })() : null}
-    <PartnerGetStarted portfolio={portfolio} setActiveTab={setActiveTab} />
-    <PartnerUptake memberships={portfolio.memberships} />
-    <PartnerVaultMix mix={portfolio.vaultMix ?? null} />
-    <section className="lf-admin-overview-decisions" aria-labelledby="partner-attention-title">
-      <h2 id="partner-attention-title">Needs attention</h2>
+    {waiting ? <section className="lf-admin-home-list" aria-label="Needs you">
       {attention.map((item) => (
-        <button key={item.key} type="button" className="lf-admin-decision-row" onClick={() => setActiveTab(item.tab)}>
-          <span className="lf-admin-decision-icon" aria-hidden="true"><Icon name={item.icon} size={20} /></span>
-          <span className="lf-admin-decision-copy"><strong>{item.label}</strong><small>{item.detail}</small></span>
-          <span className="lf-admin-decision-count" aria-label={`${item.count}`}>{item.count}</span>
+        <button key={item.key} type="button" className="lf-admin-home-row" onClick={() => setActiveTab(item.tab)}>
+          <span className="lf-admin-home-row-icon" aria-hidden="true"><Icon name={item.icon} size={22} /></span>
+          <span className="lf-admin-home-row-text"><strong>{item.label}</strong><small>{item.detail}</small></span>
+          <span className="lf-admin-home-row-count" aria-label={`${item.count}`}>{item.count.toLocaleString("en-GB")}</span>
           <Icon name="chevron_right" size={20} />
         </button>
       ))}
-      {!attention.length ? <p className="lf-admin-decision-empty">Nothing needs your attention right now.</p> : null}
-    </section>
+    </section> : null}
+    <nav className="lf-admin-home-areas" aria-label="Areas">
+      {areas.map((area) => (
+        <button key={area.key} type="button" className="lf-admin-home-area" onClick={() => setActiveTab(area.tab)}>
+          <span className="lf-admin-home-area-icon" aria-hidden="true"><Icon name={area.icon} size={22} /></span>
+          <strong>{area.label}</strong>
+          <small>{area.line}</small>
+        </button>
+      ))}
+    </nav>
+    <PartnerGetStarted portfolio={portfolio} setActiveTab={setActiveTab} />
   </div>;
 }
 

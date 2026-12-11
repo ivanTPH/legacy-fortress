@@ -131,9 +131,9 @@ export function filterAdminNavigation(groups: AdminNavigationGroup[], capabiliti
  */
 const PARTNER_LABELS: Record<string, string> = {
   "enterprise-users": "Members", "enterprise-registration-links": "Sign-up link", "enterprise-licences": "Licence and invoice",
-  "enterprise-invitations": "Invite staff", "enterprise-settings": "Settings",
+  "enterprise-invitations": "Invite staff", "enterprise-settings": "Settings", "enterprise-overview": "Home",
 };
-const PARTNER_ORDER = ["enterprise-overview", "enterprise-users", "enterprise-registration-links", "enterprise-reports", "enterprise-licences", "enterprise-invitations", "enterprise-help", "enterprise-settings"];
+const PARTNER_ORDER = ["enterprise-overview", "enterprise-users", "enterprise-registration-links", "enterprise-campaigns", "enterprise-reports", "enterprise-licences", "enterprise-invitations", "enterprise-help", "enterprise-settings"];
 export function labelPartnerNavigation(groups: AdminNavigationGroup[]): AdminNavigationGroup[] {
   return groups.map((group) => ({
     ...group,
