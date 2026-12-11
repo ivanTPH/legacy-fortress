@@ -838,3 +838,39 @@ test("new-device check: a password-only session sees nothing until the emailed c
   const after = await fetch(`${BASE_URL}/api/auth/device`, { headers: { Authorization: `Bearer ${verified.data.session.access_token}` } }).then((response) => response.json());
   expect(after).toMatchObject({ enforced: true, trusted: true });
 });
+
+// Accessibility check (owner, 11 Dec 2026): axe-core (WCAG 2.1 A and AA rules) on the main Vault, Admin and Partner
+// pages, on a phone. Report first; a "critical" problem fails the run. Synthetic accounts only.
+test("accessibility: main pages on a phone (axe, WCAG 2.1 AA)", async ({ browser }) => {
+  test.setTimeout(600_000);
+  const axePath = `${process.cwd()}/node_modules/axe-core/axe.min.js`;
+  const totals: Record<string, number> = {};
+  const critical: string[] = [];
+  const check = async (email: string, home: string, paths: string[], label: string) => {
+    const page = await iphonePage(browser);
+    await signIn(page, email, home);
+    for (const path of paths) {
+      await page.goto(`${BASE_URL}${path}`, { waitUntil: "domcontentloaded" }).catch(() => null);
+      await page.waitForTimeout(3000);
+      await page.getByText(/^(Checking admin access|Checking organisation access|Loading…)$/).first().waitFor({ state: "hidden", timeout: 20_000 }).catch(() => null);
+      await page.addScriptTag({ path: axePath });
+      const result = await page.evaluate(async () => {
+        const axe = (window as unknown as { axe: { run: (context: Document, options: unknown) => Promise<{ violations: Array<{ id: string; impact: string | null; help: string; nodes: Array<{ target: string[] }> }> }> } }).axe;
+        const run = await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } });
+        return run.violations.map((item) => ({ id: item.id, impact: item.impact, help: item.help, count: item.nodes.length, where: item.nodes.slice(0, 3).map((node) => node.target.join(" ")) }));
+      });
+      for (const item of result) {
+        totals[`${item.impact}:${item.id}`] = (totals[`${item.impact}:${item.id}`] ?? 0) + item.count;
+        console.log(`A11y: ${label} ${path} ${item.impact} ${item.id} x${item.count} – ${item.help} – ${item.where.join(" | ")}`);
+        if (item.impact === "critical") critical.push(`${label} ${path} ${item.id}`);
+      }
+      if (!result.length) console.log(`A11y: ${label} ${path} no problems found`);
+    }
+    await page.context().close();
+  };
+  await check(users[2].email, "/dashboard", ["/dashboard", "/finances", "/finances/bank", "/funeral-wishes", "/personal/pets", "/personal/wishes", "/legal", "/people-access", "/account/security", "/notifications"], "vault");
+  await check(users[0].email, "/admin", ["/admin", "/admin/reports", "/admin/users", "/admin/offers", "/admin/authorities", "/admin/probate", "/admin/inbox"], "admin");
+  await check(users[1].email, "/enterprise", ["/enterprise", "/enterprise?tab=users", "/enterprise?tab=campaigns", "/enterprise?tab=reports"], "partner");
+  console.log(`A11y-summary: ${JSON.stringify(totals)}`);
+  expect(critical, `critical accessibility problems: ${critical.join(", ")}`).toEqual([]);
+});

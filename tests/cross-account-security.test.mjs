@@ -25,3 +25,10 @@ test("the test covers rows, files, forging, signed-out access and the app's own 
   assert.match(script, /A's session is confirmed and can read A's own Vault/);
   assert.match(script, /await removeRows\(admin, users\)/);
 });
+
+test("every TEST release runs an accessibility check on the main Vault, Admin and Partner pages (11 Dec 2026)", () => {
+  const spec = readFileSync("tests/e2e/staging-admin-role-boundary.spec.ts", "utf8");
+  assert.match(spec, /test\("accessibility: main pages on a phone \(axe, WCAG 2\.1 AA\)"/);
+  assert.match(spec, /values: \["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"\]/);
+  assert.match(spec, /expect\(critical, `critical accessibility problems/);
+});
