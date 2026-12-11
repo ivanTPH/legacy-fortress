@@ -1,3 +1,4 @@
+import { partnerLogoUrl } from "../partners/referrals.ts";
 import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isDeliverableAddress } from "../email/deliverable.ts";
@@ -96,7 +97,29 @@ type Account = { id: string; email?: string | null; created_at?: string | null }
 type CampaignRow = {
   id: string; created_by: string; subject: string; heading: string | null; body_text: string; image_path: string | null; provider_id: string;
   page_token: string; audience: SegmentDefinition; status: string; content_blocks: EmailBlock[] | null; preheader: string | null; first_name_fallback: string | null;
+  brand_organisation_id?: string | null; partner_approval?: string | null;
 };
+
+export type CampaignBrand = { name: string; logoUrl: string | null; color: string };
+
+/**
+ * The brand a campaign is sent in (owner, 11 Dec 2026): the partner whose customers it goes to, using their
+ * published branding; Legacy Fortress (null) for direct customers.
+ */
+export async function loadCampaignBrand(client: SupabaseClient, organisationId: string | null | undefined): Promise<CampaignBrand | null> {
+  if (!organisationId) return null;
+  const [brand, org] = await Promise.all([
+    client.from("partner_brands").select("display_name,logo_path,primary_color,status").eq("organisation_id", organisationId).maybeSingle(),
+    client.from("enterprise_organisations").select("legal_name,trading_name").eq("id", organisationId).maybeSingle(),
+  ]);
+  const published = brand.data && (brand.data as { status: string }).status === "published" ? brand.data as { display_name: string; logo_path: string | null; primary_color: string } : null;
+  const orgRow = org.data as { legal_name?: string | null; trading_name?: string | null } | null;
+  return {
+    name: published?.display_name ?? orgRow?.trading_name ?? orgRow?.legal_name ?? "Your provider",
+    logoUrl: published ? partnerLogoUrl(published.logo_path) : null,
+    color: published?.primary_color ?? "#8C4A32",
+  };
+}
 
 /** First names from accounts only (never from a Vault), for {{first_name}}. */
 export async function firstNames(client: SupabaseClient, userIds: string[]) {
@@ -109,7 +132,7 @@ export async function firstNames(client: SupabaseClient, userIds: string[]) {
 }
 
 /** One designed email, ready to send or preview. */
-export function buildDesignedEmail(row: Pick<CampaignRow, "content_blocks" | "preheader" | "first_name_fallback" | "page_token">, provider: { name: string; logo_path: string | null }, links: Array<{ token: string }>, input: { firstName: string | null; base: string; unsubscribeUrl: string }) {
+export function buildDesignedEmail(row: Pick<CampaignRow, "content_blocks" | "preheader" | "first_name_fallback" | "page_token">, provider: { name: string; logo_path: string | null }, links: Array<{ token: string }>, input: { firstName: string | null; base: string; unsubscribeUrl: string; brand?: CampaignBrand | null }) {
   return renderDesignedEmail({
     blocks: row.content_blocks ?? [],
     preheader: row.preheader ?? "",
@@ -117,6 +140,7 @@ export function buildDesignedEmail(row: Pick<CampaignRow, "content_blocks" | "pr
       firstName: input.firstName, fallback: row.first_name_fallback ?? "there", logoUrl: publicImageUrl(provider.logo_path), providerName: provider.name,
       imageUrl: (path) => publicImageUrl(path), linkHref: (index) => (links[index] ? `${input.base}/o/${links[index].token}` : `${input.base}/offers/${row.page_token}`),
       offerPageUrl: `${input.base}/offers/${row.page_token}`,
+      brand: input.brand ?? null,
     },
     unsubscribeUrl: input.unsubscribeUrl, settingsUrl: `${input.base}/account/marketing-preference`,
   });
@@ -143,6 +167,9 @@ export async function createCampaign(client: SupabaseClient, adminUserId: string
     created_by: adminUserId, name: input.name, subject: input.subject, heading: input.heading, body_text: input.body.slice(0, 5000), image_path: input.imagePath,
     provider_id: provider.id, offer_code: input.offerCode, offer_details: input.offerDetails, page_token: token(), audience: input.segment, uses_vault_details: usesVaultDetails(input.segment),
     content_blocks: blocks, preheader: input.preheader, first_name_fallback: blocks ? input.firstNameFallback : null,
+    // The brand follows whose customers these are; a partner-branded campaign waits for that partner's approval.
+    brand_organisation_id: input.segment.organisationId ?? null,
+    partner_approval: input.segment.organisationId ? "waiting" : "not_needed",
   }).select("id").single();
   if (created.error) return { ok: false as const, message: "The campaign could not be saved. Please try again." };
   if (input.links.length) {
@@ -157,27 +184,52 @@ export async function createCampaign(client: SupabaseClient, adminUserId: string
 
 /** Draft → awaiting approval → approved (by someone else) → sent. Returns a plain reason when refused. */
 export async function moveCampaign(client: SupabaseClient, campaignId: string, adminUserId: string, action: "submit" | "approve" | "cancel") {
-  const res = await client.from("admin_offer_campaigns").select("id,created_by,status").eq("id", campaignId).maybeSingle();
-  const row = res.data as { id: string; created_by: string; status: string } | null;
+  const res = await client.from("admin_offer_campaigns").select("id,created_by,status,brand_organisation_id,partner_approval").eq("id", campaignId).maybeSingle();
+  const row = res.data as { id: string; created_by: string; status: string; brand_organisation_id: string | null; partner_approval: string } | null;
   if (!row) return "That campaign wasn't found.";
   const change = async (from: string[], values: Record<string, unknown>) => {
     const updated = await client.from("admin_offer_campaigns").update(values).eq("id", row.id).in("status", from).select("id").maybeSingle();
     return updated.error || !updated.data ? "That campaign has moved on; refresh to see where it is." : null;
   };
-  if (action === "submit") return change(["draft"], { status: "awaiting_approval" });
+  if (action === "submit") return change(["draft"], row.brand_organisation_id
+    ? { status: "awaiting_approval", partner_approval: "waiting", partner_decided_by: null, partner_decided_at: null, partner_note: null }
+    : { status: "awaiting_approval" });
   if (action === "approve") {
     if (row.created_by === adminUserId) return "Someone else must approve a campaign you wrote.";
+    if (row.brand_organisation_id && row.partner_approval !== "approved") return "The partner must approve it first, because it goes out in their name.";
     return change(["awaiting_approval"], { status: "approved", approved_by: adminUserId, approved_at: new Date().toISOString() });
   }
   return change(["draft", "awaiting_approval", "approved"], { status: "cancelled", approved_by: null, approved_at: null });
 }
 
+/**
+ * A partner's decision on a campaign sent in its name (owner, 11 Dec 2026). Only someone at that partner with
+ * campaign rights, never the writer. Declining sends it back to draft with their note.
+ */
+export async function partnerDecideCampaign(client: SupabaseClient, input: { campaignId: string; userId: string; organisationIds: string[]; decision: "approve" | "decline"; note: string }) {
+  const res = await client.from("admin_offer_campaigns").select("id,created_by,status,brand_organisation_id,partner_approval").eq("id", input.campaignId).maybeSingle();
+  const row = res.data as { id: string; created_by: string; status: string; brand_organisation_id: string | null; partner_approval: string } | null;
+  if (!row || !row.brand_organisation_id || !input.organisationIds.includes(row.brand_organisation_id)) return "That campaign wasn't found.";
+  if (row.created_by === input.userId) return "Someone else must approve a campaign you wrote.";
+  if (row.status !== "awaiting_approval" || row.partner_approval !== "waiting") return "That campaign has moved on; refresh to see where it is.";
+  const note = input.note.trim().slice(0, 500) || null;
+  if (input.decision === "decline" && !note) return "Say why, so Legacy Fortress can change it.";
+  const now = new Date().toISOString();
+  const values = input.decision === "approve"
+    ? { partner_approval: "approved", partner_decided_by: input.userId, partner_decided_at: now, partner_note: note }
+    : { status: "draft", partner_approval: "declined", partner_decided_by: input.userId, partner_decided_at: now, partner_note: note };
+  const updated = await client.from("admin_offer_campaigns").update(values).eq("id", row.id).eq("status", "awaiting_approval").eq("partner_approval", "waiting").select("id").maybeSingle();
+  return updated.error || !updated.data ? "That campaign has moved on; refresh to see where it is." : null;
+}
+
 export async function sendCampaign(client: SupabaseClient, accounts: Account[], input: { campaignId: string; adminUserId: string; now?: Date }) {
   const now = input.now ?? new Date();
-  const campaign = await client.from("admin_offer_campaigns").select("id,created_by,subject,heading,body_text,image_path,provider_id,page_token,audience,status,content_blocks,preheader,first_name_fallback").eq("id", input.campaignId).maybeSingle();
+  const campaign = await client.from("admin_offer_campaigns").select("id,created_by,subject,heading,body_text,image_path,provider_id,page_token,audience,status,content_blocks,preheader,first_name_fallback,brand_organisation_id,partner_approval").eq("id", input.campaignId).maybeSingle();
   const row = (campaign.data ?? null) as CampaignRow | null;
   if (campaign.error || !row) return { ok: false as const, reason: "not_found" };
   if (row.status !== "approved") return { ok: false as const, reason: "not_approved" };
+  if (row.brand_organisation_id && row.partner_approval !== "approved") return { ok: false as const, reason: "not_partner_approved" };
+  const brand = await loadCampaignBrand(client, row.brand_organisation_id);
   const segment = parseSegment(row.audience);
   const provider = await loadProvider(client, row.provider_id);
   if (!segment || !provider) return { ok: false as const, reason: "not_found" };
@@ -205,7 +257,7 @@ export async function sendCampaign(client: SupabaseClient, accounts: Account[], 
     if (deliverable) {
       const unsubscribeUrl = `${base}${UNSUBSCRIBE_PATH}?token=${unsubscribe}`;
       const message = row.content_blocks
-        ? { subject: row.subject, ...buildDesignedEmail(row, provider, links, { firstName: names.get(account.id) ?? null, base, unsubscribeUrl }), headers: { "List-Unsubscribe": `<${unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }
+        ? { subject: row.subject, ...buildDesignedEmail(row, provider, links, { firstName: names.get(account.id) ?? null, base, unsubscribeUrl, brand }), headers: { "List-Unsubscribe": `<${unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }
         : renderOfferEmail({
           subject: row.subject, heading: row.heading, body: row.body_text, imageUrl: publicImageUrl(row.image_path), logoUrl: publicImageUrl(provider.logo_path), providerName: provider.name,
           offerPageUrl: `${base}/offers/${row.page_token}`, links: links.map((link) => ({ label: link.label, href: `${base}/o/${link.token}` })),
@@ -246,8 +298,8 @@ export function reportCount(value: number) {
 
 /** Sends one copy of a draft to the admin's own address, marked as a test. Not counted, not tracked as a send. */
 export async function sendTestEmail(client: SupabaseClient, input: { campaignId: string; toEmail: string; firstName: string | null }) {
-  const campaign = await client.from("admin_offer_campaigns").select("id,subject,content_blocks,preheader,first_name_fallback,page_token,provider_id,heading,body_text,image_path").eq("id", input.campaignId).maybeSingle();
-  const row = campaign.data as (Pick<CampaignRow, "id" | "subject" | "content_blocks" | "preheader" | "first_name_fallback" | "page_token" | "provider_id" | "heading" | "body_text" | "image_path">) | null;
+  const campaign = await client.from("admin_offer_campaigns").select("id,subject,content_blocks,preheader,first_name_fallback,page_token,provider_id,heading,body_text,image_path,brand_organisation_id").eq("id", input.campaignId).maybeSingle();
+  const row = campaign.data as (Pick<CampaignRow, "id" | "subject" | "content_blocks" | "preheader" | "first_name_fallback" | "page_token" | "provider_id" | "heading" | "body_text" | "image_path" | "brand_organisation_id">) | null;
   if (!row) return { ok: false as const, message: "That campaign wasn't found." };
   if (!isDeliverableAddress(input.toEmail)) return { ok: false as const, message: "Your admin email address can't receive email (test address)." };
   const apiKey = String(process.env.RESEND_API_KEY ?? "").trim();
@@ -261,7 +313,7 @@ export async function sendTestEmail(client: SupabaseClient, input: { campaignId:
   const message = row.content_blocks
     ? renderDesignedEmail({
       blocks: row.content_blocks, preheader: row.preheader ?? "",
-      context: { firstName: input.firstName, fallback: row.first_name_fallback ?? "there", logoUrl: publicImageUrl(provider.logo_path), providerName: provider.name, imageUrl: (path) => publicImageUrl(path), linkHref: (index) => direct[index]?.target_url ?? base, offerPageUrl: `${base}/offers/${row.page_token}` },
+      context: { firstName: input.firstName, fallback: row.first_name_fallback ?? "there", logoUrl: publicImageUrl(provider.logo_path), providerName: provider.name, imageUrl: (path) => publicImageUrl(path), linkHref: (index) => direct[index]?.target_url ?? base, offerPageUrl: `${base}/offers/${row.page_token}`, brand: await loadCampaignBrand(client, row.brand_organisation_id) },
       unsubscribeUrl: `${base}/account/marketing-preference`, settingsUrl: `${base}/account/marketing-preference`,
     })
     : renderOfferEmail({ subject: row.subject, heading: row.heading, body: row.body_text, imageUrl: publicImageUrl(row.image_path), logoUrl: publicImageUrl(provider.logo_path), providerName: provider.name, offerPageUrl: `${base}/offers/${row.page_token}`, links: links.map((link) => ({ label: link.label, href: `${base}/o/${link.token}` })), unsubscribeUrl: `${base}/account/marketing-preference`, settingsUrl: `${base}/account/marketing-preference` });

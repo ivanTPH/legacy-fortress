@@ -8723,3 +8723,17 @@ details.lf-wishes-guidance[open] > summary { margin-bottom: 6px; }
   .lf-admin-stat-filter > button:nth-child(even) { border-left: 1px solid var(--lf-border-subtle, #EFE7E1); }
   .lf-admin-stat-filter > button:nth-child(n + 3) { border-top: 1px solid var(--lf-border-subtle, #EFE7E1); }
 }
+/* Campaigns (owner, 11 Dec 2026). */
+.lf-admin-campaigns-summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.lf-admin-campaigns-summary > div { display: grid; gap: 4px; }
+.lf-admin-offers-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0; }
+.lf-admin-offers-links button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--lf-link); font: inherit; font-weight: 600; cursor: pointer; }
+.lf-admin-offers-links button[aria-current="page"] { color: var(--lf-text); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.lf-admin-brand-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; color: var(--lf-text-secondary); }
+.lf-admin-brand-line strong { color: var(--lf-text); }
+.lf-partner-campaigns { display: grid; gap: 14px; }
+.lf-partner-campaign-state { padding: 4px 10px; border-radius: 999px; background: var(--lf-surface-muted, #F3ECE6); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.lf-partner-campaign-state.is-waiting { background: var(--lf-status-warning-bg, #FFF4D6); color: var(--lf-status-warning-text, #7A5200); }
+.lf-partner-campaign-preview > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; color: var(--lf-link); font-weight: 600; }
+.lf-partner-campaign-preview iframe { width: 100%; min-height: 520px; border: 1px solid var(--lf-border); border-radius: 12px; background: #fff; }
+.lf-partner-campaign-decline { display: grid; gap: 8px; }

@@ -32,10 +32,10 @@ export const PLATFORM_ADMIN_NAVIGATION: AdminNavigationGroup[] = [
     items: [
       { key: "users", label: "Customers", href: "/admin/users", icon: "manage_accounts", tabs: [
         { key: "users", label: "Customers", href: "/admin/users", capability: "users:lookup" },
-        // Offers (owner, 5 Dec 2026): counts-only audiences, sent only to people who chose to receive offers.
-        { key: "offers", label: "Offers", href: "/admin/offers", capability: "partner.campaign.manage" },
         { key: "plan-notice", label: "Free plan notice", href: "/admin/plan-notice", capability: "users:lookup" },
       ] },
+      // Campaigns has its own place (owner, 11 Dec 2026): brand, who, write, test, approve (partner and admin), send.
+      { key: "offers", label: "Campaigns", href: "/admin/offers", icon: "campaign", capability: "partner.campaign.manage" },
       { key: "invitations", label: "Invitations and help", href: "/admin/invitations", icon: "forward_to_inbox", tabs: [
         { key: "invitations", label: "Invitations", href: "/admin/invitations", capability: "support:read" },
         { key: "support", label: "Help and support", href: "/admin/support", capability: "support:read" },
@@ -89,6 +89,8 @@ export const ENTERPRISE_ADMIN_NAVIGATION: AdminNavigationGroup[] = [
       { key: "enterprise-invitations", label: "Invitations", href: "/enterprise?tab=invitations", icon: "forward_to_inbox", capability: "enterprise.invitation.manage" },
       { key: "enterprise-registration-links", label: "Registration links", href: "/enterprise?tab=registration-links", icon: "link", capability: "enterprise.enrolment_link.manage" },
       { key: "enterprise-reports", label: "Reports", href: "/enterprise?tab=reports", icon: "analytics", capability: "enterprise.report.read" },
+      // Campaigns in the partner's name, for the partner to approve (owner, 11 Dec 2026).
+      { key: "enterprise-campaigns", label: "Campaigns", href: "/enterprise?tab=campaigns", icon: "campaign", capability: "partner.campaign.read" },
       { key: "enterprise-settings", label: "Organisation settings", href: "/enterprise?tab=settings", icon: "settings", capability: "enterprise.workspace.access" },
       { key: "enterprise-help", label: "Help", href: "/enterprise?tab=help", icon: "help", capability: "enterprise.workspace.access" },
     ],

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AdminEmptyState, AdminNote, AdminStatusBadge } from "@/components/admin/AdminPrimitives";
+import { AdminEmptyState, AdminNote, AdminStatFilter, AdminStatusBadge } from "@/components/admin/AdminPrimitives";
 import Icon from "@/components/ui/Icon";
 import OfferEmailDesigner from "@/components/admin/OfferEmailDesigner";
 import { BUILT_IN_TEMPLATES, checklist, type EmailBlock } from "@/lib/marketing/emailBlocks";
@@ -17,14 +17,18 @@ type Segment = { organisationId: string | null; has: string[] } & Record<string,
 type Provider = { id: string; name: string; website_url: string; website_host: string; logo_url: string | null; status: string };
 type SavedSegment = { id: string; name: string; definition: Segment | null; summary: string };
 type Report = { eligible: string; sent: string; notSent: string; opened: string; claimed: string; toProvider: string; unsubscribed: string; links: Array<{ label: string; clicks: string }> };
-type Campaign = { id: string; name: string; subject: string; status: string; offerCode: string | null; usesVaultDetails: boolean; provider: string; audience: string; mine: boolean; createdAt: string; sentAt: string | null; report: Report; trackedLinks: Array<{ label: string; url: string }> };
+type Campaign = { id: string; name: string; subject: string; status: string; offerCode: string | null; usesVaultDetails: boolean; provider: string; audience: string; mine: boolean; createdAt: string; sentAt: string | null; report: Report; trackedLinks: Array<{ label: string; url: string }>; brand: string; partnerApproval: string; partnerNote: string | null };
+type StatusFilter = "all" | "draft" | "waiting" | "ready" | "sent";
+const STATUS_GROUP: Record<Exclude<StatusFilter, "all">, string[]> = { draft: ["draft"], waiting: ["awaiting_approval"], ready: ["approved", "sending"], sent: ["sent"] };
 type Count = { summary: string; usesVaultDetails: boolean; audience: { label: string }; consenting: { label: string }; eligible: { label: string }; canSend: boolean };
 type Tab = "new" | "campaigns" | "audiences" | "providers";
 
 const STATUS_LABEL: Record<string, string> = { draft: "Draft", awaiting_approval: "Waiting for approval", approved: "Approved, ready to send", sending: "Sending", sent: "Sent", cancelled: "Cancelled" };
 
 export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
-  const [tab, setTab] = useState<Tab>("new");
+  // Campaigns opens on the list (owner, 11 Dec 2026); "+" starts a new one.
+  const [tab, setTab] = useState<Tab>("campaigns");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [questions, setQuestions] = useState<Record<string, Question>>({});
   const [hasRecorded, setHasRecorded] = useState<Record<string, string>>({});
   const [partners, setPartners] = useState<Array<{ id: string; name: string }>>([]);
@@ -107,9 +111,9 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
 
   const campaignPayload = () => ({ ...draft, body: "", segment, links: [], blocks, preheader, firstNameFallback: fallback });
   const previewBlocks = useCallback(async (next: EmailBlock[]) => {
-    const { res, json } = await post({ action: "preview_blocks", blocks: next, providerId: draft.providerId || null, preheader, firstNameFallback: fallback, sampleName: "Sam" });
+    const { res, json } = await post({ action: "preview_blocks", blocks: next, providerId: draft.providerId || null, preheader, firstNameFallback: fallback, sampleName: "Sam", brandOrganisationId: segment?.organisationId ?? null });
     return res.ok && json.ok ? String(json.html ?? "") : null;
-  }, [post, draft.providerId, preheader, fallback]);
+  }, [post, draft.providerId, preheader, fallback, segment?.organisationId]);
   const uploadImage = useCallback(async (file: File) => {
     const form = new FormData();
     form.set("file", file);
@@ -206,17 +210,26 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
   const chosenProvider = activeProviders.find((item) => item.id === draft.providerId) ?? null;
   const waiting = campaigns.filter((item) => item.status === "awaiting_approval" && !item.mine).length;
   const checks = checklist({ subject: draft.subject, preheader, blocks, providerHost: chosenProvider?.website_host ?? null, offerCode: draft.offerCode || null });
+  const brandName = segment?.organisationId ? partners.find((item) => item.id === segment.organisationId)?.name ?? "the partner" : "Legacy Fortress";
+  const statusCount = (key: Exclude<StatusFilter, "all">) => campaigns.filter((item) => STATUS_GROUP[key].includes(item.status)).length;
+  const shownCampaigns = statusFilter === "all" ? campaigns : campaigns.filter((item) => STATUS_GROUP[statusFilter].includes(item.status));
   const canSave = Boolean(draft.name.trim() && draft.providerId && count?.canSend && available && checks.every((item) => item.ok));
 
   if (!segment) return <p className="lf-admin-muted" role="status">Loading offers…</p>;
 
   return (
     <div className="lf-admin-offers">
-      <div className="lf-admin-offers-tabs" role="tablist" aria-label="Offers">
-        {([["new", "New campaign"], ["campaigns", `Campaigns${waiting ? ` (${waiting} to approve)` : ""}`], ["audiences", "Saved audiences"], ["providers", "Providers"]] as Array<[Tab, string]>).map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "is-active" : ""} onClick={() => setTab(key)}>{label}</button>
+      {/* Campaigns in the Vault's pattern (owner, 11 Dec 2026): summary card with a round +, tappable counts, then cards. */}
+      <section className="lf-admin-home-summary lf-admin-campaigns-summary">
+        <div><strong>{campaigns.length} {campaigns.length === 1 ? "campaign" : "campaigns"}</strong>
+          <small>Sent in the brand of whoever the customers belong to: a partner&apos;s customers get their partner&apos;s brand (and the partner approves), direct customers get Legacy Fortress.</small></div>
+        {tab === "new" ? null : <button type="button" className="lf-round-add lf-v52-category-add" aria-label="New campaign" onClick={() => { setTab("new"); setStep(1); }}><Icon name="add" size={22} /></button>}
+      </section>
+      <nav className="lf-admin-offers-links" aria-label="Campaign tools">
+        {([["campaigns", "Campaigns"], ["new", "New campaign"], ["audiences", "Saved audiences"], ["providers", "Providers"]] as Array<[Tab, string]>).map(([key, label]) => (
+          <button key={key} type="button" aria-current={tab === key ? "page" : undefined} onClick={() => setTab(key)}>{label}{key === "campaigns" && waiting ? ` (${waiting} to approve)` : ""}</button>
         ))}
-      </div>
+      </nav>
       {!available ? <p className="lf-admin-offer-message" role="status">Campaigns aren&apos;t switched on yet on this site (the database change is waiting for approval). You can still count audiences.</p> : null}
       {message ? <p role="status" className="lf-admin-offer-message">{message}</p> : null}
       {confirming ? (
@@ -232,24 +245,22 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
       {tab === "new" ? (
         <>
           <ol className="lf-admin-steps" aria-label="Steps">
-            {(["Audience", "Design", "Test and send"] as const).map((label, index) => (
+            {(["Who and brand", "Write", "Check and save"] as const).map((label, index) => (
               <li key={label}><button type="button" aria-current={step === index + 1 ? "step" : undefined} onClick={() => setStep((index + 1) as 1 | 2 | 3)}>{index + 1} {label}</button></li>
             ))}
           </ol>
           {step === 1 ? <section className="lf-admin-funnel" aria-labelledby="offers-who">
-            <div className="lf-admin-funnel-head"><h2 id="offers-who">1. Who</h2>{segments.length ? (
+            <div className="lf-admin-funnel-head"><h2 id="offers-who">1. Who and brand</h2>{segments.length ? (
               <select aria-label="Use a saved audience" value="" onChange={(event) => { const saved = segments.find((item) => item.id === event.target.value); if (saved?.definition) setSegment(saved.definition); }}>
                 <option value="">Use a saved audience…</option>
                 {segments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             ) : null}</div>
             <div className="lf-admin-segment-grid">
-              {partners.length ? (
-                <label>Customers of<select value={segment.organisationId ?? ""} onChange={(event) => update("organisationId", event.target.value || null)}>
-                  <option value="">All partners and direct</option>
-                  {partners.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                </select></label>
-              ) : null}
+              <label>Whose customers<select value={segment.organisationId ?? ""} onChange={(event) => update("organisationId", event.target.value || null)}>
+                <option value="">Direct customers (sent as Legacy Fortress)</option>
+                {partners.map((item) => <option key={item.id} value={item.id}>{item.name} customers (sent as {item.name})</option>)}
+              </select></label>
               {Object.entries(questions).map(([key, question]) => (
                 <label key={key}><span className="lf-admin-segment-label">{question.label}{question.vault ? <Icon name="lock" size={14} /> : null}</span>
                   <select data-question={key} value={String(segment[key] ?? "any")} onChange={(event) => update(key, event.target.value)}>
@@ -261,7 +272,8 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
             <fieldset className="lf-admin-offer-filters"><legend>Also has recorded <Icon name="lock" size={14} /></legend>
               {Object.entries(hasRecorded).map(([key, label]) => <label key={key}><input type="checkbox" checked={segment.has.includes(key)} onChange={() => toggleHas(key)} /> {label[0].toUpperCase() + label.slice(1)}</label>)}
             </fieldset>
-            <p className="lf-admin-segment-sentence" aria-live="polite"><strong>{count?.summary ?? "Everyone"}</strong></p>
+            <p className="lf-admin-brand-line"><Icon name="verified" size={18} /> Sent as <strong>{brandName}</strong>{segment.organisationId ? ` · ${brandName} approves it before it can be sent` : ""}</p>
+            <p className="lf-admin-segment-sentence" aria-live="polite"><strong>{count?.summary ?? "All direct customers"}</strong></p>
             <div className="lf-admin-offer-counts" role="status" aria-live="polite">
               <span className="lf-admin-offer-count"><strong>{counting ? "…" : count?.audience.label ?? "–"}</strong><span>Match</span></span>
               <span className="lf-admin-offer-count"><strong>{counting ? "…" : count?.consenting.label ?? "–"}</strong><span>Chose to receive offers{count?.usesVaultDetails ? " (and allowed Vault details)" : ""}</span></span>
@@ -317,12 +329,12 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
               <label className="lf-admin-offer-field">Campaign name (only admins see this)<input value={draft.name} maxLength={120} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label>
               <label className="lf-admin-offer-field">Offer code (shown on the offer page when someone presses &ldquo;Get my offer code&rdquo;)<input value={draft.offerCode} maxLength={30} onChange={(event) => setDraft({ ...draft, offerCode: event.target.value.toUpperCase() })} placeholder="LFWILL12" /></label>
               <label className="lf-admin-offer-field">Offer details (on the offer page)<textarea value={draft.offerDetails} maxLength={1000} rows={3} onChange={(event) => setDraft({ ...draft, offerDetails: event.target.value })} placeholder="20% off a single Will until 31 January." /></label>
-              <p className="lf-admin-segment-sentence"><strong>{count?.summary ?? "Everyone"}</strong> · {count?.eligible.label ?? "–"} can be sent now</p>
+              <p className="lf-admin-segment-sentence"><strong>{count?.summary ?? "All direct customers"}</strong> · {count?.eligible.label ?? "–"} can be sent now · sent as {brandName}</p>
               <ul className="lf-admin-checklist" aria-label="Before sending">
                 {checks.map((item) => <li key={item.key} className={item.ok ? "is-ok" : "is-todo"}><Icon name={item.ok ? "check_circle" : "radio_button_unchecked"} size={18} /> {item.label}</li>)}
                 <li className={count?.canSend ? "is-ok" : "is-todo"}><Icon name={count?.canSend ? "check_circle" : "radio_button_unchecked"} size={18} /> At least 10 people can receive it</li>
               </ul>
-              <p className="lf-admin-muted">Save the draft, then on Campaigns: Send me a test, Send for approval. A second admin approves before it can be sent.</p>
+              <p className="lf-admin-muted">Save the draft, then on Campaigns: Send me a test, Send for approval.{segment.organisationId ? ` ${brandName} approves it in their Partner Portal,` : ""} A second admin approves before it can be sent.</p>
               <div className="lf-admin-offer-actions">
                 <button type="button" className="lf-admin-row-button" onClick={() => setStep(2)}>Back</button>
                 <button type="button" className="lf-primary-btn" disabled={!canSave || busy} onClick={() => void saveCampaign()}>Save draft</button>
@@ -332,16 +344,26 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
         </>
       ) : null}
 
+      {tab === "campaigns" && campaigns.length ? <AdminStatFilter<StatusFilter> label="Campaigns" value={statusFilter} onChange={setStatusFilter} allKey="all" allCount={campaigns.length} items={[
+        { key: "draft", label: "Drafts", value: statusCount("draft") },
+        { key: "waiting", label: "Waiting for approval", value: statusCount("waiting") },
+        { key: "ready", label: "Ready to send", value: statusCount("ready") },
+        { key: "sent", label: "Sent", value: statusCount("sent") },
+      ]} /> : null}
       {tab === "campaigns" ? (
         campaigns.length ? (
           <div className="lf-admin-campaign-list">
-            {campaigns.map((item) => (
+            {shownCampaigns.map((item) => (
               <article key={item.id} className="lf-admin-campaign">
                 <header>
                   <div><h3>{item.name}</h3><small>{item.subject} · {item.provider}{item.offerCode ? ` · code ${item.offerCode}` : ""}</small></div>
                   <AdminStatusBadge status={item.status === "sent" ? "ok" : item.status === "cancelled" ? "unavailable" : "warning"} label={STATUS_LABEL[item.status] ?? item.status} />
                 </header>
                 <p className="lf-admin-muted">{item.audience}{item.usesVaultDetails ? " · uses Vault details" : ""}</p>
+                <p className="lf-admin-brand-line"><Icon name="verified" size={18} /> Sent as <strong>{item.brand}</strong>
+                  {item.partnerApproval === "waiting" && item.status === "awaiting_approval" ? ` · waiting for ${item.brand} to approve` : ""}
+                  {item.partnerApproval === "approved" ? ` · ${item.brand} approved` : ""}</p>
+                {item.partnerApproval === "declined" && item.partnerNote ? <p className="lf-admin-offer-message" role="status">{item.brand} declined: {item.partnerNote}</p> : null}
                 {item.status === "sent" ? (
                   <ol className="lf-admin-campaign-report" aria-label="Results">
                     <li><strong>{item.report.sent}</strong><span>Sent</span></li>
@@ -367,7 +389,7 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
                   {["draft", "awaiting_approval", "approved"].includes(item.status) ? <button type="button" className="lf-admin-row-button" disabled={busy} onClick={() => void sendTest(item)}>Send me a test</button> : null}
                   {item.status === "draft" ? <button type="button" className="lf-admin-row-button" disabled={busy} onClick={() => void act(item, "submit")}>Send for approval</button> : null}
                   <button type="button" className="lf-admin-row-button" onClick={() => void reuseDesign(item)}>Use this design again</button>
-                  {item.status === "awaiting_approval" && !item.mine ? <button type="button" className="lf-admin-row-button" disabled={busy} onClick={() => void act(item, "approve")}>Approve</button> : null}
+                  {item.status === "awaiting_approval" && !item.mine && ["not_needed", "approved"].includes(item.partnerApproval) ? <button type="button" className="lf-admin-row-button" disabled={busy} onClick={() => void act(item, "approve")}>Approve</button> : null}
                   {item.status === "awaiting_approval" && item.mine ? <span className="lf-admin-muted">Waiting for another admin to approve</span> : null}
                   {item.status === "approved" ? <button type="button" className="lf-primary-btn" disabled={busy} onClick={() => void act(item, "send")}>Send now</button> : null}
                   {["draft", "awaiting_approval", "approved"].includes(item.status) ? <button type="button" className="lf-admin-row-button" disabled={busy} onClick={() => void act(item, "cancel")}>Cancel</button> : null}
@@ -376,7 +398,7 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
               </article>
             ))}
           </div>
-        ) : <AdminEmptyState icon="campaign" title="No campaigns yet">Start one in New campaign.</AdminEmptyState>
+        ) : <AdminEmptyState icon="campaign" title="No campaigns yet">Press + to start one.</AdminEmptyState>
       ) : null}
 
       {tab === "audiences" ? (

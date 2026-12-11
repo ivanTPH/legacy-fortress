@@ -1,6 +1,7 @@
 "use client";
 
 import ShareSignupLink from "./ShareSignupLink";
+import PartnerCampaigns from "@/components/enterprise/PartnerCampaigns";
 import PartnerHelp from "@/components/enterprise/PartnerHelp";
 import { invoiceLabel, weeklyJoins } from "@/lib/enterprise/partnerOverview";
 import type { VaultMix } from "../../lib/enterprise/vaultMix";
@@ -318,7 +319,7 @@ type EnterpriseMembershipLifecycleForm = {
   reason: string;
 };
 
-type EnterpriseTab = "overview" | "organisations" | "licences" | "users" | "invitations" | "registration-links" | "adoption" | "reports" | "consent" | "renewals" | "settings" | "help";
+type EnterpriseTab = "overview" | "organisations" | "licences" | "users" | "invitations" | "registration-links" | "adoption" | "reports" | "consent" | "renewals" | "settings" | "help" | "campaigns";
 
 const EMPTY_PORTFOLIO: EnterprisePortfolio = {
   summary: {
@@ -683,6 +684,7 @@ export default function EnterpriseOperationsWorkspace() {
   // Viewing as a partner is look-only: anything that changes something is switched off.
   const can = useCallback((capability: string) => navigationCapabilities.includes(capability) && (!viewAs || !/(manage|create|edit|seats|renew|lifecycle|request)/.test(capability)), [navigationCapabilities, viewAs]);
   const TAB_COPY: Record<string, { title: string; partnerTitle?: string; description: string; partnerDescription?: string }> = {
+    campaigns: { title: "Campaigns", description: "Offers Legacy Fortress would send to your customers in your name. Approve or decline each one." },
     overview: { title: "Commercial overview", partnerTitle: "Overview", description: "Organisations, licences and invitations across the platform.", partnerDescription: "Your organisation’s seats, invitations and renewal. Clients’ Vaults stay private unless they share records with you." },
     organisations: { title: "Organisations", description: "Partner organisations, their licences and administrators. Members’ Vaults are never shown." },
     licences: { title: "Licences", partnerTitle: "Licence", description: "Seats each organisation has bought, and when they renew.", partnerDescription: "Your plan and seats. Changes are made by your Legacy Fortress account manager." },
@@ -761,6 +763,7 @@ export default function EnterpriseOperationsWorkspace() {
       {(!partnerMode || activeTab !== "overview") && portfolio.organisations.length > 1 ? <details className="lf-admin-more-filters" open={Object.values(filters).some(Boolean)}><summary>Filter by organisation, status and more</summary>{filterPanel}</details> : null}
 
       {viewAs ? <div className="lf-view-as-banner" role="status"><Icon name="visibility" size={20} /><span>You’re viewing <strong>{viewAs.name}</strong>’s Partner Portal as they see it. Look only: nothing can be changed here.</span><a href={`/admin/organisations/${viewAs.id}`} onClick={() => clearViewAs()}>Back to Admin</a></div> : !partnerMode ? <div className="lf-view-as-banner is-staff" role="note"><Icon name="info" size={20} /><span>This is the staff view of every partner. To see exactly what one partner sees, open it in Admin › Partners and choose View as partner.</span></div> : null}
+      {activeTab === "campaigns" ? <PartnerCampaigns authFetch={authFetch} /> : null}
       {activeTab === "help" ? <PartnerHelp organisationId={portfolio.organisations.length === 1 ? portfolio.organisations[0].id : null} /> : null}
       {activeTab === "overview" ? partnerMode ? renderPartnerOverview(portfolio, openPartnerTab) : renderOverview(portfolio, filteredOrganisations, filteredLicences, filteredInvitations, openPartnerTab, setFilters) : null}
       {activeTab === "organisations" ? renderOrganisations(filteredOrganisations, portfolio, orgForm, setOrgForm, runAction, async () => {
@@ -2119,7 +2122,7 @@ function organisationOptionLabel(org: EnterpriseOrganisation) {
 }
 
 function normalizeEnterpriseTab(value: string | null): EnterpriseTab | null {
-  if (value === "overview" || value === "organisations" || value === "licences" || value === "users" || value === "invitations" || value === "registration-links" || value === "adoption" || value === "reports" || value === "consent" || value === "renewals" || value === "settings" || value === "help") return value;
+  if (value === "overview" || value === "organisations" || value === "licences" || value === "users" || value === "invitations" || value === "registration-links" || value === "adoption" || value === "reports" || value === "consent" || value === "renewals" || value === "settings" || value === "help" || value === "campaigns") return value;
   return null;
 }
 
