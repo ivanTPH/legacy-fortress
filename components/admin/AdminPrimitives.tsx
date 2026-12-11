@@ -134,6 +134,35 @@ export function AdminStatStrip({ label, items }: { label: string; items: Array<{
   );
 }
 
+/**
+ * Count boxes that are also the filter (owner, 11 Dec 2026): tap "Active 37" to see those, tap it again for all.
+ * Replaces a count strip with a row of filter chips underneath that did the same job.
+ */
+export function AdminStatFilter<K extends string>({ label, items, value, onChange, allKey, allCount }: {
+  label: string;
+  items: Array<{ key: K; label: string; value: number }>;
+  value: K;
+  onChange: (key: K) => void;
+  allKey: K;
+  allCount: number;
+}) {
+  const current = items.find((item) => item.key === value);
+  return (
+    <>
+      <section className="lf-admin-stat-strip lf-admin-stat-filter" role="group" aria-label={`${label}: choose what to show`}>
+        {items.map((item) => (
+          <button key={item.key} type="button" aria-pressed={value === item.key} onClick={() => onChange(value === item.key ? allKey : item.key)}>
+            <span>{item.label}</span><strong>{item.value.toLocaleString("en-GB")}</strong>
+          </button>
+        ))}
+      </section>
+      <p className="lf-admin-stat-filter-status" role="status">
+        {current ? <>Showing <strong>{current.label.toLowerCase()}</strong> · <button type="button" className="lf-admin-link-button" onClick={() => onChange(allKey)}>Show all {allCount.toLocaleString("en-GB")}</button></> : <>Showing all {allCount.toLocaleString("en-GB")} · tap a box to narrow it down</>}
+      </p>
+    </>
+  );
+}
+
 /** Neutral note box with an icon (info, lock, shield_lock). */
 export function AdminNote({ icon = "info", children }: { icon?: string; children: ReactNode }) {
   return <p className="lf-admin-note"><Icon name={icon} size={18} /><span>{children}</span></p>;

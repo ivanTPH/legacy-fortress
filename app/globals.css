@@ -8709,3 +8709,17 @@ details.lf-wishes-guidance[open] > summary { margin-bottom: 6px; }
 /* "Add a person": the words on the left and the same black + on the right. */
 .lf-linked-people-add-row { justify-content: space-between; color: var(--lf-text-secondary) !important; font-weight: 400 !important; }
 .lf-linked-people-add-row .lf-linked-people-add-icon { order: 2; width: 48px; height: 48px; border: 0; background: var(--lf-primary-bg, #2B1B17); color: var(--lf-primary-text, #fff); }
+/* Count boxes that are the filter (owner, 11 Dec 2026). */
+.lf-admin-stat-filter > button { display: grid; gap: 4px; align-content: start; min-height: 72px; padding: 16px 20px; border: 0; border-left: 1px solid var(--lf-border); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lf-admin-stat-filter > button:first-child { border-left: 0; }
+.lf-admin-stat-filter > button[aria-pressed="true"] { background: var(--lf-primary-bg, #2B1B17); }
+.lf-admin-stat-filter > button[aria-pressed="true"] span, .lf-admin-stat-filter > button[aria-pressed="true"] strong { color: var(--lf-primary-text, #fff); }
+.lf-admin-stat-filter > button:focus-visible { outline: 2px solid var(--lf-focus); outline-offset: -3px; }
+@media (hover: hover) { .lf-admin-stat-filter > button:not([aria-pressed="true"]):hover { background: var(--lf-surface-hover, #FAF6F3); } }
+.lf-admin-stat-filter-status { margin: -4px 0 0; color: var(--lf-text-secondary); font-size: 15px; }
+.lf-admin-stat-filter-status .lf-admin-link-button { padding: 0; min-height: 32px; border: 0; background: none; color: var(--lf-link); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (max-width: 860px) {
+  .lf-admin-stat-filter > button { border-left: 0; padding: 14px 16px; }
+  .lf-admin-stat-filter > button:nth-child(even) { border-left: 1px solid var(--lf-border-subtle, #EFE7E1); }
+  .lf-admin-stat-filter > button:nth-child(n + 3) { border-top: 1px solid var(--lf-border-subtle, #EFE7E1); }
+}
