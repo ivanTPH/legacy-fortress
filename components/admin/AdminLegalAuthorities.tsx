@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import AdminDataTable, { AdminEmptyState, AdminFilterChips, AdminNote, AdminStatStrip, AdminStatusBadge } from "@/components/admin/AdminPrimitives";
+import AdminDataTable, { AdminEmptyState, AdminNote, AdminStatFilter, AdminStatusBadge } from "@/components/admin/AdminPrimitives";
 import Icon from "@/components/ui/Icon";
 import IdentityReviewCompare from "@/components/admin/IdentityReviewCompare";
 
@@ -122,18 +122,11 @@ export default function AdminLegalAuthorities({ authFetch, resourceId, capabilit
   const visible = items.filter((item) => filter === "all" || stageOf(item).key === filter);
   return <>
     {error ? <section className="lf-admin-alert" role="alert">{error}</section> : null}
-    <AdminStatStrip label="Powers of Attorney" items={[
-      { label: "To check", value: counts.to_check },
-      { label: "Confirmed, not active", value: counts.ready },
-      { label: "Active", value: counts.active },
-      { label: "Closed", value: counts.closed },
-    ]} />
-    <AdminFilterChips<Filter> label="Show" value={filter} onChange={setFilter} options={[
-      { key: "to_check", label: "To check", count: counts.to_check },
-      { key: "ready", label: "Ready to activate", count: counts.ready },
-      { key: "active", label: "Active", count: counts.active },
-      { key: "closed", label: "Closed", count: counts.closed },
-      { key: "all", label: "All" },
+    <AdminStatFilter<Filter> label="Powers of Attorney" value={filter} onChange={setFilter} allKey="all" allCount={items.length} items={[
+      { key: "to_check", label: "To check", value: counts.to_check },
+      { key: "ready", label: "Confirmed, not active", value: counts.ready },
+      { key: "active", label: "Active", value: counts.active },
+      { key: "closed", label: "Closed", value: counts.closed },
     ]} />
     <AdminDataTable<Authority>
       caption="Powers of Attorney"

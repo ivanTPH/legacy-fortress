@@ -1654,8 +1654,6 @@ function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | n
   const canVerify = capabilities.includes("verification:read");
   const canViewInvitations = capabilities.includes("support:read");
   const canSeeCustomers = capabilities.includes("users:lookup");
-  const pending = support?.counts.verificationAwaitingReview ?? verification.length;
-  const probateToReview = probate.filter((item) => PROBATE_FILTERS.find((filter) => filter.key === "review")!.matches(item)).length;
   // "Saved but not sent" is the customer's choice, not an admin decision (owner, 5 Dec 2026): a tile, not a decision.
   const readyToSend = canViewInvitations ? support?.counts.readyToSendInvitations ?? 0 : 0;
   const tiles = [
@@ -1665,8 +1663,7 @@ function renderOverview(metrics: DashboardMetric[], support: SupportSnapshot | n
   const today = [
     funnel && canSeeCustomers ? { label: "New today", value: funnel.today, href: withOrg("/admin/users?segment=today") } : null,
     funnel && canSeeCustomers ? { label: "Last 7 days", value: funnel.last7, href: withOrg("/admin/users?segment=new7") } : null,
-    canVerify ? { label: "ID checks waiting", value: pending, href: "/admin/verification" } : null,
-    canVerify ? { label: "Cases waiting", value: probateToReview, href: "/admin/probate" } : null,
+    // "ID checks waiting" and "Cases waiting" are on Home's list; not repeated here (owner, 11 Dec 2026).
   ].filter((item): item is { label: string; value: number; href: string } => item !== null);
   return (
     <div style={stackStyle} className="lf-admin-overview">

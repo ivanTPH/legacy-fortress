@@ -163,3 +163,13 @@ test("admin Home shows what needs you and four areas; the figures moved to Repor
   const home = source.slice(source.indexOf("function AdminHome("), source.indexOf("function renderOverview("));
   assert.doesNotMatch(home, /from\("(assets|documents|records)"\)/);
 });
+
+test("count boxes are the filter; no duplicate chips or repeated waiting counts (owner, 11 Dec 2026)", () => {
+  const authorities = fs.readFileSync("components/admin/AdminLegalAuthorities.tsx", "utf8");
+  const primitives = fs.readFileSync("components/admin/AdminPrimitives.tsx", "utf8");
+  const workspace = fs.readFileSync("components/admin/AdminControlPlaneWorkspace.tsx", "utf8");
+  assert.match(authorities, /<AdminStatFilter<Filter> label="Powers of Attorney"/);
+  assert.doesNotMatch(authorities, /AdminFilterChips/);
+  assert.match(primitives, /aria-pressed=\{value === item\.key\} onClick=\{\(\) => onChange\(value === item\.key \? allKey : item\.key\)\}/);
+  assert.doesNotMatch(workspace, /label: "ID checks waiting", value: pending/);
+});
