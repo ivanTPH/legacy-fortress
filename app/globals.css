@@ -8737,3 +8737,10 @@ details.lf-wishes-guidance[open] > summary { margin-bottom: 6px; }
 .lf-partner-campaign-preview > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; color: var(--lf-link); font-weight: 600; }
 .lf-partner-campaign-preview iframe { width: 100%; min-height: 520px; border: 1px solid var(--lf-border); border-radius: 12px; background: #fff; }
 .lf-partner-campaign-decline { display: grid; gap: 8px; }
+/* Partner Home (owner, 11 Dec 2026). */
+.lf-partner-home .lf-admin-home-row, .lf-partner-home .lf-admin-home-area { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; }
+.lf-partner-home .lf-admin-home-list .lf-admin-home-row { background: transparent; }
+.lf-partner-usage-bar { display: block; height: 8px; margin-top: 6px; border-radius: 999px; background: var(--lf-surface-muted, #F3ECE6); overflow: hidden; }
+.lf-partner-usage-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--lf-status-success-text, #23663a); }
+.lf-partner-usage-bar.is-warning > span { background: var(--lf-status-warning-text, #7A5200); }
+.lf-partner-usage-bar.is-critical > span { background: var(--lf-status-danger-text, #8f2d2d); }

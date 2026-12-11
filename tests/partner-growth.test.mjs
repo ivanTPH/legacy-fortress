@@ -30,7 +30,9 @@ test("rows are classified by kind only", () => {
 
 test("partner overview: registrations against the licence with 80% and 95% warnings; QR code and email; get started", () => {
   const ui = fs.readFileSync("components/enterprise/EnterpriseOperationsWorkspace.tsx", "utf8");
-  assert.match(ui, /share >= 95 \? "is-critical" : share >= 80 \? "is-warning"/);
+  // Partner Home (11 Dec 2026): the usage bar sits in the summary card with the same warnings.
+  assert.match(ui, /share >= 95 \? " is-critical" : share >= 80 \? " is-warning"/);
+  assert.match(ui, /<PartnerHome portfolio=\{portfolio\}/);
   assert.match(ui, /<PartnerGetStarted portfolio=\{portfolio\}/);
   assert.match(ui, /<ShareSignupLink /);
   const share = fs.readFileSync("components/enterprise/ShareSignupLink.tsx", "utf8");

@@ -167,7 +167,9 @@ export default function AdminWorkspaceShell({
         .filter((item) => currentRoute.startsWith(`${item.href.split("?")[0]}/`))
         .sort((a, b) => b.href.length - a.href.length)[0]
     : undefined;
-  const preferredTabs = isPartner || isInternalEnterprise ? ["enterprise-overview", "enterprise-users", "enterprise-invitations"]
+  // Partner phone tabs (owner, 11 Dec 2026): Home, Members, Campaigns, Reports, then Menu.
+  const preferredTabs = isPartner ? ["enterprise-overview", "enterprise-users", "enterprise-campaigns", "enterprise-reports"]
+    : isInternalEnterprise ? ["enterprise-overview", "enterprise-users", "enterprise-invitations"]
     : adminRole === "support_agent" ? ["inbox", "users", "invitations"]
     : adminRole === "probate_reviewer" ? ["overview", "probate", "verification"]
     : adminRole === "enterprise_admin" ? ["overview", "organisations", "audit"]

@@ -29,7 +29,7 @@ test("partner menu: plain words, no Organisations list, same capability checks",
   const partner = labelPartnerNavigation(filterAdminNavigation(ENTERPRISE_ADMIN_NAVIGATION, all));
   const labels = partner[0].items.map((item) => item.label);
   assert.ok(!partner[0].items.some((item) => item.key === "enterprise-organisations"));
-  assert.deepEqual(labels.slice(0, 3), ["Overview", "Members", "Sign-up link"]);
+  assert.deepEqual(labels.slice(0, 4), ["Home", "Members", "Sign-up link", "Campaigns"]); // Home and Campaigns (owner, 11 Dec 2026)
   assert.ok(labels.includes("Licence and invoice"));
 });
 
