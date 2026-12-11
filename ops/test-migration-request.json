@@ -1,10 +1,10 @@
 {
-  "approvedBy": "Ivan (owner), 11 Dec 2026 22:09: \"Approved database amend\" – campaign brand and partner approval a22718b6…acdd1fbf83",
+  "approvedBy": "Ivan (owner), 11 Dec 2026 23:10: \"Approve the security fix\" – documents link only to own records 6c811d48…08264da11e8",
   "mode": "apply",
-  "attempt": 46,
+  "attempt": 47,
   "files": [
-    { "file": "20261211200000_campaign_brand_partner_approval.sql",
-      "sha256": "a22718b6c476fb459507dd7009d5e5cb695760d7893659bc216809acdd1fbf83"
+    { "file": "20261211230000_documents_link_only_to_own_records.sql",
+      "sha256": "6c811d48e2740216cffd5dd46c5289fc07cae264f77386bbe6ff708264da11e8"
     }
   ]
 }
