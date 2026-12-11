@@ -48,17 +48,17 @@ try {
 
   // ---- Owner B's Vault ----
   const record = await fixture("record", () => admin.from("records").insert({ owner_user_id: ownerB.id, section_key: "financial", category_key: "bank", title: `${marker} B bank` }).select("id").single());
-  const recordFilePath = `${ownerB.id}/${marker}-record.png`;
+  const recordFilePath = `users/${ownerB.id}/${marker}-record.png`;
   await upload(admin, recordFilePath);
   const attachment = record ? await fixture("attachment", () => admin.from("attachments").insert({ record_id: record.id, owner_user_id: ownerB.id, storage_bucket: "vault-docs", storage_path: recordFilePath, file_name: `${marker}-record.png`, mime_type: "image/png", size_bytes: PNG.length }).select("id").single()) : null;
 
   const possession = await fixture("possession", () => admin.from("assets").insert({ organisation_id: b.organisationId, wallet_id: b.walletId, owner_user_id: ownerB.id, section_key: "personal", category_key: "possessions", title: `${marker} B watch`, metadata_json: { estimated_value: 1500 } }).select("id").single());
-  const docPath = `${ownerB.id}/${marker}-document.png`;
+  const docPath = `users/${ownerB.id}/${marker}-document.png`;
   await upload(admin, docPath);
   const document = possession ? await fixture("document", () => admin.from("documents").insert({ organisation_id: b.organisationId, wallet_id: b.walletId, asset_id: possession.id, owner_user_id: ownerB.id, storage_bucket: "vault-docs", storage_path: docPath, file_name: `${marker}-document.png`, mime_type: "image/png", size_bytes: PNG.length, document_kind: "document" }).select("id").single()) : null;
 
   const pet = await fixture("pet", () => admin.from("assets").insert({ organisation_id: b.organisationId, wallet_id: b.walletId, owner_user_id: ownerB.id, section_key: "personal", category_key: "pets", title: `${marker} B pet`, metadata_json: { pet_type: "dog" } }).select("id").single());
-  const photoPath = `${ownerB.id}/${marker}-pet-photo.png`;
+  const photoPath = `users/${ownerB.id}/${marker}-pet-photo.png`;
   await upload(admin, photoPath);
   const photo = pet ? await fixture("pet photo", () => admin.from("documents").insert({ organisation_id: b.organisationId, wallet_id: b.walletId, asset_id: pet.id, owner_user_id: ownerB.id, storage_bucket: "vault-docs", storage_path: photoPath, file_name: `${marker}-pet.png`, mime_type: "image/png", size_bytes: PNG.length, document_kind: "photo" }).select("id").single()) : null;
 
@@ -93,7 +93,9 @@ try {
   // ---- Forging: A cannot create rows in B's name or in B's Vault ----
   assertion(assertions, "A cannot add a record in B's name", denied(await A.from("records").insert({ owner_user_id: ownerB.id, section_key: "financial", category_key: "bank", title: `${marker} forged` }).select("id").maybeSingle()));
   assertion(assertions, "A cannot add a possession to B's Vault", denied(await A.from("assets").insert({ organisation_id: b.organisationId, wallet_id: b.walletId, owner_user_id: ownerB.id, section_key: "personal", category_key: "possessions", title: `${marker} forged` }).select("id").maybeSingle()));
-  if (possession) assertion(assertions, "A cannot attach a document to B's possession", denied(await A.from("documents").insert({ organisation_id: b.organisationId, wallet_id: b.walletId, asset_id: possession.id, owner_user_id: ownerA.id, storage_bucket: "vault-docs", storage_path: `${ownerA.id}/${marker}-x.png`, file_name: "x.png", mime_type: "image/png", size_bytes: 1 }).select("id").maybeSingle()));
+  if (possession) assertion(assertions, "A cannot attach a document to B's possession", denied(await A.from("documents").insert({ organisation_id: b.organisationId, wallet_id: b.walletId, asset_id: possession.id, owner_user_id: ownerA.id, storage_bucket: "vault-docs", storage_path: `users/${ownerA.id}/${marker}-x.png`, file_name: "x.png", mime_type: "image/png", size_bytes: 1 }).select("id").maybeSingle()));
+  if (record) assertion(assertions, "A cannot attach a file to B's bank record", denied(await A.from("attachments").insert({ record_id: record.id, owner_user_id: ownerA.id, storage_bucket: "vault-docs", storage_path: `users/${ownerA.id}/${marker}-y.png`, file_name: "y.png", mime_type: "image/png", size_bytes: 1 }).select("id").maybeSingle()));
+  assertion(assertions, "A cannot file a document in B's wallet", denied(await A.from("documents").insert({ organisation_id: b.organisationId, wallet_id: b.walletId, owner_user_id: ownerA.id, storage_bucket: "vault-docs", storage_path: `users/${ownerA.id}/${marker}-z.png`, file_name: "z.png", mime_type: "image/png", size_bytes: 1 }).select("id").maybeSingle()));
   assertion(assertions, "A cannot add a person to B's people", denied(await A.from("contacts").insert({ owner_user_id: ownerB.id, full_name: `${marker} forged`, email: `${marker}-f@example.test`, email_normalized: `${marker}-f@example.test`, contact_role: "executor" }).select("id").maybeSingle()));
 
   // ---- Files: no link, no download, no listing, no upload into or removal from B's folder ----
@@ -102,11 +104,11 @@ try {
     const download = await A.storage.from("vault-docs").download(path);
     assertion(assertions, `A cannot download B's ${label}`, Boolean(download.error) || !download.data);
   }
-  const listing = await A.storage.from("vault-docs").list(ownerB.id);
+  const listing = await A.storage.from("vault-docs").list(`users/${ownerB.id}`);
   assertion(assertions, "A cannot list B's files", Boolean(listing.error) || (listing.data ?? []).length === 0);
-  const plant = await A.storage.from("vault-docs").upload(`${ownerB.id}/${marker}-planted.png`, PNG, { contentType: "image/png" });
+  const plant = await A.storage.from("vault-docs").upload(`users/${ownerB.id}/${marker}-planted.png`, PNG, { contentType: "image/png" });
   assertion(assertions, "A cannot put a file in B's folder", Boolean(plant.error));
-  if (!plant.error) storage.push({ bucket: "vault-docs", path: `${ownerB.id}/${marker}-planted.png` });
+  if (!plant.error) storage.push({ bucket: "vault-docs", path: `users/${ownerB.id}/${marker}-planted.png` });
   await A.storage.from("vault-docs").remove([docPath]);
   const stillThere = await admin.storage.from("vault-docs").download(docPath);
   assertion(assertions, "A cannot remove B's document file", !stillThere.error && Boolean(stillThere.data));
