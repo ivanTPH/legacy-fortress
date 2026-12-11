@@ -21,4 +21,7 @@ test("the test covers rows, files, forging, signed-out access and the app's own 
   assert.match(script, /const failures = await cleanup\(admin, users, storage\)/);
   // Synthetic users only, TEST only (the shared fixtures refuse anything else).
   assert.match(script, /createSyntheticUser\(admin, "xacct-a"\)/);
+  // Sessions are confirmed devices, so a refusal comes from the ownership rules, not the new-device check.
+  assert.match(script, /A's session is confirmed and can read A's own Vault/);
+  assert.match(script, /await removeRows\(admin, users\)/);
 });
