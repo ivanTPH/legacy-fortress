@@ -16,6 +16,42 @@ let cleanupStatus = "not-run";
 const fixtureNotes = [];
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9WlH0wAAAABJRU5ErkJggg==", "base64");
 
+/**
+ * Sign in and confirm the device, as a real owner would on their own phone. Without this the new-device check
+ * refuses everything (even the owner's own data), and the test would prove nothing about who owns what.
+ */
+async function trustedSignIn(admin, anon, user) {
+  const session = await signIn(anon, user);
+  const jwt = (await session.client.auth.getSession()).data.session?.access_token ?? "";
+  const claims = JSON.parse(Buffer.from(jwt.split(".")[1] ?? "", "base64url").toString("utf8") || "{}");
+  if (!claims.session_id) throw new Error("TEST-ENVIRONMENT DEFECT: no session id to confirm");
+  const trusted = await admin.from("trusted_sessions").upsert({ session_id: claims.session_id, user_id: user.id, method: "remembered_device" }, { onConflict: "session_id" });
+  if (trusted.error) throw new Error(`TEST-ENVIRONMENT DEFECT: device confirmation failed: ${trusted.error.message}`);
+  return session;
+}
+
+/** Remove the owners' rows before the owners, so nothing is left behind on TEST. */
+async function removeRows(admin, ownerIds) {
+  if (!ownerIds.length) return;
+  for (const [table, column] of [["documents", "owner_user_id"], ["attachments", "owner_user_id"], ["assets", "owner_user_id"], ["records", "owner_user_id"], ["contacts", "owner_user_id"], ["section_entries", "user_id"], ["contact_invitations", "owner_user_id"], ["user_profiles", "user_id"], ["trusted_sessions", "user_id"], ["wallets", "owner_user_id"], ["organisations", "owner_user_id"]]) {
+    await admin.from(table).delete().in(column, ownerIds);
+  }
+}
+
+/** Earlier runs that stopped part-way: remove their synthetic owners too (only phase6-hosted-*-xacct-a/b@example.test). */
+async function sweepEarlierRuns(admin) {
+  const stale = [];
+  for (let page = 1; page <= 20; page += 1) {
+    const list = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    const batch = list.data?.users ?? [];
+    for (const user of batch) if (/^phase6-hosted-.*-xacct-[ab]@example\.test$/.test(String(user.email ?? "")) && Date.parse(user.created_at) < Date.now() - 10 * 60 * 1000) stale.push(user.id);
+    if (batch.length < 200) break;
+  }
+  if (!stale.length) return;
+  await removeRows(admin, stale);
+  for (const id of stale) await admin.auth.admin.deleteUser(id);
+}
+
 /** Create a fixture; if the schema refuses it, note that rather than pretending the check ran. */
 async function fixture(name, run) {
   const result = await run();
@@ -40,6 +76,7 @@ async function rowIsSealed(admin, clientA, table, id, column, label) {
 
 try {
   const { admin, anon } = clients();
+  await sweepEarlierRuns(admin).catch(() => null);
   const ownerA = await createSyntheticUser(admin, "xacct-a");
   const ownerB = await createSyntheticUser(admin, "xacct-b");
   users.push(ownerA.id, ownerB.id);
@@ -67,8 +104,11 @@ try {
   const invitation = await fixture("invitation", () => admin.from("contact_invitations").insert({ owner_user_id: ownerB.id, contact_name: `${marker} B invitee`, contact_email: `${marker}-bi@example.test`, assigned_role: "executor" }).select("id").single());
   const profile = await fixture("profile", () => admin.from("user_profiles").upsert({ user_id: ownerB.id, display_name: `${marker} B name`, notification_email: `${marker}-bn@example.test` }, { onConflict: "user_id" }).select("id").single());
 
-  const sessionA = await signIn(anon, ownerA);
+  const sessionA = await trustedSignIn(admin, anon, ownerA);
   const A = sessionA.client;
+  // A must be able to read its own things, or a refusal below could just be the device check talking.
+  const ownA = await A.from("wallets").select("id").eq("owner_user_id", ownerA.id);
+  assertion(assertions, "A's session is confirmed and can read A's own Vault", !ownA.error && (ownA.data ?? []).length > 0);
 
   // ---- Rows, by ID: read, change, delete ----
   if (record) await rowIsSealed(admin, A, "records", record.id, "title", "B's bank record");
@@ -126,12 +166,13 @@ try {
   assertion(assertions, "App API (payment health) shows A none of B's", health.status !== 0 && !health.text.includes(ownerB.id), { status: health.status });
 
   // ---- Fair test: B can still see their own things ----
-  const sessionB = await signIn(anon, ownerB);
+  const sessionB = await trustedSignIn(admin, anon, ownerB);
   if (pet) assertion(assertions, "B can still read their own pet", !denied(await sessionB.client.from("assets").select("id").eq("id", pet.id).maybeSingle()));
   if (photo) assertion(assertions, "B can still get a link to their own pet photo", !denied(await sessionB.client.storage.from("vault-docs").createSignedUrl(photoPath, 60)));
   assertion(assertions, "Every fixture was created (so every check above ran)", fixtureNotes.length === 0, { notes: fixtureNotes });
 } finally {
   const { admin } = clients();
+  await removeRows(admin, users).catch(() => null);
   const failures = await cleanup(admin, users, storage);
   cleanupStatus = failures.length ? `FAIL: ${failures.join("; ")}` : "PASS";
   finish("hosted-cross-account-isolation", assertions, cleanupStatus);
