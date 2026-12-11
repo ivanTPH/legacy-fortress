@@ -225,11 +225,11 @@ export default function AdminOffers({ authFetch }: { authFetch: AuthFetch }) {
           <small>Sent in the brand of whoever the customers belong to: a partner&apos;s customers get their partner&apos;s brand (and the partner approves), direct customers get Legacy Fortress.</small></div>
         {tab === "new" ? null : <button type="button" className="lf-round-add lf-v52-category-add" aria-label="New campaign" onClick={() => { setTab("new"); setStep(1); }}><Icon name="add" size={22} /></button>}
       </section>
-      <nav className="lf-admin-offers-links" aria-label="Campaign tools">
+      <div className="lf-admin-offers-links" role="tablist" aria-label="Campaign tools">
         {([["campaigns", "Campaigns"], ["new", "New campaign"], ["audiences", "Saved audiences"], ["providers", "Providers"]] as Array<[Tab, string]>).map(([key, label]) => (
-          <button key={key} type="button" aria-current={tab === key ? "page" : undefined} onClick={() => setTab(key)}>{label}{key === "campaigns" && waiting ? ` (${waiting} to approve)` : ""}</button>
+          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}{key === "campaigns" && waiting ? ` (${waiting} to approve)` : ""}</button>
         ))}
-      </nav>
+      </div>
       {!available ? <p className="lf-admin-offer-message" role="status">Campaigns aren&apos;t switched on yet on this site (the database change is waiting for approval). You can still count audiences.</p> : null}
       {message ? <p role="status" className="lf-admin-offer-message">{message}</p> : null}
       {confirming ? (
