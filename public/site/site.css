@@ -169,3 +169,47 @@ img{max-width:100%}
   .lf-legal-table > .lf-legal-table-head { display: none; }
   .lf-legal-table [role="cell"]:last-child { color: #6B5F5A; font-size: 14px; }
 }
+/* Journey and partner guide pages (12 Dec 2026). */
+.j-hero{max-width:900px;margin:0 auto;padding:80px 24px 32px;text-align:center}
+.j-eyebrow{margin:0 0 12px;font-weight:600;color:#7A3D27;letter-spacing:.02em}
+.j-hero h1{margin:0;font-family:'Newsreader',Georgia,serif;font-weight:500;font-size:52px;line-height:1.1;color:#2B1714}
+.j-lead{margin:20px auto 0;font-size:20px;line-height:1.55;color:#4A3F3A;max-width:720px}
+.j-lead-sm{margin:0 0 20px;font-size:18px;color:#4A3F3A}
+.j-wrap{max-width:1040px;margin:0 auto;padding:40px 24px}
+.j-h2{margin:0 0 24px;font-family:'Newsreader',Georgia,serif;font-weight:500;font-size:38px;line-height:1.15;color:#2B1714}
+.j-stones{list-style:none;margin:0;padding:0;display:grid;gap:18px;counter-reset:stone}
+.j-stone{position:relative;background:#FFFFFF;border:1px solid #EBE4DE;border-radius:22px;padding:24px 24px 24px 24px}
+.j-stone-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.j-stone-head h3{margin:0;font-size:21px;line-height:1.3;color:#1F1715}
+.j-stone-head .ms{font-size:26px;color:#7A3D27}
+.j-num{display:inline-grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:#2B1714;color:#FFFFFF;font-weight:700;font-size:15px}
+.j-sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:14px}
+.j-side{border-radius:16px;padding:14px 18px}
+.j-in{background:#F7F1EC;border:1px solid #EADCD2}
+.j-out{background:#FFFFFF;border:1px dashed #D9CFC7}
+.j-label{margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7A3D27}
+.j-out .j-label{color:#6B5F5A}
+.j-side ul{margin:0;padding-left:18px;display:grid;gap:6px;line-height:1.5;color:#2B1714}
+.j-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:18px}
+.j-card{background:#FFFFFF;border:1px solid #EBE4DE;border-radius:20px;padding:24px}
+.j-card .ms{font-size:28px;color:#7A3D27}
+.j-card h3{margin:10px 0 6px;font-size:20px}
+.j-card p{margin:0;line-height:1.55;color:#4A3F3A}
+.j-table-wrap{overflow-x:auto;background:#FFFFFF;border:1px solid #EBE4DE;border-radius:20px}
+.j-table{width:100%;min-width:640px;border-collapse:collapse;font-size:16px;line-height:1.5}
+.j-table th,.j-table td{padding:14px 18px;border-bottom:1px solid #F3ECE7;text-align:left;vertical-align:top}
+.j-table thead th{background:#F7F4F1;font-size:14px;color:#6B5F5A}
+.j-table tbody th{font-weight:600;width:20%}
+.j-table tr:last-child th,.j-table tr:last-child td{border-bottom:0}
+.j-steps{margin:0;padding-left:22px;display:grid;gap:12px;font-size:17px;line-height:1.55;color:#2B1714}
+.j-note{margin:18px 0 0;color:#6B5F5A}
+.j-cta{text-align:center;padding-bottom:96px}
+.j-cta h2{margin:0;font-family:'Newsreader',Georgia,serif;font-weight:500;font-size:40px;color:#2B1714}
+.j-cta p{margin:12px 0 0;font-size:18px;color:#4A3F3A}
+.j-btn{display:inline-block;margin-top:24px;background:#2B1714;color:#FFFFFF;text-decoration:none;font-weight:600;padding:16px 30px;border-radius:12px;font-size:18px}
+.j-btn:focus-visible,.j-table a:focus-visible{outline:3px solid #2B1714;outline-offset:3px}
+@media (max-width:640px){.j-hero{padding-top:48px}.j-hero h1{font-size:36px}.j-h2{font-size:30px}.j-stone{padding:18px}}
+.pg-text{margin:0;line-height:1.55;color:#4A3F3A}
+.pg-faq{border-top:1px solid #E3DAD3;padding:20px 0}
+.pg-faq summary{font-weight:600;font-size:18px;cursor:pointer}
+.pg-faq p{margin:12px 0 0;color:#4A3F3A;line-height:1.55}

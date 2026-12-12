@@ -86,3 +86,21 @@ export async function loadEnquiries(client: SupabaseClient, since: string): Prom
     }));
   } catch { return []; }
 }
+
+/**
+ * Thank-you email to the person who registered interest (12 Dec 2026), with the partner guide. Says nothing they
+ * didn't tell us; best effort, never blocks the enquiry. Uses only the address they typed into the form.
+ */
+export function renderEnquiryThanks(siteUrl: string) {
+  const guide = `${siteUrl.replace(/\/$/, "")}/partners/guide`;
+  const lines = [
+    "Thank you for your interest in becoming a Legacy Fortress partner.",
+    "A member of our partnerships team will contact you within 2 working days to arrange your demo or set up your organisation and licence.",
+    "While you wait, our partner guide explains what your clients get, what your team sees, and how we get you started.",
+  ];
+  return {
+    subject: "Your Legacy Fortress partner enquiry",
+    text: [...lines, `Read the partner guide: ${guide}`, "If you have any questions in the meantime, reply to this email."].join("\n\n"),
+    html: `${lines.map((line) => `<p>${line}</p>`).join("")}<p><a href="${guide}">Read the partner guide</a></p><p>If you have any questions in the meantime, reply to this email.</p>`,
+  };
+}
