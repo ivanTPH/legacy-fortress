@@ -685,7 +685,7 @@ export default function EnterpriseOperationsWorkspace() {
   const can = useCallback((capability: string) => navigationCapabilities.includes(capability) && (!viewAs || !/(manage|create|edit|seats|renew|lifecycle|request)/.test(capability)), [navigationCapabilities, viewAs]);
   const TAB_COPY: Record<string, { title: string; partnerTitle?: string; description: string; partnerDescription?: string }> = {
     campaigns: { title: "Campaigns", description: "Offers Legacy Fortress would send to your customers in your name. Approve or decline each one." },
-    overview: { title: "Commercial overview", partnerTitle: "Overview", description: "Organisations, licences and invitations across the platform.", partnerDescription: "Your organisation’s seats, invitations and renewal. Clients’ Vaults stay private unless they share records with you." },
+    overview: { title: "Commercial overview", partnerTitle: "Home", description: "Organisations, licences and invitations across the platform.", partnerDescription: "What needs you today. Clients’ Vaults stay private unless they share records with you." },
     organisations: { title: "Organisations", description: "Partner organisations, their licences and administrators. Members’ Vaults are never shown." },
     licences: { title: "Licences", partnerTitle: "Licence", description: "Seats each organisation has bought, and when they renew.", partnerDescription: "Your plan and seats. Changes are made by your Legacy Fortress account manager." },
     users: { title: "Users & seats", partnerTitle: "Team & seats", description: "Everyone using an organisation seat. Removing someone frees the seat; it never deletes their own Vault.", partnerDescription: "People in your organisation and the seats they use." },

@@ -871,6 +871,16 @@ test("accessibility: main pages on a phone (axe, WCAG 2.1 AA)", async ({ browser
   await check(users[2].email, "/dashboard", ["/dashboard", "/finances", "/finances/bank", "/funeral-wishes", "/personal/pets", "/personal/wishes", "/legal", "/people-access", "/account/security", "/notifications"], "vault");
   await check(users[0].email, "/admin", ["/admin", "/admin/reports", "/admin/users", "/admin/offers", "/admin/authorities", "/admin/probate", "/admin/inbox"], "admin");
   await check(users[1].email, "/enterprise", ["/enterprise", "/enterprise?tab=users", "/enterprise?tab=campaigns", "/enterprise?tab=reports"], "partner");
+  // Laptop screenshots of the main Vault pages (owner, 12 Dec 2026: desktop consistency review).
+  const desk = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  await signIn(desk, users[2].email, "/dashboard");
+  for (const path of ["/dashboard", "/finances", "/finances/bank", "/property", "/funeral-wishes", "/personal/pets", "/personal/wishes", "/legal", "/people-access", "/account/security", "/notifications"]) {
+    await desk.goto(`${BASE_URL}${path}`, { waitUntil: "domcontentloaded" }).catch(() => null);
+    await desk.waitForTimeout(3500);
+    const shot = await desk.screenshot({ type: "jpeg", quality: 55, scale: "css" }).catch(() => null);
+    if (shot) console.log(`Phone-shot: desk-vault${path.replace(/[^a-z0-9]+/gi, "-")} ${shot.toString("base64")}`);
+  }
+  await desk.context().close();
   console.log(`A11y-summary: ${JSON.stringify(totals)}`);
   expect(critical, `critical accessibility problems: ${critical.join(", ")}`).toEqual([]);
 });
