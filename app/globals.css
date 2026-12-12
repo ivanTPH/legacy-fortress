@@ -7905,6 +7905,7 @@ html:not([data-lf-icons-ready="true"]) .lf-icon { color: transparent !important;
 .lf-idv-needs li { display: flex; gap: 10px; align-items: center; }
 .lf-idv-note { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--lf-surface-subtle, var(--lf-surface-page)); color: var(--lf-text-secondary); font-size: 14px; }
 .lf-idv-consent { display: flex; gap: 10px; align-items: flex-start; }
+.lf-idv-consent input[type=checkbox] { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: #2B1714; }
 .lf-idv-doc-types { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
 .lf-idv-doc-types legend { font-weight: 700; margin-bottom: 6px; }
 .lf-idv-doc-types label { display: flex; gap: 10px; align-items: center; min-height: 48px; padding: 0 12px; border: 1px solid var(--lf-border); border-radius: 10px; cursor: pointer; }
@@ -8300,6 +8301,8 @@ a.lf-pp-item:hover { background: var(--lf-interaction-hover, #F6EFEA); }
 .lf-admin-inbox-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; font-size: 15px; }
 .lf-admin-inbox-link { min-height: 36px; padding: 0; border: 0; background: transparent; color: var(--lf-link); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .lf-admin-inbox-filters { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+/* On a laptop every filter shows: the row wraps instead of hiding the last ones off the edge (12 Dec 2026). */
+@media (min-width: 821px) { .lf-admin-inbox-filters { flex-wrap: wrap; overflow-x: visible; } }
 .lf-admin-inbox-filters button { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 0 12px; border: 1px solid var(--lf-border); border-radius: 999px; background: var(--lf-surface-card); color: var(--lf-text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .lf-admin-inbox-filters button[aria-pressed="true"] { background: var(--lf-primary-bg); border-color: var(--lf-primary-bg); color: var(--lf-primary-text); }
 .lf-admin-inbox-count { opacity: 0.75; font-weight: 500; }
@@ -8465,7 +8468,7 @@ a.lf-pp-item:hover { background: var(--lf-interaction-hover, #F6EFEA); }
 @media (max-width: 900px) { .lf-pb-grid { grid-template-columns: 1fr; } }
 .lf-pb-form, .lf-pb-preview, .lf-pb-links, .lf-pb-report, .lf-pb-move { border: 1px solid var(--lf-border, #e6ddd5); border-radius: 12px; padding: 16px; display: grid; gap: 12px; align-content: start; }
 .lf-pb-field { display: grid; gap: 6px; font-weight: 600; border: 0; padding: 0; margin: 0; }
-.lf-pb-field input, .lf-pb-field select, .lf-pb-field textarea { min-height: 40px; font: inherit; font-weight: 400; border: 1px solid var(--lf-border-control, #d9cfc7); border-radius: 8px; padding: 6px 10px; }
+.lf-pb-field input:not([type=checkbox]):not([type=radio]), .lf-pb-field select, .lf-pb-field textarea { min-height: 40px; font: inherit; font-weight: 400; border: 1px solid var(--lf-border-control, #d9cfc7); border-radius: 8px; padding: 6px 10px; }
 .lf-pb-field small { font-weight: 400; color: var(--lf-text-secondary, #6b5f58); }
 .lf-pb-partner { max-width: 360px; }
 .lf-pb-logo { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-weight: 400; }

@@ -423,8 +423,13 @@ async function layoutProblems(page: Page) {
     const visible = (element: Element) => {
       const rect = element.getBoundingClientRect();
       const style = getComputedStyle(element);
-      return rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) > 0.05;
+      // checkVisibility also catches content inside a closed <details> (for example "More filters").
+      const shown = typeof (element as HTMLElement).checkVisibility === "function" ? (element as HTMLElement).checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true }) : true;
+      return shown && rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) > 0.05;
     };
+    // Inside a sideways-scrolling strip (phone-style chip rows, wide tables), being past the edge is by design.
+    const scrolls = (element: Element) => { for (let node = element.parentElement; node; node = node.parentElement) { const x = getComputedStyle(node).overflowX; if (x === "auto" || x === "scroll") return true; } return false; };
+    const iconText = (element: Element | null) => Boolean(element?.closest(".lf-icon, .material-symbols-rounded, .material-symbols-outlined, [aria-hidden='true']"));
     const root = document.querySelector(".lf-admin-shell-content, .lf-main-content, main") ?? document.body;
     const width = document.documentElement.clientWidth;
     // 1. Tick boxes and round choices sit beside their own words.
@@ -436,7 +441,7 @@ async function layoutProblems(page: Page) {
       range.selectNodeContents(label);
       const words = Array.from(range.getClientRects()).filter((rect) => rect.width > 2 && !(rect.left >= box.left - 1 && rect.right <= box.right + 1 && rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1));
       if (!words.length) continue;
-      const first = words.reduce((a, b) => (a.left < b.left ? a : b));
+      const first = words.reduce((a, b) => (a.top < b.top - 2 || (Math.abs(a.top - b.top) <= 2 && a.left < b.left) ? a : b));
       const gap = first.left - box.right;
       if (box.width > 44 || gap > 40 || gap < -2 || Math.abs((first.top + first.bottom) / 2 - (box.top + box.bottom) / 2) > 24) problems.push(`tick box apart from its words: ${name(label)} box=${Math.round(box.width)}x${Math.round(box.height)} gap=${Math.round(gap)}`);
     }
@@ -445,7 +450,7 @@ async function layoutProblems(page: Page) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const texts: Array<{ node: Text; rects: DOMRect[] }> = [];
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!(node.textContent ?? "").trim() || !node.parentElement || !visible(node.parentElement)) continue;
+      if (!(node.textContent ?? "").trim() || !node.parentElement || !visible(node.parentElement) || iconText(node.parentElement)) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
       texts.push({ node: node as Text, rects: Array.from(range.getClientRects()) });
@@ -456,7 +461,6 @@ async function layoutProblems(page: Page) {
         if (control.contains(text.node) || text.node.parentElement?.closest("label")?.contains(control) && control instanceof HTMLInputElement && (control.type === "checkbox" || control.type === "radio")) continue;
         const hit = text.rects.find((rect) => Math.min(rect.right, box.right) - Math.max(rect.left, box.left) > 6 && Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top) > 6);
         if (hit && getComputedStyle(text.node.parentElement as Element).position !== "absolute") {
-          // Only real collisions: the topmost thing at the overlap must be one of the two.
           problems.push(`words over a control: ${name(text.node.parentElement as Element)} over ${name(control)}`);
           break;
         }
@@ -465,7 +469,7 @@ async function layoutProblems(page: Page) {
     }
     // 3. Anything sticking out of its card or the window.
     for (const element of Array.from(root.querySelectorAll("*"))) {
-      if (!visible(element)) continue;
+      if (!visible(element) || scrolls(element)) continue;
       const rect = element.getBoundingClientRect();
       if (rect.right > width + 1 && getComputedStyle(element).position !== "fixed") { problems.push(`past the window edge: ${name(element)} right=${Math.round(rect.right)}`); continue; }
       const card = element.parentElement?.closest("section, article, fieldset, form, [class*='card'], [class*='panel']");
@@ -533,6 +537,7 @@ test("desktop: layout check on all three logins (Chrome and Safari engine)", asy
   await safari?.close();
   console.log(`Desk-layout-summary: ${found.length} page(s) with problems`);
   for (const line of found) console.log(`Desk-layout-found: ${line}`);
+  expect(found, "desktop layout problems (see Desk-layout lines and desk- pictures)").toEqual([]);
 });
 
 // iPhone-like page (mobile layout viewport + touch) so pages widen the way Safari does.

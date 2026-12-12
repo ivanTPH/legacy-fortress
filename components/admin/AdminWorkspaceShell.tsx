@@ -553,7 +553,7 @@ const adminShellCss = `
     padding: 10px;
     vertical-align: top;
   }
-  .lf-admin-shell-content input,
+  .lf-admin-shell-content input:not([type=checkbox]):not([type=radio]),
   .lf-admin-shell-content select,
   .lf-admin-shell-content textarea {
     appearance: auto;
@@ -568,14 +568,26 @@ const adminShellCss = `
   .lf-admin-shell-content textarea {
     min-height: 96px;
   }
-  .lf-admin-shell-content input:focus,
+  /* Tick boxes and round choices keep their own small size next to their words (owner, 12 Dec 2026: on desktop
+     they were stretched to the full width and pulled away from their labels). */
+  .lf-admin-shell-content input:is([type=checkbox], [type=radio]) {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    accent-color: #2B1714;
+  }
+  .lf-admin-shell-content input:not([type=checkbox]):not([type=radio]):focus,
   .lf-admin-shell-content select:focus,
   .lf-admin-shell-content textarea:focus {
     border-color: var(--lf-focus);
     box-shadow: 0 0 0 3px rgba(37, 99, 235, .18);
     outline: none;
   }
-  .lf-admin-shell-content input:disabled,
+  .lf-admin-shell-content input:not([type=checkbox]):not([type=radio]):disabled,
   .lf-admin-shell-content select:disabled,
   .lf-admin-shell-content textarea:disabled {
     background: #f1f5f9;
@@ -586,7 +598,7 @@ const adminShellCss = `
     overflow-wrap: normal;
     word-break: normal;
   }
-  .lf-admin-shell-content input,
+  .lf-admin-shell-content input:not([type=checkbox]):not([type=radio]),
   .lf-admin-shell-content select,
   .lf-admin-shell-content textarea,
   .lf-admin-shell-content button {
