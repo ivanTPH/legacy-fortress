@@ -27,7 +27,7 @@ test("terms cover consumer cancellation, renewals, lapse, access rules and not-a
     const label = prices.match(new RegExp(`${key}: "([^"]+)"`))[1];
     assert.ok(terms.includes(label), `terms show the current price: ${label}`);
   }
-  for (const must of [/14 days/, /renews automatically/, /reminder before each renewal/, /Consumer Rights Act 2015/, /read-only/, /doesn’t, by itself, give anyone access/, /not legal, financial or tax advice/i, /is not a Will/, /registered lasting power of attorney/, /England and Wales/]) {
+  for (const must of [/14 days/, /renews automatically/, /reminder before each renewal/, /Consumer Rights Act 2015/, /is paused/, /doesn’t, by itself, give anyone access/, /not legal, financial or tax advice/i, /is not a Will/, /registered lasting power of attorney/, /England and Wales/]) {
     assert.match(terms, must, String(must));
   }
 });

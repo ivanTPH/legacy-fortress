@@ -31,7 +31,7 @@ test("the read-only message opens the right Premium sheet", () => {
   const client = readFileSync("lib/billing/client.ts", "utf8");
   assert.match(client, /PLAN_LIMIT_FREE_ENDED\/\.test\(message\)\) return "readOnly"/);
   assert.match(client, /return \/PLAN_LIMIT_FREE_ENDED\|/);
-  assert.match(client, /readOnly: \{ title: "Your vault is read-only"/);
+  assert.match(client, /readOnly: \{ title: "Your vault is paused"/); // 12 Dec 2026: paused, not read-only
 });
 
 test("rolling payments: Premium ending starts the 30-day notice; back on Premium clears it (9 Dec 2026)", async () => {

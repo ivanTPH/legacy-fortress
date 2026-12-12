@@ -13,7 +13,7 @@ import { loadHelpThreads, type HelpThread } from "@/lib/support/helpThreads";
  */
 export const PARTNER_QUESTIONS: Array<{ id: string; q: string; a: string }> = [
   { id: "how-join", q: "How do people join on our licence?", a: "Share your sign-up link or QR code (Overview › Get started). Everyone who joins with it gets Premium at no cost to them, up to your licence limit." },
-  { id: "limit", q: "What happens when we reach the limit?", a: "People who join after that become Legacy Fortress customers on the Free plan, and can choose Premium themselves. You’ll see a warning at 80% and 95% of your limit." },
+  { id: "limit", q: "What happens when we reach the limit?", a: "People who join after that have their own Legacy Fortress account and can start Premium themselves, with a 14-day free trial. You’ll see a warning at 80% and 95% of your limit." },
   { id: "privacy", q: "What can we see about our members?", a: "How many have joined, and the anonymous mix of what their Vaults hold, as percentages for groups of 5 or more. Never names, records, values or documents." },
   { id: "invoice", q: "How is the licence paid?", a: "Legacy Fortress invoices you for the number of users. When the payment clears we activate the licence and your link works up to that number." },
   { id: "ends", q: "What if our agreement ends?", a: "Your members keep their Vaults. They’re told the arrangement has ended and choose to stay on Free or go Premium themselves." },

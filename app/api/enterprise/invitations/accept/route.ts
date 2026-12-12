@@ -70,13 +70,13 @@ export async function POST(request: Request) {
   }
 }
 
-// Beyond the licence (owner decision 18 Nov 2026): the person's account is theirs on the Free plan, and they can
-// choose Premium themselves. Say so plainly instead of a technical error.
+// Beyond the licence (owner decision 18 Nov 2026): the person's account is theirs, and they can choose Premium
+// themselves (own vaults need Premium from 8 Dec 2026). Say so plainly instead of a technical error.
 const LICENCE_FULL = new Set(["enrolment_link_exhausted", "seat_entitlement_exceeded", "licence_allocation_blocked"]);
 
 function toInvitationResponse(error: unknown) {
   if (error instanceof EnterpriseOperationError && LICENCE_FULL.has(error.code)) {
-    return NextResponse.json({ ok: false, code: "licence_full", message: "All the places your organisation arranged have been taken. Your Legacy Fortress account is ready on the Free plan, and you can choose Premium at any time." }, { status: 409 });
+    return NextResponse.json({ ok: false, code: "licence_full", message: "All the places your organisation arranged have been taken. Your Legacy Fortress account is ready: start Premium, or the 14-day free trial, to use your own Vault." }, { status: 409 });
   }
   if (error instanceof EnterpriseOperationError) {
     return NextResponse.json({ ok: false, code: error.code, message: error.message }, { status: error.status });

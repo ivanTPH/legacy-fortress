@@ -8,7 +8,7 @@ import { loadPaymentHealth, openBillingPortal, type PaymentHealth } from "../../
 
 /**
  * Free plan notice banner (owner, 8 Dec 2026). Shown only to an owner whose 30-day notice has been started and who
- * isn't on Premium: before the date it says when the free plan ends; after it, that their own vault is read-only.
+ * isn't on Premium: before the date it says when the vault will be paused; after it the VaultPausedGate takes over.
  * Reads only the owner's own plan row; quietly shows nothing if that can't be read.
  */
 export default function FreePlanNotice() {
@@ -42,7 +42,7 @@ export default function FreePlanNotice() {
         <div>
           <strong id="lf-payment-notice-title">{failed ? "Your last payment didn't go through" : `Your card expires ${payment.expires ? `(${payment.expires}) ` : ""}before your next payment`}</strong>
           <p>{failed
-            ? "Premium carries on while we try again. Please update your card or Direct Debit so your vault keeps working. If payment can't be taken, Premium ends and your vault becomes read-only 30 days later. Nothing is deleted."
+            ? "Premium carries on while we try again. Please update your card or Direct Debit so your vault keeps working. If payment can't be taken, Premium ends and your vault is paused 30 days later. Nothing is deleted."
             : "Add your new card details now so Premium carries on without a break."}</p>
           <button type="button" className="lf-primary-btn" onClick={() => void updatePayment()}>Update payment details</button>
           {portalMessage ? <p role="status">{portalMessage}</p> : null}
@@ -57,12 +57,12 @@ export default function FreePlanNotice() {
     <aside className="lf-plan-notice" aria-labelledby="lf-plan-notice-title">
       <Icon name={ended ? "lock" : "event"} size={24} />
       <div>
-        <strong id="lf-plan-notice-title">{ended ? "Your vault is read-only" : notice.paidBefore ? `Premium has ended. Your vault becomes read-only on ${date}` : `Your free plan ends on ${date}`}</strong>
+        <strong id="lf-plan-notice-title">{ended ? "Your vault is paused" : notice.paidBefore ? `Premium has ended. Your vault will be paused on ${date}` : `Your free plan ends on ${date}`}</strong>
         <p>{ended
-          ? "Everything you saved is safe, and you can still open, download or delete it. Subscribe or start the 14-day free trial to add or change things again."
+          ? "Everything you saved is safe and nothing has been deleted. Restart Premium to open it again, for you and the people you shared it with."
           : notice.paidBefore
-            ? "This usually means a payment didn't go through or the card or Direct Debit expired. Restart Premium to keep adding and changing things. Nothing is deleted."
-            : "After that your vault becomes read-only. Everything you've saved stays safe. Premium is £4.95 a month or £49.50 a year, with a 14-day free trial."}</p>
+            ? "This usually means a payment didn't go through or the card or Direct Debit expired. While it's paused, you and the people you shared it with can't open it. Restart Premium to keep it open. Nothing is deleted."
+            : "After that your vault will be paused until you start Premium. Everything you've saved stays safe. Premium is £4.95 a month or £49.50 a year, with a 14-day free trial."}</p>
         <Link className="lf-primary-btn" href="/account/billing">{ended || notice.paidBefore ? "Restart Premium" : "See Premium"}</Link>
       </div>
     </aside>

@@ -6,12 +6,12 @@ import { resendFetch } from "../email/resendFetch.ts";
 /**
  * Partner licences (owner decision 18 Nov 2026). Legacy Fortress invoices the partner; each member who joins on a
  * partner seat gets Premium at no cost to them. If the member's seat ends (the partner ends its licence, or the
- * member is removed), they become a Legacy Fortress customer: back to Free, told why, and offered Premium.
- * Nothing they saved is deleted; the free plan's limits only stop new additions.
+ * member is removed), they become a Legacy Fortress customer, told why and offered Premium. Like a stopped payment
+ * (12 Dec 2026) the vault keeps working for 30 days and is then paused until they start Premium. Nothing is deleted.
  *
  * Runs as the server (service role); billing_profiles only accepts plan changes from the server.
  *   plan_source "partner"        Premium paid for by a partner licence
- *   plan_source "partner_ended"  back on Free after a partner seat ended; the member hasn't chosen yet
+ *   plan_source "partner_ended"  a partner seat ended; the 30-day notice is running and the member hasn't chosen yet
  *   plan_source "stripe"         the member pays; never changed here
  */
 // After a partner seat ends: everything saved stays and can be read; adding needs a subscription (owner, 8 Dec 2026).
@@ -47,24 +47,26 @@ export async function endPartnerPremium(admin: SupabaseClient, userId: string, o
   if (options.exceptSeatId) query = query.neq("id", options.exceptSeatId);
   const other = await query.limit(1);
   if (!other.error && (other.data ?? []).length) return { changed: false as const };
-  const result = await admin.from("billing_profiles").update({ ...FREE, plan_source: "partner_ended", updated_at: new Date().toISOString() }).eq("user_id", userId);
+  const endsAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  const result = await admin.from("billing_profiles").update({ ...FREE, plan_source: "partner_ended", free_access_ends_at: endsAt, updated_at: new Date().toISOString() }).eq("user_id", userId);
   if (result.error) throw new Error(result.error.message);
   // The member is also told by email (23 Nov 2026); best effort, never blocks the change.
-  try { await sendPartnerEndedEmail(admin, userId); } catch { /* the in-app notice still shows */ }
+  try { await sendPartnerEndedEmail(admin, userId, endsAt); } catch { /* the in-app notice still shows */ }
   return { changed: true as const };
 }
 
 /** Content-free: names no organisation, record or value; real addresses only. */
-export function renderPartnerEndedEmail(appUrl: string) {
+export function renderPartnerEndedEmail(appUrl: string, endsAtIso = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()) {
+  const date = new Date(endsAtIso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
   const link = `${appUrl.replace(/\/$/, "")}/account/billing`;
   return {
     subject: "Your Legacy Fortress plan has changed",
-    text: `The arrangement that gave you Legacy Fortress Premium has ended, so your Vault is now on the Free plan.\n\nNothing has been deleted. Sign in to choose whether to stay on Free or go Premium: ${link}`,
-    html: `<p>The arrangement that gave you Legacy Fortress Premium has ended, so your Vault is now on the Free plan.</p><p>Nothing has been deleted. <a href="${link}">Sign in to choose</a> whether to stay on Free or go Premium.</p>`,
+    text: `The arrangement that gave you Legacy Fortress Premium has ended.\n\nYour Vault keeps working as normal until ${date}. After that it will be paused until you start Premium yourself: everything stays safe, but you and the people you shared it with won't be able to open it.\n\nNothing has been deleted. Start Premium (£4.95 a month or £49.50 a year): ${link}`,
+    html: `<p>The arrangement that gave you Legacy Fortress Premium has ended.</p><p>Your Vault keeps working as normal until <strong>${date}</strong>. After that it will be paused until you start Premium yourself: everything stays safe, but you and the people you shared it with won't be able to open it.</p><p>Nothing has been deleted. <a href="${link}">Start Premium</a> (£4.95 a month or £49.50 a year).</p>`,
   };
 }
 
-async function sendPartnerEndedEmail(admin: SupabaseClient, userId: string) {
+async function sendPartnerEndedEmail(admin: SupabaseClient, userId: string, endsAt: string) {
   const apiKey = String(process.env.RESEND_API_KEY ?? "").trim();
   if (!apiKey) return false;
   const user = await admin.auth.admin.getUserById(userId);
@@ -72,7 +74,7 @@ async function sendPartnerEndedEmail(admin: SupabaseClient, userId: string) {
   if (!isDeliverableAddress(email)) return false;
   const from = validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? ""));
   const appUrl = String(process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://test.mylegacyfortress.com");
-  const message = renderPartnerEndedEmail(appUrl);
+  const message = renderPartnerEndedEmail(appUrl, endsAt);
   const response = await resendFetch({
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `lf-partner-ended/${userId}/${new Date().toISOString().slice(0, 10)}` },

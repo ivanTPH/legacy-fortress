@@ -391,15 +391,14 @@ export function planNextSteps(
     // Will and Power of Attorney wait until the Vault is established (owner decision, 10 Nov 2026).
     .filter((item) => !(ESTABLISHED_GATED_PROMPTS.has(String(item.key)) && !vaultEstablished(facts)))
     .map((item) => ({ ...item, emailTitle: item.reasked ? "Have another look at something important" : EMAIL_TITLES[item.key] ?? "Take a look at your Vault" }));
-  // Partner licence ended (owner decision 18 Nov 2026): goes away when the member chooses Free or Premium.
+  // Partner licence ended (owner decision 18 Nov 2026; 12 Dec 2026: the vault is paused 30 days later unless the member
+  // starts Premium). Goes away when they start Premium.
   const partner: NextStep[] = facts.planSource === "partner_ended" ? [step({
     key: "partner_licence_ended", category: "Your plan", priority: "high",
     title: "Your organisation’s licence has ended",
     emailTitle: "Your organisation’s Legacy Fortress licence has ended",
-    description: activeRows(facts).length > 6
-      ? `Your Vault and everything in it are still yours. You’re now on the Free plan, which holds 6 records; you have ${activeRows(facts).length}. Nothing is deleted, but to add more, choose Premium.`
-      : "Your Vault and everything in it are still yours. You’re now on the Free plan. Choose Premium to keep its extra features, or stay on Free.",
-    actionLabel: "Choose a plan", href: "/account/billing?from=partner",
+    description: "Your Vault and everything in it are still yours, and nothing is deleted. It keeps working for 30 days from when the licence ended, then it is paused until you start Premium.",
+    actionLabel: "Start Premium", href: "/account/billing?from=partner",
   })] : [];
   const helpReply: NextStep[] = (facts.unreadHelpReplies ?? 0) > 0 ? [step({
     key: "help_reply", category: "Help", priority: "high",
