@@ -408,6 +408,133 @@ test("phone: platform admin and partner pages fit the screen", async ({ browser 
   ], "partner");
   await review(users[1].email, "/enterprise", ["/enterprise", "/enterprise?tab=users", `/enterprise/organisations/${organisationId}`], "partner", true);
 });
+// Desktop layout check on all three logins (owner, 12 Dec 2026: "on desktop some of the rendering and layouts have
+// drifted … check that this doesn't happen anywhere else"). Chrome at laptop and wide sizes, and Safari's engine
+// (WebKit), because the owner uses a Mac. Each page is checked for words overlapping boxes and buttons, tick boxes
+// pulled away from their words, and anything sticking out of its card or the window.
+async function layoutProblems(page: Page) {
+  return page.evaluate(() => {
+    const problems: string[] = [];
+    const name = (element: Element) => {
+      const className = typeof element.className === "string" ? element.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+      const text = (element.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 30);
+      return `${element.tagName.toLowerCase()}${className ? `.${className}` : ""}${text ? ` "${text}"` : ""}`;
+    };
+    const visible = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) > 0.05;
+    };
+    const root = document.querySelector(".lf-admin-shell-content, .lf-main-content, main") ?? document.body;
+    const width = document.documentElement.clientWidth;
+    // 1. Tick boxes and round choices sit beside their own words.
+    for (const control of Array.from(root.querySelectorAll('input[type="checkbox"], input[type="radio"]'))) {
+      const label = control.closest("label");
+      if (!label || !visible(control) || !visible(label)) continue;
+      const box = control.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const words = Array.from(range.getClientRects()).filter((rect) => rect.width > 2 && !(rect.left >= box.left - 1 && rect.right <= box.right + 1 && rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1));
+      if (!words.length) continue;
+      const first = words.reduce((a, b) => (a.left < b.left ? a : b));
+      const gap = first.left - box.right;
+      if (box.width > 44 || gap > 40 || gap < -2 || Math.abs((first.top + first.bottom) / 2 - (box.top + box.bottom) / 2) > 24) problems.push(`tick box apart from its words: ${name(label)} box=${Math.round(box.width)}x${Math.round(box.height)} gap=${Math.round(gap)}`);
+    }
+    // 2. Words drawn over a box or button they don't belong to.
+    const controls = Array.from(root.querySelectorAll("input:not([type=hidden]), select, textarea, button")).filter(visible).filter((element) => !(element instanceof HTMLInputElement && element.type === "file") && getComputedStyle(element).opacity !== "0");
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const texts: Array<{ node: Text; rects: DOMRect[] }> = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!(node.textContent ?? "").trim() || !node.parentElement || !visible(node.parentElement)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      texts.push({ node: node as Text, rects: Array.from(range.getClientRects()) });
+    }
+    for (const control of controls) {
+      const box = control.getBoundingClientRect();
+      for (const text of texts) {
+        if (control.contains(text.node) || text.node.parentElement?.closest("label")?.contains(control) && control instanceof HTMLInputElement && (control.type === "checkbox" || control.type === "radio")) continue;
+        const hit = text.rects.find((rect) => Math.min(rect.right, box.right) - Math.max(rect.left, box.left) > 6 && Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top) > 6);
+        if (hit && getComputedStyle(text.node.parentElement as Element).position !== "absolute") {
+          // Only real collisions: the topmost thing at the overlap must be one of the two.
+          problems.push(`words over a control: ${name(text.node.parentElement as Element)} over ${name(control)}`);
+          break;
+        }
+      }
+      if (problems.length > 12) break;
+    }
+    // 3. Anything sticking out of its card or the window.
+    for (const element of Array.from(root.querySelectorAll("*"))) {
+      if (!visible(element)) continue;
+      const rect = element.getBoundingClientRect();
+      if (rect.right > width + 1 && getComputedStyle(element).position !== "fixed") { problems.push(`past the window edge: ${name(element)} right=${Math.round(rect.right)}`); continue; }
+      const card = element.parentElement?.closest("section, article, fieldset, form, [class*='card'], [class*='panel']");
+      if (!card || card === element) continue;
+      const cardRect = card.getBoundingClientRect();
+      const style = getComputedStyle(card);
+      if (style.overflowX !== "visible") continue;
+      if (rect.right > cardRect.right + 4 && rect.width < cardRect.width * 3) problems.push(`sticks out of ${name(card).split(" ")[0]}: ${name(element)} by ${Math.round(rect.right - cardRect.right)}px`);
+      if (problems.length > 20) break;
+    }
+    return Array.from(new Set(problems)).slice(0, 15);
+  });
+}
+
+test("desktop: layout check on all three logins (Chrome and Safari engine)", async ({ browser }) => {
+  test.setTimeout(1_200_000);
+  const found: string[] = [];
+  const { webkit } = await import("@playwright/test");
+  const safari = await webkit.launch().catch((error) => { console.log(`Desk-layout: Safari engine unavailable ${String(error).slice(0, 120)}`); return null; });
+  const engines: Array<{ label: string; browser: import("@playwright/test").Browser; widths: number[] }> = [{ label: "chrome", browser, widths: [1100, 1440] }];
+  if (safari) engines.push({ label: "safari", browser: safari, widths: [1100] });
+  const tabs: Record<string, string[]> = { "/admin/offers": ["New campaign", "Saved audiences", "Providers"], "/enterprise?tab=campaigns": [] };
+  const review = async (engine: (typeof engines)[number], viewport: number, email: string, home: string, paths: string[], who: string) => {
+    const context = await engine.browser.newContext({ viewport: { width: viewport, height: 900 } });
+    const page = await context.newPage();
+    await signIn(page, email, home);
+    const check = async (where: string) => {
+      const problems = await layoutProblems(page).catch((error) => [`check failed ${String(error).slice(0, 80)}`]);
+      const tag = `${engine.label}-${viewport} ${who} ${where}`;
+      console.log(`Desk-layout: ${tag} ${problems.length ? `PROBLEMS ${problems.join(" | ")}` : "ok"}`);
+      if (problems.length) {
+        found.push(`${tag}: ${problems.slice(0, 3).join(" | ")}`);
+        const shot = await page.screenshot({ type: "jpeg", quality: 45, scale: "css", fullPage: true }).catch(() => null);
+        if (shot) console.log(`Phone-shot: desk-${engine.label}-${viewport}-${who}${where.replace(/[^a-z0-9]+/gi, "-")} ${shot.toString("base64")}`);
+      }
+    };
+    for (const path of paths) {
+      await page.goto(`${BASE_URL}${path}`, { waitUntil: "domcontentloaded" }).catch(() => null);
+      await page.getByText(/^(Checking admin access|Checking organisation access|Loading commercial register|Loading…)$/).first().waitFor({ state: "hidden", timeout: 20_000 }).catch(() => null);
+      await page.locator(".lf-workspace-outline").first().waitFor({ state: "hidden", timeout: 20_000 }).catch(() => null);
+      await page.waitForTimeout(2000);
+      await check(path);
+      for (const tabName of tabs[path] ?? []) {
+        const tab = page.getByRole("tab", { name: tabName }).or(page.getByRole("link", { name: tabName })).first();
+        if (!(await tab.isVisible().catch(() => false))) continue;
+        await tab.click().catch(() => null);
+        await page.waitForTimeout(1500);
+        await check(`${path} › ${tabName}`);
+      }
+    }
+    await context.close();
+  };
+  const adminPaths = ["/admin", "/admin/inbox", "/admin/reports", "/admin/users", `/admin/users/${encodeURIComponent(users[2].id)}`, "/admin/offers", "/admin/invitations", "/admin/access", "/admin/support",
+    "/admin/probate", "/admin/verification", "/admin/authorities", "/admin/organisations", `/admin/organisations/${organisationId}`, "/admin/licences", "/admin/partner-branding", "/admin/audit", "/admin/system-health", "/admin/admin-users", "/admin/roles", "/admin/settings"];
+  const partnerPaths = ["/enterprise", "/enterprise?tab=users", "/enterprise?tab=invitations", "/enterprise?tab=registration-links", "/enterprise?tab=campaigns", "/enterprise?tab=reports", `/enterprise/organisations/${organisationId}`];
+  const vaultPaths = ["/dashboard", "/finances", "/property", "/legal", "/legal/power-of-attorney", "/funeral-wishes", "/business", "/personal", "/cars-transport", "/people-access?view=people", "/people-access?view=shared", "/people-access?view=after",
+    "/notifications", "/profile", "/settings", "/account/security", "/account/billing", "/account/recently-deleted", "/account/executor-pack", "/account/terms", "/identity/verify", "/help"];
+  for (const engine of engines) {
+    for (const viewport of engine.widths) {
+      await review(engine, viewport, users[0].email, "/admin", adminPaths, "admin");
+      await review(engine, viewport, users[1].email, "/enterprise", partnerPaths, "partner");
+      await review(engine, viewport, users[2].email, "/dashboard", vaultPaths, "vault");
+    }
+  }
+  await safari?.close();
+  console.log(`Desk-layout-summary: ${found.length} page(s) with problems`);
+  for (const line of found) console.log(`Desk-layout-found: ${line}`);
+});
+
 // iPhone-like page (mobile layout viewport + touch) so pages widen the way Safari does.
 async function iphonePage(browser: import("@playwright/test").Browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 664 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,

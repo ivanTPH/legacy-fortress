@@ -881,7 +881,7 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 .lf-admin-today span { color: var(--lf-text-secondary); font-size: 13px; line-height: 1.25; }
 .lf-admin-decision-empty { display: flex; align-items: center; gap: 8px; }
 .lf-admin-decision-empty .material-symbols-rounded { color: #2F8A4E; }
-.lf-admin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lf-admin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .lf-admin-tile { position: relative; display: grid; border: 1px solid var(--lf-border); border-radius: 14px; background: var(--lf-surface-card); }
 .lf-admin-tile-link { display: grid; gap: 4px; padding: 12px 36px 12px 12px; color: var(--lf-text); text-decoration: none; border-radius: inherit; transition: background-color 120ms; }
 .lf-admin-tile-link:hover { background: #F6EFEA; }
@@ -1183,9 +1183,12 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 
 /* Offers (owner, 5 Dec 2026): counts-only audiences and consented campaigns. */
 .lf-admin-offers { display: grid; gap: 16px; }
-.lf-admin-offer-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; margin: 0; padding: 0; border: 0; }
+.lf-admin-offer-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 4px 16px; min-width: 0; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.lf-admin-offer-filters legend { grid-column: 1 / -1; }
 .lf-admin-offer-filters legend { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; font-weight: 600; }
-.lf-admin-offer-filters label { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; }
+.lf-admin-offer-filters label { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; font-size: 14px; cursor: pointer; }
+/* Tick boxes keep their own size whatever the shared admin input rules say (owner, 12 Dec 2026: on desktop the boxes drifted away from their words). */
+.lf-admin-shell-content .lf-admin-offer-filters label > input[type="checkbox"] { flex: none; width: 20px; height: 20px; min-width: 0; min-height: 0; margin: 0; padding: 0; accent-color: #2B1714; }
 .lf-admin-offer-count { display: grid; gap: 2px; padding: 12px; border: 1px solid var(--lf-border); border-radius: 14px; background: var(--lf-surface-card); }
 .lf-admin-offer-count strong { font-size: 22px; }
 .lf-admin-offer-count span { color: var(--lf-text-secondary); font-size: 13px; }
@@ -1210,7 +1213,7 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 .lf-admin-offers-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
 .lf-admin-offers-tabs button { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border: 1px solid var(--lf-border); border-radius: 999px; background: var(--lf-surface-card); font: inherit; font-size: 14px; cursor: pointer; }
 .lf-admin-offers-tabs button.is-active { background: #1F1A17; color: #fff; border-color: #1F1A17; }
-.lf-admin-segment-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 14px; }
+.lf-admin-segment-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 10px 14px; }
 .lf-admin-segment-grid label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
 .lf-admin-segment-grid select, .lf-admin-offer-field select, .lf-admin-funnel-head select { min-height: 44px; padding: 0 12px; border: 1px solid var(--lf-border); border-radius: 12px; background: var(--lf-surface-card); font: inherit; font-weight: 400; }
 .lf-admin-segment-sentence { margin: 4px 0 0; padding: 12px 14px; border-radius: 12px; background: #F6EFEA; }
