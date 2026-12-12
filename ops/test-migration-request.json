@@ -1,10 +1,10 @@
 {
-  "approvedBy": "Ivan (owner), 11 Dec 2026 23:10: \"Approve the security fix\" – documents link only to own records 6c811d48…08264da11e8",
+  "approvedBy": "Ivan (owner), 12 Dec 2026 18:21: \"Approve\" – payment stopped (lock, pause) and after-death retention 1d749e04…e92d5db7",
   "mode": "apply",
-  "attempt": 47,
+  "attempt": 48,
   "files": [
-    { "file": "20261211230000_documents_link_only_to_own_records.sql",
-      "sha256": "6c811d48e2740216cffd5dd46c5289fc07cae264f77386bbe6ff708264da11e8"
+    { "file": "20261212190000_lapsed_access_and_estate_retention.sql",
+      "sha256": "1d749e046e2c6af563ea531dfe6110e506f627b2571d329b717e9889e92d5db7"
     }
   ]
 }
