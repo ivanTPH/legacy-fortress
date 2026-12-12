@@ -25,6 +25,7 @@ const GROUPS = [
   ] },
   { title: "Legal", items: [
     { href: "/account/terms", icon: "description", label: "Terms and conditions", description: "Read the terms of your account" },
+    { href: "/privacy", icon: "policy", label: "Privacy and data protection", description: "What we keep, who can see it and your rights" },
   ] },
 ] as const;
 
