@@ -104,6 +104,10 @@ export default function TermsPageClient() {
         <div style={{ color: "var(--lf-text-secondary)", fontSize: 13 }}>
           Latest terms are reviewed during onboarding and can be re-reviewed when versions change.
         </div>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 20px", fontSize: 14 }}>
+          <a href="/terms" target="_blank" rel="noreferrer">Read the terms and conditions</a>
+          <a href="/privacy" target="_blank" rel="noreferrer">Read the privacy policy</a>
+        </div>
         {row?.accepted ? (
           <div style={{ color: "var(--lf-text-secondary)", fontSize: 13 }}>
             Terms are already accepted for this account. <Link href="/dashboard">Return to the dashboard</Link>.
