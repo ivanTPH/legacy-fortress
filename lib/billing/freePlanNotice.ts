@@ -101,13 +101,13 @@ export function renderLapseNotice(base: string, endsAtIso: string) {
   const date = formatNoticeDate(endsAtIso);
   const link = `${base.replace(/\/$/, "")}/account/billing`;
   const subject = "Your Legacy Fortress Premium has ended";
-  const text = [
+  const lines = [
     "Your Premium subscription has ended, usually because a payment didn't go through or the card or Direct Debit has expired.",
-    `Your vault keeps working as normal until ${date}. After that it will be paused: everything you've saved stays safe, but you and the people you've shared it with won't be able to open it until Premium restarts. Nothing is deleted.`,
-    `Restart Premium or update your payment details: ${link}`,
-    "If you think this is a mistake, reply to this email.",
-  ].join("\n\n");
-  const html = `<p>Your Premium subscription has ended, usually because a payment didn't go through or the card or Direct Debit has expired.</p><p>Your vault keeps working as normal until <strong>${date}</strong>. After that it will be paused: everything you've saved stays safe, but you and the people you've shared it with won't be able to open it until Premium restarts. Nothing is deleted.</p><p><a href="${link}">Restart Premium or update your payment details</a></p><p>If you think this is a mistake, reply to this email.</p>`;
+    "Your vault is now locked: everything you've saved stays safe and you can still open it, but nothing can be added or changed until Premium restarts.",
+    `If Premium hasn't restarted by ${date}, the vault will be paused: you and the people you shared it with won't be able to open it. Nothing is deleted.`,
+  ];
+  const text = [...lines, `Restart Premium or update your payment details: ${link}`, "If you think this is a mistake, reply to this email."].join("\n\n");
+  const html = `${lines.map((line) => `<p>${line.replace(date, `<strong>${date}</strong>`)}</p>`).join("")}<p><a href="${link}">Restart Premium or update your payment details</a></p><p>If you think this is a mistake, reply to this email.</p>`;
   return { subject, text, html };
 }
 

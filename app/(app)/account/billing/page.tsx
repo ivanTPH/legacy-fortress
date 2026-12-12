@@ -65,7 +65,7 @@ function BillingPageContent() {
       {/* Partner licence ended (owner decision 18 Nov 2026; 12 Dec 2026: no Free plan, the 30-day notice runs as for a stopped payment). */}
       {status?.source === "partner_ended" && !premium ? <section className="lf-billing-banner is-partner" role="status">
         <strong>Your organisation’s licence has ended</strong>
-        <span>Your Vault and everything in it are still yours, and nothing has been deleted. It keeps working for 30 days from when the arrangement ended, then it is paused until you start Premium. Choose Premium below to keep it open.</span>
+        <span>Your Vault and everything in it are still yours, and nothing has been deleted. It’s locked until you start Premium, and paused 30 days after the arrangement ended if you haven’t. Choose Premium below to unlock it.</span>
       </section> : null}
       {reason === "plan-limit" && !premium ? <p className="lf-billing-banner" role="status">You’ve reached a free plan limit. Nothing has been lost.</p> : null}
       {status?.mode === "live_blocked" ? <p className="lf-billing-banner is-test" role="note">Payments are switched off on TEST: this server has a live Stripe key. Set a test key (starting sk_test_) to try payments. Nothing can be charged here.</p> : null}
@@ -79,7 +79,7 @@ function BillingPageContent() {
             {partnerPremium ? <p className="lf-billing-muted">Your organisation pays for your Premium, so there’s nothing for you to pay. If its arrangement ends, you’ll be told and can carry on with Premium yourself; nothing you’ve saved is deleted.</p> : null}
             <p className="lf-billing-muted">
               {status?.status === "trialing" && status.trialEndsAt ? `Your free trial ends on ${formatDate(status.trialEndsAt)}. ` : ""}
-              {status?.cancelAtPeriodEnd ? `Premium ends on ${formatDate(status.renewsAt)}. Your vault keeps working for 30 days after that, then is paused until Premium restarts. Nothing is deleted.` : status?.renewsAt ? `${priceLabel(status.interval === "year" ? "year" : "month")}, next payment ${formatDate(status.renewsAt)}.` : ""}
+              {status?.cancelAtPeriodEnd ? `Premium ends on ${formatDate(status.renewsAt)}. After that your vault is locked (nothing can be added or changed), then paused 30 days later until Premium restarts. Nothing is deleted.` : status?.renewsAt ? `${priceLabel(status.interval === "year" ? "year" : "month")}, next payment ${formatDate(status.renewsAt)}.` : ""}
             </p>
             {status?.status === "past_due" ? <p className="lf-billing-warn">Your last payment didn’t go through. Update your card to keep Premium.</p> : null}
             {partnerPremium ? null : <button type="button" className="lf-sg-secondary" disabled={Boolean(busy) || !status?.canManage} onClick={() => void manage()}>{busy === "manage" ? "Opening…" : "Manage subscription"}</button>}

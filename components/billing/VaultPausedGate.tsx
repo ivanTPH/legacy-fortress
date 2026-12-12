@@ -11,18 +11,19 @@ import { supabase } from "../../lib/supabaseClient";
  *
  *  Owner: 30 days after Premium ends (payment stopped, cancelled, or a partner arrangement ended) the vault is paused.
  *  Only Billing, Security, Settings, Terms and Help still open; every other page shows this screen with three
- *  choices: restart Premium, ask for a copy of everything (UK GDPR: a copy is always available), or close the account.
+ *  choices: restart Premium, download a copy of everything (UK GDPR: a copy is always available), or close the account.
  *  The owner's own changes are also refused by the database, and people they shared with are refused by the database.
  *
- *  Someone the vault was shared with: "This vault isn't available at the moment", and nothing about why.
+ *  Someone the vault was shared with: "This vault isn't available at the moment", and a gentle "has something
+ *  happened?" with ways to report a death, show a power of attorney or contact us.
  */
-const OPEN_WHEN_PAUSED = ["/account/billing", "/account/security", "/settings", "/account/terms", "/help", "/support", "/contact", "/profile"];
+const OPEN_WHEN_PAUSED = ["/settings/my-records", "/account/billing", "/account/security", "/settings", "/account/terms", "/help", "/support", "/contact", "/profile"];
 
 export function isOpenWhenPaused(pathname: string) {
   return OPEN_WHEN_PAUSED.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
-async function askForPrivacyRequest(requestType: "portability" | "erasure") {
+async function askForPrivacyRequest(requestType: "erasure") {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) return false;
@@ -36,14 +37,12 @@ async function askForPrivacyRequest(requestType: "portability" | "erasure") {
 
 export function OwnerVaultPaused() {
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState<"" | "copy" | "close">("");
-  const request = async (kind: "copy" | "close") => {
+  const [busy, setBusy] = useState<"" | "close">("");
+  const request = async (kind: "close") => {
     setBusy(kind); setMessage("");
-    const ok = await askForPrivacyRequest(kind === "copy" ? "portability" : "erasure");
+    const ok = await askForPrivacyRequest("erasure");
     setBusy("");
-    setMessage(ok
-      ? kind === "copy" ? "Thanks. We'll check it's you and send you a copy of everything within one month." : "Thanks. We'll check it's you and confirm before anything is deleted."
-      : "That couldn't be sent. Please try again, or reply to any email from us.");
+    setMessage(ok ? "Thanks. We'll check it's you and confirm with you before anything is deleted." : "That couldn't be sent. Please try again, or reply to any email from us.");
   };
   return (
     <section className="lf-vault-paused" aria-labelledby="lf-vault-paused-title">
@@ -53,7 +52,7 @@ export function OwnerVaultPaused() {
       <p>Restarting Premium brings everything back straight away, including the access you gave other people.</p>
       <div className="lf-vault-paused-actions">
         <Link className="lf-primary-btn" href="/account/billing">Restart Premium</Link>
-        <button type="button" className="lf-sg-secondary" disabled={Boolean(busy)} onClick={() => void request("copy")}>{busy === "copy" ? "Sending…" : "Ask for a copy of everything"}</button>
+        <Link className="lf-sg-secondary" href="/settings/my-records">Download a copy of everything</Link>
         <button type="button" className="lf-link-btn" disabled={Boolean(busy)} onClick={() => void request("close")}>{busy === "close" ? "Sending…" : "Close my account"}</button>
       </div>
       {message ? <p role="status" className="lf-vault-paused-status">{message}</p> : null}
@@ -61,15 +60,25 @@ export function OwnerVaultPaused() {
   );
 }
 
+/**
+ * Someone the vault was shared with, while it's paused. Gentle: the reason may be that the owner has died or can no
+ * longer manage their affairs. Reporting a death and showing a power of attorney still work (they run on the server
+ * and don't depend on payment).
+ */
 export function LinkedVaultUnavailable({ ownerName, onReturn }: { ownerName: string; onReturn: () => void }) {
   return (
     <section className="lf-vault-paused" aria-labelledby="lf-vault-unavailable-title">
       <Icon name="lock_clock" size={32} />
       <h1 id="lf-vault-unavailable-title">This vault isn&apos;t available at the moment</h1>
-      <p>{ownerName ? `${ownerName}'s vault` : "This vault"} can&apos;t be opened right now. Nothing you were given access to has been removed. If you need something from it, please ask the person who shared it with you.</p>
+      <p>{ownerName ? `${ownerName}'s vault` : "This vault"} is paused, so it can&apos;t be opened right now. Nothing in it has been deleted, and nothing you were given access to has been removed.</p>
+      <h2 className="lf-vault-paused-sub">Has something happened?</h2>
+      <p>If they have passed away or can no longer manage their own affairs, please let us know. We can keep the vault available and help you with what comes next.</p>
       <div className="lf-vault-paused-actions">
-        <button type="button" className="lf-primary-btn" onClick={onReturn}>Return to my Vault</button>
+        <Link className="lf-primary-btn" href="/estate/report-death">Tell us about a death</Link>
+        <Link className="lf-sg-secondary" href="/attorney">Show a power of attorney</Link>
+        <Link className="lf-link-btn" href="/help">Contact us</Link>
       </div>
+      <button type="button" className="lf-link-btn" onClick={onReturn}>Return to my Vault</button>
     </section>
   );
 }
@@ -80,7 +89,7 @@ export default function VaultPausedGate({ ownerUserId, children }: { ownerUserId
   const [paused, setPaused] = useState(false);
   useEffect(() => {
     let active = true;
-    if (!ownerUserId) { setPaused(false); return; }
+    if (!ownerUserId) return;
     void supabase.from("billing_profiles").select("account_plan,free_access_ends_at").eq("user_id", ownerUserId).maybeSingle().then(({ data, error }) => {
       if (!active || error || !data) return;
       const row = data as { account_plan?: string | null; free_access_ends_at?: string | null };
@@ -88,6 +97,6 @@ export default function VaultPausedGate({ ownerUserId, children }: { ownerUserId
     });
     return () => { active = false; };
   }, [ownerUserId, pathname]);
-  if (paused && !isOpenWhenPaused(pathname)) return <OwnerVaultPaused />;
+  if (ownerUserId && paused && !isOpenWhenPaused(pathname)) return <OwnerVaultPaused />;
   return <>{children}</>;
 }

@@ -4,21 +4,30 @@ import { readFileSync, readdirSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("payment stopped: reminders 16 and 5 days before, then paused; each email is content-free", async () => {
-  const { accessReminderStage, renderAccessReminder } = await import("../lib/billing/accessLifecycle.ts");
+test("payment stopped: locked at once; reminders, a gentle check-in to loved ones, paused at 30 days, closed at 15 months", async () => {
+  const { dueAccessNotices, renderAccessReminder, renderLovedOnesNotice, closingDate } = await import("../lib/billing/accessLifecycle.ts");
   const now = new Date("2027-01-01T12:00:00Z");
   const at = (days) => new Date(now.getTime() + days * 86_400_000).toISOString();
-  assert.equal(accessReminderStage(at(20), now), 0);
-  assert.equal(accessReminderStage(at(16), now), 1);
-  assert.equal(accessReminderStage(at(5), now), 2);
-  assert.equal(accessReminderStage(at(-0.01), now), 3);
-  for (const stage of [1, 2, 3]) {
-    const email = renderAccessReminder(stage, "https://test.mylegacyfortress.com/", at(5));
+  assert.deepEqual(dueAccessNotices(at(25), now), []);
+  assert.deepEqual(dueAccessNotices(at(16), now), ["owner_reminder", "loved_ones_check_in"]);
+  assert.deepEqual(dueAccessNotices(at(5), now), ["loved_ones_check_in", "owner_final_reminder"]);
+  assert.deepEqual(dueAccessNotices(at(-1), now), ["loved_ones_check_in", "paused"]);
+  assert.equal(closingDate("2027-01-31T00:00:00.000Z").slice(0, 7), "2028-03", "14 months after the pause = 15 months after Premium ended");
+  assert.ok(dueAccessNotices(at(-14 * 30 + 80), now).includes("closing_90"));
+  assert.ok(dueAccessNotices(at(-14 * 30 + 20), now).includes("closing_30"));
+  for (const kind of ["owner_reminder", "owner_final_reminder", "paused", "closing_90", "closing_30"]) {
+    const email = renderAccessReminder(kind, "https://test.mylegacyfortress.com/", at(5));
     assert.match(email.text, /\/account\/billing/);
-    assert.match(email.text, /(nothing has been deleted|everything stays safe)/i);
     assert.doesNotMatch(email.text, /read-only/);
   }
-  assert.match(renderAccessReminder(3, "https://x.test", at(0)).text, /people you shared it with can't open it/);
+  assert.match(renderAccessReminder("owner_reminder", "https://x.test", at(16)).text, /locked: nothing can be added or changed/);
+  for (const kind of ["loved_ones_check_in", "paused", "closing_90", "closing_30"]) {
+    const email = renderLovedOnesNotice(kind, "https://x.test", at(16));
+    assert.match(email.text, /passed away or can no longer manage their own affairs/, "gentle: asks if something has happened");
+    assert.match(email.text, /reply to this email/);
+    assert.doesNotMatch(email.text, /payment failed|card|£|owner_user_id|\$\{/i, "names no one and says nothing about money");
+  }
+  assert.match(renderLovedOnesNotice("loved_ones_check_in", "https://x.test", at(16)).text, /If everything is fine, there's nothing you need to do/);
 });
 
 test("after a death: 3 years of access, kept to 7 years; named people told at 6 months, 1 month and the end", async () => {
@@ -46,6 +55,9 @@ test("database: the paused rule sits in the one check behind every shared read, 
   assert.match(sql, /WHEN p_grant\.source = 'legal_authority' THEN true/);
   assert.match(sql, /WHEN p_grant\.source = 'estate_release' THEN lf_vault_access_private\.estate_access_open/);
   assert.match(sql, /ELSE NOT lf_vault_access_private\.owner_free_access_ended/);
+  assert.match(sql, /FUNCTION lf_vault_access_private\.owner_vault_locked/);
+  assert.match(sql, /b\.plan_source IN \('stripe', 'partner_ended'\)/, "paid vaults lock at once; old free plans only from their date");
+  assert.match(sql, /IF auth\.uid\(\) IS NULL OR v_owner IS NULL THEN RETURN NEW/, "the server is unaffected; everyone signed in is locked");
   assert.match(sql, /interval '3 years'/);
   assert.match(sql, /interval '7 years'/);
   assert.match(sql, /REVOKE ALL ON public\.lf_estate_retention FROM PUBLIC, anon, authenticated/);
@@ -56,9 +68,13 @@ test("app: paused owner sees restart / copy / close; shared people see only 'not
   const gate = read("components/billing/VaultPausedGate.tsx");
   for (const path of ["/account/billing", "/account/security", "/settings", "/help"]) assert.ok(gate.includes(`"${path}"`), path);
   assert.match(gate, /Restart Premium/);
-  assert.match(gate, /Ask for a copy of everything/);
+  assert.match(gate, /Download a copy of everything/);
   assert.match(gate, /Close my account/);
   assert.match(gate, /This vault isn&apos;t available at the moment/);
+  assert.match(gate, /Has something happened\?/);
+  assert.match(gate, /href="\/estate\/report-death"/);
+  assert.match(gate, /href="\/attorney"/);
+  assert.match(gate, /href="\/settings\/my-records"/);
   const layout = read("app/(app)/layout.tsx");
   assert.match(layout, /<VaultPausedGate ownerUserId=/);
   assert.match(layout, /linkedAccessState === "unavailable"/);
@@ -73,8 +89,10 @@ test("website and app agree: one plan at £4.95 / £49.50 with a 14-day trial; n
   assert.doesNotMatch(site, /£3\.99|£39\b|£3\.25|Start free<|Free plan|free plan|Compare plans</);
   assert.match(read("public/site/pricing.html"), /£4\.95/);
   assert.match(read("public/site/pricing.html"), /£49\.50/);
-  assert.match(read("public/site/pricing.html"), /Then your Vault is paused/);
-  assert.match(read("public/site/index.html"), /What happens if I stop paying for Premium\?<\/summary><p[^>]*>Nothing is deleted\. Your Vault keeps working for 30 days/);
+  assert.match(read("public/site/pricing.html"), /Then it's paused/);
+  assert.match(read("public/site/terms.html"), /15 months after Premium ended/);
+  assert.match(read("public/site/privacy.html"), /If your subscription ends,/);
+  assert.match(read("public/site/index.html"), /What happens if I stop paying for Premium\?<\/summary><p[^>]*>Your Vault is locked, so nothing new can be added/);
   const prices = read("lib/billing/prices.ts");
   assert.match(prices, /£4\.95/);
   assert.doesNotMatch(read("app/(app)/account/billing/page.tsx"), /Stay on Free|You’re now on the Free plan/);

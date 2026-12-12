@@ -397,7 +397,7 @@ export function planNextSteps(
     key: "partner_licence_ended", category: "Your plan", priority: "high",
     title: "Your organisation’s licence has ended",
     emailTitle: "Your organisation’s Legacy Fortress licence has ended",
-    description: "Your Vault and everything in it are still yours, and nothing is deleted. It keeps working for 30 days from when the licence ended, then it is paused until you start Premium.",
+    description: "Your Vault and everything in it are still yours, and nothing is deleted. It's locked until you start Premium, and paused 30 days after the licence ended if you haven't.",
     actionLabel: "Start Premium", href: "/account/billing?from=partner",
   })] : [];
   const helpReply: NextStep[] = (facts.unreadHelpReplies ?? 0) > 0 ? [step({

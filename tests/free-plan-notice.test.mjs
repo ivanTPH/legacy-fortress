@@ -31,13 +31,13 @@ test("the read-only message opens the right Premium sheet", () => {
   const client = readFileSync("lib/billing/client.ts", "utf8");
   assert.match(client, /PLAN_LIMIT_FREE_ENDED\/\.test\(message\)\) return "readOnly"/);
   assert.match(client, /return \/PLAN_LIMIT_FREE_ENDED\|/);
-  assert.match(client, /readOnly: \{ title: "Your vault is paused"/); // 12 Dec 2026: paused, not read-only
+  assert.match(client, /readOnly: \{ title: "Restart Premium to make changes"/); // 12 Dec 2026: locked, then paused
 });
 
 test("rolling payments: Premium ending starts the 30-day notice; back on Premium clears it (9 Dec 2026)", async () => {
   const { renderLapseNotice } = await import("../lib/billing/freePlanNotice.ts");
   const message = renderLapseNotice("https://test.mylegacyfortress.com", "2027-01-08T15:00:00.000Z");
-  assert.match(message.text, /until 8 January 2027/);
+  assert.match(message.text, /by 8 January 2027, the vault will be paused/); // 12 Dec 2026: locked at once, paused on the date
   assert.match(message.text, /Direct Debit/);
   assert.doesNotMatch(message.text + message.html, /record|£/i, "content-free");
   const stripe = readFileSync("lib/billing/stripe.ts", "utf8");

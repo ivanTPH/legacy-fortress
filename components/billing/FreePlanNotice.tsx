@@ -42,7 +42,7 @@ export default function FreePlanNotice() {
         <div>
           <strong id="lf-payment-notice-title">{failed ? "Your last payment didn't go through" : `Your card expires ${payment.expires ? `(${payment.expires}) ` : ""}before your next payment`}</strong>
           <p>{failed
-            ? "Premium carries on while we try again. Please update your card or Direct Debit so your vault keeps working. If payment can't be taken, Premium ends and your vault is paused 30 days later. Nothing is deleted."
+            ? "Premium carries on while we try again. Please update your card or Direct Debit so your vault keeps working. If payment can't be taken, Premium ends: your vault is locked, then paused 30 days later. Nothing is deleted."
             : "Add your new card details now so Premium carries on without a break."}</p>
           <button type="button" className="lf-primary-btn" onClick={() => void updatePayment()}>Update payment details</button>
           {portalMessage ? <p role="status">{portalMessage}</p> : null}
@@ -57,11 +57,11 @@ export default function FreePlanNotice() {
     <aside className="lf-plan-notice" aria-labelledby="lf-plan-notice-title">
       <Icon name={ended ? "lock" : "event"} size={24} />
       <div>
-        <strong id="lf-plan-notice-title">{ended ? "Your vault is paused" : notice.paidBefore ? `Premium has ended. Your vault will be paused on ${date}` : `Your free plan ends on ${date}`}</strong>
+        <strong id="lf-plan-notice-title">{ended ? "Your vault is paused" : notice.paidBefore ? `Premium has ended. Your vault is locked, and will be paused on ${date}` : `Your free plan ends on ${date}`}</strong>
         <p>{ended
           ? "Everything you saved is safe and nothing has been deleted. Restart Premium to open it again, for you and the people you shared it with."
           : notice.paidBefore
-            ? "This usually means a payment didn't go through or the card or Direct Debit expired. While it's paused, you and the people you shared it with can't open it. Restart Premium to keep it open. Nothing is deleted."
+            ? "This usually means a payment didn't go through or the card or Direct Debit expired. You can still open your vault, but nothing can be added or changed. After that date it's paused, and nobody can open it until Premium restarts. Nothing is deleted."
             : "After that your vault will be paused until you start Premium. Everything you've saved stays safe. Premium is £4.95 a month or £49.50 a year, with a 14-day free trial."}</p>
         <Link className="lf-primary-btn" href="/account/billing">{ended || notice.paidBefore ? "Restart Premium" : "See Premium"}</Link>
       </div>

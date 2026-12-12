@@ -61,8 +61,8 @@ export function renderPartnerEndedEmail(appUrl: string, endsAtIso = new Date(Dat
   const link = `${appUrl.replace(/\/$/, "")}/account/billing`;
   return {
     subject: "Your Legacy Fortress plan has changed",
-    text: `The arrangement that gave you Legacy Fortress Premium has ended.\n\nYour Vault keeps working as normal until ${date}. After that it will be paused until you start Premium yourself: everything stays safe, but you and the people you shared it with won't be able to open it.\n\nNothing has been deleted. Start Premium (£4.95 a month or £49.50 a year): ${link}`,
-    html: `<p>The arrangement that gave you Legacy Fortress Premium has ended.</p><p>Your Vault keeps working as normal until <strong>${date}</strong>. After that it will be paused until you start Premium yourself: everything stays safe, but you and the people you shared it with won't be able to open it.</p><p>Nothing has been deleted. <a href="${link}">Start Premium</a> (£4.95 a month or £49.50 a year).</p>`,
+    text: `The arrangement that gave you Legacy Fortress Premium has ended.\n\nYour Vault is now locked: you can still open it, but nothing can be added or changed until you start Premium yourself. If you haven't by ${date}, it will be paused and nobody will be able to open it.\n\nNothing has been deleted. Start Premium (£4.95 a month or £49.50 a year): ${link}`,
+    html: `<p>The arrangement that gave you Legacy Fortress Premium has ended.</p><p>Your Vault is now locked: you can still open it, but nothing can be added or changed until you start Premium yourself. If you haven't by <strong>${date}</strong>, it will be paused and nobody will be able to open it.</p><p>Nothing has been deleted. <a href="${link}">Start Premium</a> (£4.95 a month or £49.50 a year).</p>`,
   };
 }
 

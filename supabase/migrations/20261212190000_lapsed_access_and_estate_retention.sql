@@ -1,31 +1,32 @@
 -- Payment stopped, and the period after a death (owner decisions, 12 Dec 2026).
 --
--- 1. Payment stopped. billing_profiles.free_access_ends_at already holds the end of the 30-day notice that starts when
---    Premium ends (payment failed, card or Direct Debit expired, cancelled) or when Admin gives an old free account
---    notice. Until now the vault only became read-only after that date. From now on, after that date:
---      * people the owner shared the vault with can no longer see it (enforced here, in the one check that every
---        linked read goes through: lf_linked_grant_satisfies_identity);
---      * the owner sees only a "restart Premium / get a copy / close" screen (enforced in the app; the owner's own
---        writes stay blocked by the existing read-only triggers, and their data is never hidden from the database
---        so a copy can always be produced under UK GDPR).
---    Exceptions, so the vault still works when it is needed most:
---      * attorneys and deputies (grants with source 'legal_authority', given only after a registered LPA or court
---        order is checked) keep access, because payments often stop when someone loses capacity;
---      * after a confirmed death the vault is in ESTATE_LOCKED, where only estate-release grants work, and those do
---        not depend on payment.
---    Paying again clears free_access_ends_at (existing code), which restores every grant as it was. Nothing is
---    deleted, and no grant is changed.
+-- 1. Payment stopped. billing_profiles.free_access_ends_at holds the end of the 30-day notice that starts when Premium
+--    ends (Stripe has already retried the card for about three weeks; or it was cancelled; or a partner arrangement
+--    ended). From now on:
+--      * Day 0 (Premium ends): the vault is LOCKED. Nobody signed in can add or change records, documents, people,
+--        invitations or nominations in it: not the owner, not anyone it was shared with. Viewing still works.
+--        (Accounts on the old free plan that were given notice by Admin stay as they were told: locked only from
+--        their date.)
+--      * Day 30 (the date): the vault is PAUSED. People it was shared with can't open it (enforced here, in the one
+--        check every shared read goes through: lf_linked_grant_satisfies_identity); the owner sees only "restart
+--        Premium / get a copy / close" (enforced in the app).
+--      * Loved ones can still tell us something has happened: reporting a death and showing a power of attorney
+--        run on the server and do not depend on payment.
+--    Exceptions: attorneys and deputies (grants with source 'legal_authority', given only after a registered LPA or
+--    court order is checked) keep view access; after a confirmed death the vault is in ESTATE_LOCKED, where only
+--    estate-release grants work, and those don't depend on payment. Paying again clears free_access_ends_at, which
+--    unlocks and restores everything. Nothing is deleted here; closing a vault that stays unpaid (15 months after
+--    Premium ended, after final notices) is confirmed by a person on the team.
 --
 -- 2. After a confirmed death. When a vault enters ESTATE_LOCKED a server-only row records:
 --      * access_ends_at  = confirmation + 3 years: the people the owner named can use the vault until then;
 --      * retain_until    = confirmation + 7 years: after access ends the vault is kept, unseen, until then, then
---                          becomes due for deletion (a person on the team confirms each deletion; nothing is
---                          deleted automatically by this migration).
+--                          becomes due for deletion (a person on the team confirms each deletion).
 --    Staff can extend either date on an executor's request. If the death report is withdrawn and the owner recovers
 --    (back to OWNER_ACTIVE), the row is removed.
 --
--- New table is server-only (row-level security on, no policies, no grants to anon or authenticated). No existing
--- policy is loosened; one existing function gains extra conditions (it can only return false more often).
+-- New tables are server-only (row-level security on, no policies, no grants to anon or authenticated). No existing
+-- policy is loosened; existing functions gain extra conditions that can only refuse more often.
 
 CREATE TABLE IF NOT EXISTS public.lf_estate_retention (
   owner_user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -45,14 +46,16 @@ REVOKE ALL ON public.lf_estate_retention FROM PUBLIC, anon, authenticated;
 COMMENT ON TABLE public.lf_estate_retention IS
   'After a confirmed death: named people can use the vault until access_ends_at (3 years), it is kept unseen until retain_until (7 years). Server only.';
 
--- Reminder emails while payment is stopped (day 14 and day 25 of the 30). Server only.
+-- Emails sent while payment is stopped, once each per notice period: owner reminders, the gentle check-in to loved
+-- ones, "paused", and the final notices before closing. Server only.
 CREATE TABLE IF NOT EXISTS public.lf_access_notices (
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  ends_at timestamptz NOT NULL,                     -- the free_access_ends_at the reminders were for
-  stage smallint NOT NULL DEFAULT 0,                -- 1 first reminder sent, 2 final reminder sent, 3 "access paused" sent
-  updated_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
-  PRIMARY KEY (user_id, ends_at),
-  CONSTRAINT lf_access_notices_stage CHECK (stage BETWEEN 0 AND 3)
+  ends_at timestamptz NOT NULL,                     -- the free_access_ends_at these emails were for
+  kind text NOT NULL,
+  sent_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
+  recipients integer NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, ends_at, kind),
+  CONSTRAINT lf_access_notices_kind CHECK (kind IN ('owner_reminder', 'owner_final_reminder', 'loved_ones_check_in', 'paused', 'closing_90', 'closing_30'))
 );
 ALTER TABLE public.lf_access_notices ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.lf_access_notices FROM PUBLIC, anon, authenticated;
@@ -86,6 +89,44 @@ FROM public.wallets w
 WHERE w.vault_lifecycle_state = 'ESTATE_LOCKED' AND w.status = 'active' AND w.owner_user_id IS NOT NULL
 ORDER BY w.owner_user_id, w.updated_at DESC
 ON CONFLICT (owner_user_id) DO NOTHING;
+
+-- LOCKED: Premium has ended and the notice is running (or over). For old free-plan accounts given notice by Admin, only
+-- once their date has passed, as their email said. Never while a death is being handled (the vault isn't OWNER_ACTIVE).
+CREATE OR REPLACE FUNCTION lf_vault_access_private.owner_vault_locked(p_owner uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.billing_profiles b
+    WHERE b.user_id = p_owner
+      AND b.account_plan IS DISTINCT FROM 'premium'
+      AND b.free_access_ends_at IS NOT NULL
+      AND (b.free_access_ends_at <= now() OR b.plan_source IN ('stripe', 'partner_ended'))
+  ) AND COALESCE((
+    SELECT w.vault_lifecycle_state FROM public.wallets w
+    WHERE w.owner_user_id = p_owner AND w.status = 'active'
+    ORDER BY w.updated_at DESC LIMIT 1
+  ), 'OWNER_ACTIVE') = 'OWNER_ACTIVE';
+$$;
+REVOKE ALL ON FUNCTION lf_vault_access_private.owner_vault_locked(uuid) FROM PUBLIC, anon, authenticated;
+
+-- The existing write check (same triggers on records, assets, entries, documents, attachments, invitations,
+-- nominations and suggestion permissions) now refuses everyone signed in while the vault is locked, not only the
+-- owner. The server is unaffected, help requests stay open, and the owner can still delete.
+CREATE OR REPLACE FUNCTION lf_vault_access_private.enforce_free_access_ended()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_new jsonb := to_jsonb(NEW);
+  v_owner uuid := COALESCE(v_new->>'owner_user_id', v_new->>'user_id')::uuid;
+BEGIN
+  IF auth.uid() IS NULL OR v_owner IS NULL THEN RETURN NEW; END IF;
+  IF v_new->>'section_key' = 'support' THEN RETURN NEW; END IF;  -- help requests stay open
+  IF auth.uid() = v_owner AND TG_OP = 'UPDATE' AND (v_new->>'deleted_at') IS NOT NULL AND (to_jsonb(OLD)->>'deleted_at') IS NULL THEN RETURN NEW; END IF;
+  IF lf_vault_access_private.owner_vault_locked(v_owner) THEN
+    RAISE EXCEPTION 'PLAN_LIMIT_FREE_ENDED: This vault is locked until Premium restarts' USING ERRCODE = 'P0001';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION lf_vault_access_private.enforce_free_access_ended() FROM PUBLIC, anon, authenticated;
 
 -- True while the people named for after a death may still use the vault (no row = no limit yet).
 CREATE OR REPLACE FUNCTION lf_vault_access_private.estate_access_open(p_owner uuid)

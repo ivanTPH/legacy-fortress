@@ -5,8 +5,8 @@
  * Two synthetic owners are created. Owner B is given a record with a file, a possession with a document, a pet with
  * a photo, a person, a section entry, an invitation and Vault preferences. Owner A then tries to read, list, change,
  * delete, copy and download each of them, by ID and by owner, through the database, storage and the app's own API.
- * Every attempt must be refused. Then B shares one record with A and stops paying: A must lose it 30 days later and
- * get it back when B pays again (12 Dec 2026). Everything is removed afterwards. Synthetic data only; never production.
+ * Every attempt must be refused. Then B shares one record with A and stops paying: B's vault is locked at once (no
+ * changes), A loses the record 30 days later, and gets it back when B pays again (12 Dec 2026). Everything is removed afterwards. Synthetic data only; never production.
  */
 import { assertion, clients, cleanup, createSyntheticUser, denied, finish, ownerContext, signIn, marker, STAGING_BASE_URL } from "./phase6-hosted-fixtures.mjs";
 
@@ -176,6 +176,17 @@ try {
     if (share) {
       const readShared = async () => A.from("records").select("id").eq("id", record.id).maybeSingle();
       assertion(assertions, "Paying: A can read the one record B shared", !denied(await readShared()));
+      // Day 0: Premium ends. Locked: B can't add or change anything; A can still read what was shared.
+      const locked = await admin.from("billing_profiles").update({ account_plan: "starter", plan_source: "stripe", free_access_ends_at: new Date(Date.now() + 30 * 86_400_000).toISOString() }).eq("user_id", ownerB.id);
+      assertion(assertions, "Locked vault fixture applied", !locked.error, { error: locked.error?.message });
+      const sessionBLocked = await trustedSignIn(admin, anon, ownerB);
+      assertion(assertions, "Locked: B cannot add a record", denied(await sessionBLocked.client.from("records").insert({ owner_user_id: ownerB.id, section_key: "financial", category_key: "bank", title: `${marker} while locked` }).select("id").maybeSingle()));
+      const lockedChange = await sessionBLocked.client.from("records").update({ title: `${marker} changed while locked` }).eq("id", record.id).select("id").maybeSingle();
+      const lockedRow = await admin.from("records").select("title").eq("id", record.id).maybeSingle();
+      assertion(assertions, "Locked: B cannot change a record", Boolean(lockedChange.error) && !String(lockedRow.data?.title ?? "").includes("changed while locked"));
+      assertion(assertions, "Locked: B can still read their own record", !denied(await sessionBLocked.client.from("records").select("id").eq("id", record.id).maybeSingle()));
+      assertion(assertions, "Locked: A can still read the record B shared", !denied(await readShared()));
+      // Day 30: paused.
       const paused = await admin.from("billing_profiles").update({ account_plan: "starter", free_access_ends_at: new Date(Date.now() - 60_000).toISOString() }).eq("user_id", ownerB.id);
       assertion(assertions, "Paused vault fixture applied", !paused.error, { error: paused.error?.message });
       assertion(assertions, "Paused: A cannot read the record B shared", denied(await readShared()));
