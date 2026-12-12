@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabaseAdmin";
-import { enquiryAllowed, saveEnquiry, validateEnquiry } from "@/lib/partners/enquiries";
+import { enquiryAllowed, renderEnquiryThanks, saveEnquiry, validateEnquiry } from "@/lib/partners/enquiries";
+import { validateStagingSender } from "@/lib/auth/sendEmailHook";
+import { isDeliverableAddress } from "@/lib/email/deliverable";
+import { resendFetch } from "@/lib/email/resendFetch";
 import { alertStaff } from "@/lib/admin/staffAlerts";
 
 export const dynamic = "force-dynamic";
@@ -22,5 +25,17 @@ export async function POST(request: Request) {
   const saved = await saveEnquiry(admin, checked.value);
   if (saved.error) return NextResponse.json({ ok: false, message: "That didn’t send. Please try again." }, { status: 503 });
   await alertStaff(admin, "partner_enquiry", { source: "/api/partners/enquiry" });
+  // Thank-you email with the partner guide (12 Dec 2026); best effort.
+  try {
+    const apiKey = String(process.env.RESEND_API_KEY ?? "").trim();
+    if (apiKey && isDeliverableAddress(checked.value.contactEmail)) {
+      const message = renderEnquiryThanks(new URL(request.url).origin);
+      await resendFetch({
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from: validateStagingSender(String(process.env.RESEND_AUTH_FROM ?? "")), to: [checked.value.contactEmail], subject: message.subject, text: message.text, html: message.html }),
+      });
+    }
+  } catch { /* the enquiry is saved; the guide is also linked on the thank-you message */ }
   return NextResponse.json({ ok: true });
 }

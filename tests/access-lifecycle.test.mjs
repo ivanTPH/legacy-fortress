@@ -89,10 +89,11 @@ test("website and app agree: one plan at £4.95 / £49.50 with a 14-day trial; n
   assert.doesNotMatch(site, /£3\.99|£39\b|£3\.25|Start free<|Free plan|free plan|Compare plans</);
   assert.match(read("public/site/pricing.html"), /£4\.95/);
   assert.match(read("public/site/pricing.html"), /£49\.50/);
-  assert.match(read("public/site/pricing.html"), /Then it's paused/);
+  // 12 Dec 2026: the public pages keep it short and point to the Terms, which have the detail.
+  assert.match(read("public/site/pricing.html"), /What happens if I stop paying\?<\/summary><p[^>]*>We'll remind you first\./);
   assert.match(read("public/site/terms.html"), /15 months after Premium ended/);
   assert.match(read("public/site/privacy.html"), /If your subscription ends,/);
-  assert.match(read("public/site/index.html"), /What happens if I stop paying for Premium\?<\/summary><p[^>]*>Your Vault is locked, so nothing new can be added/);
+  assert.match(read("public/site/index.html"), /What happens if I stop paying for Premium\?<\/summary><p[^>]*>We'll remind you first\. Your Vault is locked, then paused/);
   const prices = read("lib/billing/prices.ts");
   assert.match(prices, /£4\.95/);
   assert.doesNotMatch(read("app/(app)/account/billing/page.tsx"), /Stay on Free|You’re now on the Free plan/);
