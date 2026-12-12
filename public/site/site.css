@@ -213,3 +213,7 @@ img{max-width:100%}
 .pg-faq{border-top:1px solid #E3DAD3;padding:20px 0}
 .pg-faq summary{font-weight:600;font-size:18px;cursor:pointer}
 .pg-faq p{margin:12px 0 0;color:#4A3F3A;line-height:1.55}
+.j-side p{margin:0;line-height:1.55;color:#2B1714}
+.j-stone .pg-text{margin:0 0 14px}
+.j-example{background:#FFFFFF;border:1px solid #EBE4DE;border-radius:22px;padding:28px}
+.j-example h2{margin:0 0 16px;font-family:'Newsreader',Georgia,serif;font-weight:500;font-size:30px;color:#2B1714}

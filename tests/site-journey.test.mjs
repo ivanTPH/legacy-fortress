@@ -4,15 +4,17 @@ import { readFileSync, readdirSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("journey page: stepping stones with both sides, what we do and don't, and stopped payment in simple terms", () => {
+test("journey page: the process doesn't change, the searching does; stepping stones with both sides", () => {
   const page = read("public/site/journey.html");
   assert.equal((page.match(/class="j-stone"/g) ?? []).length, 7);
-  assert.equal((page.match(/In Legacy Fortress/g) ?? []).length, 7);
-  assert.equal((page.match(/Outside, exactly as now/g) ?? []).length, 7);
-  assert.match(page, /Hold, move or touch your money/);
+  assert.equal((page.match(/With Legacy Fortress/g) ?? []).length, 8);
+  assert.equal((page.match(/The usual process, unchanged/g) ?? []).length, 7);
+  assert.match(page, /The process doesn't change\. The searching does\./);
+  assert.match(page, /which banks, how many accounts and the account details/);
+  assert.match(page, /still contact each bank and provider and send the death certificate/);
+  assert.match(page, /Hold or move your money, or close accounts/);
   assert.match(page, /Give legal, financial or tax advice/);
-  assert.match(page, /id="if-you-stop-paying"/);
-  assert.match(page, /closed 15 months after Premium ended/);
+  assert.doesNotMatch(page, /if-you-stop-paying|15 months/, "payment detail lives in the Terms");
   assert.match(read("next.config.ts"), /"how-it-works", "journey",/);
   for (const file of readdirSync(new URL("../public/site/", import.meta.url)).filter((name) => name.endsWith(".html"))) {
     assert.match(read(`public/site/${file}`), /<a href="\/journey"[^>]*>From today to when it matters<\/a>/, `${file} footer links the journey`);
