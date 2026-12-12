@@ -2174,7 +2174,8 @@ const savedViewChipStyle: CSSProperties = { display: "inline-flex", gap: 6, alig
 const mutedInlineStyle: CSSProperties = { color: "var(--lf-text-secondary)", fontSize: 13 };
 const gridStyle: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 };
 const stackStyle: CSSProperties = { display: "grid", gap: 16 };
-const twoColumnStyle: CSSProperties = { display: "grid", gridTemplateColumns: "minmax(280px, 420px) minmax(0, 1fr)", gap: 16, alignItems: "start" };
+// Side by side only when both fit; otherwise the form sits above the list (desktop check, 12 Dec 2026: the list was cut off at 1100px).
+const twoColumnStyle: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(420px, 100%), 1fr))", gap: 16, alignItems: "start" };
 const definitionGridStyle: CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10 };
 const labelStyle: CSSProperties = { display: "grid", gap: 5, fontWeight: 700, color: "var(--lf-text)", fontSize: 13 };
 const checkboxStyle: CSSProperties = { display: "flex", gap: 8, alignItems: "center", color: "var(--lf-text)", fontWeight: 700 };
