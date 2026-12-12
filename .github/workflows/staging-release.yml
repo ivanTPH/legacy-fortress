@@ -65,7 +65,7 @@ jobs:
           LEGACY_FORTRESS_ALLOW_STAGING_BROWSER: "true"
           EXPECTED_STAGING_SHA: ${{ inputs.expected_sha }}
         run: |
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
           npm run test:e2e:staging-admin
 
       # Cross-account security test (owner, 11 Dec 2026): two synthetic owners; A must not reach anything of B's.

@@ -1542,8 +1542,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI"
 .lf-admin-shell--platform .lf-admin-shell-actions { flex: 0 1 auto; }
 .lf-admin-shell--platform .lf-admin-shell-account-trigger { border-color: var(--lf-border); border-radius: 9px; }
 .lf-admin-shell--platform .lf-admin-shell-account-trigger:focus-visible,
-.lf-admin-shell--platform .lf-admin-shell-content :is(input, select, textarea):focus { border-color: var(--lf-focus); box-shadow: 0 0 0 3px rgba(140, 74, 50, .18); }
-.lf-admin-shell--platform .lf-admin-shell-content :is(input, select, textarea) { min-height: 44px; border-color: var(--lf-border-input); border-radius: 8px; color: var(--lf-text); }
+.lf-admin-shell--platform .lf-admin-shell-content :is(input:not([type=checkbox]):not([type=radio]), select, textarea):focus { border-color: var(--lf-focus); box-shadow: 0 0 0 3px rgba(140, 74, 50, .18); }
+.lf-admin-shell--platform .lf-admin-shell-content :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { min-height: 44px; border-color: var(--lf-border-input); border-radius: 8px; color: var(--lf-text); }
 .lf-admin-shell--platform .lf-admin-shell-stage { color: var(--lf-link); border-color: var(--lf-border); background: var(--lf-surface-subtle); }
 .lf-admin-shell--platform .lf-admin-shell-content :is(section, article, form, nav, dl, div) { min-width: 0; }
 .lf-admin-shell--platform .lf-admin-data-table th,
@@ -1906,6 +1906,12 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+/* A fieldset is as wide as its widest line by default, so a row of choices could push past its card (12 Dec 2026). */
+fieldset {
+  min-width: 0;
+  min-inline-size: 0;
 }
 
 .lf-icon {
@@ -2603,7 +2609,7 @@ html:not([data-lf-icons-ready="true"]) .lf-icon { color: transparent !important;
 
 .lf-admin-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 14px;
 }
 
@@ -2650,7 +2656,7 @@ html:not([data-lf-icons-ready="true"]) .lf-icon { color: transparent !important;
 
 .lf-admin-placeholder-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 12px;
 }
 
@@ -6108,7 +6114,7 @@ html:not([data-lf-icons-ready="true"]) .lf-icon { color: transparent !important;
 .lf-workspace-details dl {
   margin: 10px 0 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
   gap: 8px;
 }
 
@@ -7880,7 +7886,7 @@ html:not([data-lf-icons-ready="true"]) .lf-icon { color: transparent !important;
 /* Platform Admin · reviewer identity check */
 .lf-admin-idv-compare { display: grid; gap: 14px; }
 .lf-admin-idv-prompt { display: flex; gap: 8px; align-items: center; margin: 0; }
-.lf-admin-idv-photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.lf-admin-idv-photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
 .lf-admin-idv-photos figure { margin: 0; display: grid; gap: 6px; }
 .lf-admin-idv-photos img { width: 100%; max-height: 360px; object-fit: contain; border-radius: 8px; border: 1px solid var(--lf-border); background: var(--lf-surface-subtle, #f4f4f4); }
 .lf-admin-idv-photos figcaption { font-size: 13px; color: var(--lf-text-secondary); }
@@ -8494,7 +8500,7 @@ a.lf-pp-item:hover { background: var(--lf-interaction-hover, #F6EFEA); }
 .lf-pb-move { max-width: 560px; }
 /* Admin → Free plan notice (8 Dec 2026) */
 .lf-admin-plan-notice { display: grid; gap: 16px; max-width: 760px; }
-.lf-admin-plan-notice-counts { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin: 0; }
+.lf-admin-plan-notice-counts { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); margin: 0; }
 .lf-admin-plan-notice-counts div { background: var(--lf-surface, #fff); border: 1px solid var(--lf-border, #E7DED6); border-radius: 12px; padding: 14px 16px; }
 .lf-admin-plan-notice-counts dt { font-size: 0.85rem; color: var(--lf-muted, #6B625C); }
 .lf-admin-plan-notice-counts dd { margin: 4px 0 0; font-size: 1.4rem; font-weight: 600; }
