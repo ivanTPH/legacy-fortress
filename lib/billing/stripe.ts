@@ -157,7 +157,7 @@ export async function applySubscription(admin: SupabaseClient, subscription: Str
   }).eq("user_id", userId);
   if (update.error) throw new Error(update.error.message);
   // Rolling payments (owner, 9 Dec 2026): when Premium ends because payment stopped or it was cancelled, the vault
-  // keeps working for 30 days and then becomes read-only; nothing is deleted. Back on Premium clears the notice.
+  // keeps working for 30 days and then is paused (12 Dec 2026); nothing is deleted. Back on Premium clears the notice.
   // Best effort: never blocks applying Stripe's decision (and works before the notice column exists).
   if (premium) await clearAccessNotice(admin, userId).catch(() => null);
   else if (["canceled", "unpaid", "incomplete_expired"].includes(subscription.status)) await startLapseNotice(admin, userId, siteUrl()).catch(() => null);

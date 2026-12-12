@@ -8758,3 +8758,17 @@ details.lf-wishes-guidance[open] > summary { margin-bottom: 6px; }
 @media (min-width: 1024px) {
   .lf-v52-record-list.lf-asset-tiles, .lf-wishes-list.lf-asset-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
+
+/* Paused vault (12 Dec 2026): the owner's restart / copy / close screen, and "not available" for people it was shared with. */
+.lf-vault-paused { display: grid; justify-items: start; gap: 10px; max-width: 640px; margin: 8px 0 24px; padding: 24px; border: 1px solid var(--lf-border-control); border-radius: var(--lf-radius-card); background: var(--lf-surface-card); color: var(--lf-text); }
+.lf-vault-paused h1 { margin: 4px 0 0; font-size: 24px; line-height: 1.25; }
+.lf-vault-paused p { margin: 0; line-height: 1.55; color: var(--lf-text-secondary); }
+.lf-vault-paused > .lf-icon { color: #8C4A32; }
+.lf-vault-paused-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 8px; }
+.lf-vault-paused-status { color: var(--lf-text) !important; font-weight: 600; }
+.lf-vault-paused-sub { margin: 10px 0 0; font-size: 18px; }
+.lf-admin-plan-notice-title { margin: 20px 0 4px; font-size: 18px; }
+/* Download my records (12 Dec 2026). */
+.lf-my-records-list { display: grid; gap: 10px; margin: 0 0 16px; padding: 0; list-style: none; }
+.lf-my-records-list li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; }
+.lf-my-records-list .lf-icon { color: #8C4A32; margin-top: 2px; }

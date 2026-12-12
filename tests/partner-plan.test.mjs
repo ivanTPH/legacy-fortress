@@ -69,5 +69,5 @@ test("the member is told in the Inbox, first, until they choose", () => {
   assert.match(ops, /await grantPartnerPremium\(client, userId\)/);
   assert.match(ops, /\(normalized === "cancelled" \|\| normalized === "expired"\) && current\.licence_status !== normalized/);
   const accept = fs.readFileSync("app/api/enterprise/invitations/accept/route.ts", "utf8");
-  assert.match(accept, /Your Legacy Fortress account is ready on the Free plan/);
+  assert.match(accept, /Your Legacy Fortress account is ready: start Premium/);
 });

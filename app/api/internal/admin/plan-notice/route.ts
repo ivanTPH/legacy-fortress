@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdminAccess, requireAdminCapability } from "@/lib/admin/access";
 import { recordAdminAuditEvent } from "@/lib/admin/audit";
 import { freePlanNoticeStatus, startFreePlanNotice } from "@/lib/billing/freePlanNotice";
+import { lapsedVaultCounts } from "@/lib/billing/accessLifecycle";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
 const fail = (message: string, status = 400) => NextResponse.json({ ok: false, message }, { status, headers: NO_STORE });
@@ -15,12 +16,13 @@ async function gate(request: Request, write: boolean) {
   return { admin } as const;
 }
 
-/** GET — counts only: not told yet, notice running, read-only now, and the end date. */
+/** GET — counts only: not told yet, notice running, paused now, the end date; and paid vaults that stopped, by stage. */
 export async function GET(request: Request) {
   const gated = await gate(request, false);
   if ("error" in gated) return gated.error;
   try {
-    return NextResponse.json({ ok: true, ...(await freePlanNoticeStatus(gated.admin.adminClient)) }, { headers: NO_STORE });
+    const lapsed = await lapsedVaultCounts(gated.admin.adminClient).catch(() => null);
+    return NextResponse.json({ ok: true, ...(await freePlanNoticeStatus(gated.admin.adminClient)), lapsed }, { headers: NO_STORE });
   } catch {
     return NextResponse.json({ ok: true, pendingSchema: true, notYet: 0, running: 0, ended: 0, endsAt: null }, { headers: NO_STORE });
   }

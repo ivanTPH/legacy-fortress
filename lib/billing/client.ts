@@ -22,7 +22,7 @@ export type PremiumReason = "records" | "readOnly" | "type" | "documentPack" | "
 
 export const PREMIUM_SHEET_COPY: Record<PremiumReason, { title: string; body: string }> = {
   records: { title: "Start your vault with Premium", body: "Your own vault is part of Premium. It includes unlimited records, 100 documents and lets advisers suggest documents for you to approve." },
-  readOnly: { title: "Your vault is read-only", body: "Your free plan has ended. Everything you saved is safe and you can still open, download or delete it. Subscribe or start the 14-day trial to add or change things again." },
+  readOnly: { title: "Restart Premium to make changes", body: "This vault is locked because Premium has ended. Everything saved is safe and nothing has been deleted. Restarting Premium unlocks it straight away." },
   type: { title: "Add all your accounts with Premium", body: "The free plan holds 2 of each kind of record. Premium lets you add every account, pension, policy and property, so nothing is missed." },
   people: { title: "Invite more people with Premium", body: "The free plan lets you invite one person, usually the person you nominate for after your death. Premium lets you add everyone who'll need to help: family, executors and advisers." },
   documentPack: { title: "Add 100 more documents", body: "You've used the documents included with your plan. Add 100 more to your subscription; you can remove them again from Manage subscription." },

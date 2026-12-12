@@ -37,7 +37,7 @@
     });
   }
   // Pricing: monthly or yearly.
-  var prices = {monthly:['£3.99','a month','Or £39 a year. 14 days free, cancel any time.'], yearly:['£39','a year','Works out at £3.25 a month. 14 days free.']};
+  var prices = {monthly:['£4.95','a month','Or £49.50 a year. 14 days free, cancel any time.'], yearly:['£49.50','a year','Works out at £4.13 a month. 14 days free.']};
   document.querySelectorAll('[data-billing]').forEach(function(btn){
     btn.addEventListener('click', function(){
       var which = btn.getAttribute('data-billing');
@@ -139,7 +139,7 @@
   });
 
   // Tour film: each scene lasts as long as its voice-over, with a short cross-fade between scenes.
-  var SCENES = [{"say": "This is Legacy Fortress. One safe place for everything your family will need, so life is easier for them when you're no longer there to help.", "secs": 9.07}, {"say": "Your whole picture is on one page. Finances, legal, property and possessions, with a clear view of what's done and what's next.", "secs": 8.18}, {"say": "Step one. Add what you have, a little at a time. Upload a statement and we'll read the details for you to check.", "secs": 6.85}, {"say": "Step two. Add your Will. We find the executors it names, and remind you to check it's still up to date.", "secs": 6.55}, {"say": "Step three. Name the people who'll help. Adding someone never shows them your records. You decide what each person sees.", "secs": 7.72}, {"say": "Step four. Invite them safely. They join with a quick ID check, and new devices get a simple code by email.", "secs": 7.88}, {"say": "Step five. When the time comes, a real person checks the evidence first. Only what you chose is released.", "secs": 7.17}, {"say": "Start free today, and upgrade to Premium whenever you need more. Legacy Fortress. Peace of mind for you and your family.", "secs": 7.9}];
+  var SCENES = [{"say": "This is Legacy Fortress. One safe place for everything your family will need, so life is easier for them when you're no longer there to help.", "secs": 9.07}, {"say": "Your whole picture is on one page. Finances, legal, property and possessions, with a clear view of what's done and what's next.", "secs": 8.18}, {"say": "Step one. Add what you have, a little at a time. Upload a statement and we'll read the details for you to check.", "secs": 6.85}, {"say": "Step two. Add your Will. We find the executors it names, and remind you to check it's still up to date.", "secs": 6.55}, {"say": "Step three. Name the people who'll help. Adding someone never shows them your records. You decide what each person sees.", "secs": 7.72}, {"say": "Step four. Invite them safely. They join with a quick ID check, and new devices get a simple code by email.", "secs": 7.88}, {"say": "Step five. When the time comes, a real person checks the evidence first. Only what you chose is released.", "secs": 7.17}, {"say": "Legacy Fortress. Peace of mind for you and your family.", "secs": 4.03}];
   var player = document.querySelector('[data-player]');
   var posterHtml = player ? player.innerHTML : '';
   var film = null, idx = 0, timer = null, tick = null, started = 0, length = 0, paused = false, voiceOn = true, runId = 0;

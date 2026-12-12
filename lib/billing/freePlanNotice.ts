@@ -6,8 +6,8 @@ import { resendFetch } from "../email/resendFetch.ts";
 /**
  * 30-day notice for accounts already on the free plan (owner decision, 8 Dec 2026). Admin starts it once: every
  * owner still on the old free limits gets free_access_ends_at = now + 30 days and a content-free email. After the
- * date their own vault is read-only (enforced in the database) until they subscribe or start the trial. Nothing is
- * hidden or removed. Admin sees counts only.
+ * date their vault is paused (12 Dec 2026): shared access stops in the database and the owner sees only the restart / copy /
+ * close screen, until they subscribe or start the trial. Nothing is deleted. Admin sees counts only.
  */
 export const NOTICE_DAYS = 30;
 
@@ -41,12 +41,12 @@ export function renderFreePlanNotice(base: string, endsAtIso: string) {
   const subject = "A change to your Legacy Fortress plan";
   const text = [
     "Legacy Fortress is moving to a single plan, Premium, at £4.95 a month or £49.50 a year.",
-    `Your free plan continues until ${date}. After that your vault becomes read-only: everything you've saved stays safe, and you can still open, download or delete it, but adding or changing things will need Premium.`,
+    `Your free plan continues until ${date}. After that your vault will be paused: everything you've saved stays safe, but you and the people you've shared it with won't be able to open it until you start Premium. You can still sign in to start Premium, ask for a copy of everything, or close your account.`,
     "Helping with someone else's vault stays free.",
     `See Premium or start a 14-day free trial: ${link}`,
     "If you have any questions, reply to this email.",
   ].join("\n\n");
-  const html = `<p>Legacy Fortress is moving to a single plan, Premium, at £4.95 a month or £49.50 a year.</p><p>Your free plan continues until <strong>${date}</strong>. After that your vault becomes read-only: everything you've saved stays safe, and you can still open, download or delete it, but adding or changing things will need Premium.</p><p>Helping with someone else's vault stays free.</p><p><a href="${link}">See Premium or start a 14-day free trial</a></p><p>If you have any questions, reply to this email.</p>`;
+  const html = `<p>Legacy Fortress is moving to a single plan, Premium, at £4.95 a month or £49.50 a year.</p><p>Your free plan continues until <strong>${date}</strong>. After that your vault will be paused: everything you've saved stays safe, but you and the people you've shared it with won't be able to open it until you start Premium. You can still sign in to start Premium, ask for a copy of everything, or close your account.</p><p>Helping with someone else's vault stays free.</p><p><a href="${link}">See Premium or start a 14-day free trial</a></p><p>If you have any questions, reply to this email.</p>`;
   return { subject, text, html };
 }
 
@@ -94,20 +94,20 @@ export async function startFreePlanNotice(client: SupabaseClient, base: string, 
 
 /**
  * Premium ended (owner, 9 Dec 2026): payment stopped after Stripe's retries (card or Direct Debit failed or expired)
- * or the subscription was cancelled. The vault stays fully usable for 30 days, then becomes read-only. Nothing is
+ * or the subscription was cancelled. The vault stays fully usable for 30 days, then is paused (12 Dec 2026). Nothing is
  * deleted. Content-free email. Runs as the server; tolerates the notice column not existing yet.
  */
 export function renderLapseNotice(base: string, endsAtIso: string) {
   const date = formatNoticeDate(endsAtIso);
   const link = `${base.replace(/\/$/, "")}/account/billing`;
   const subject = "Your Legacy Fortress Premium has ended";
-  const text = [
+  const lines = [
     "Your Premium subscription has ended, usually because a payment didn't go through or the card or Direct Debit has expired.",
-    `Your vault keeps working as normal until ${date}. After that it becomes read-only: everything you've saved stays safe, and you can still open, download or delete it, but adding or changing things will need Premium.`,
-    `Restart Premium or update your payment details: ${link}`,
-    "If you think this is a mistake, reply to this email.",
-  ].join("\n\n");
-  const html = `<p>Your Premium subscription has ended, usually because a payment didn't go through or the card or Direct Debit has expired.</p><p>Your vault keeps working as normal until <strong>${date}</strong>. After that it becomes read-only: everything you've saved stays safe, and you can still open, download or delete it, but adding or changing things will need Premium.</p><p><a href="${link}">Restart Premium or update your payment details</a></p><p>If you think this is a mistake, reply to this email.</p>`;
+    "Your vault is now locked: everything you've saved stays safe and you can still open it, but nothing can be added or changed until Premium restarts.",
+    `If Premium hasn't restarted by ${date}, the vault will be paused: you and the people you shared it with won't be able to open it. Nothing is deleted.`,
+  ];
+  const text = [...lines, `Restart Premium or update your payment details: ${link}`, "If you think this is a mistake, reply to this email."].join("\n\n");
+  const html = `${lines.map((line) => `<p>${line.replace(date, `<strong>${date}</strong>`)}</p>`).join("")}<p><a href="${link}">Restart Premium or update your payment details</a></p><p>If you think this is a mistake, reply to this email.</p>`;
   return { subject, text, html };
 }
 

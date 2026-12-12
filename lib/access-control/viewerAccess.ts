@@ -62,6 +62,8 @@ export type ViewerAccessState = {
   permissionsOverride: ViewerPermissionsOverride;
   /** Where the selected grant came from: owner_grant, legal_authority or estate_release. */
   grantSource?: string | null;
+  /** The vault can't be opened for now (12 Dec 2026): the owner's payment stopped, or estate access has ended. Never says which. */
+  vaultPaused?: boolean;
   assignedAssetIds: string[];
   assignedRecordIds: string[];
   editableAssetIds: string[];
@@ -91,7 +93,7 @@ export type LinkedFortressSummary = {
   requiredIdentityLevel: IdentityAssuranceLevel;
   vaultLifecycleState: VaultLifecycleState;
   sharedRecordCount: number;
-  accessState: "no_records" | "records_shared" | "verification_required" | "estate_locked" | "released";
+  accessState: "no_records" | "records_shared" | "verification_required" | "estate_locked" | "released" | "unavailable";
 };
 
 export function buildInvitationAcceptPath(invitationId: string, token: string) {
@@ -111,6 +113,7 @@ export function getRoleLabel(role: CollaboratorRole) {
 }
 
 export function getLinkedFortressAccessLabel(summary: Pick<LinkedFortressSummary, "accessState" | "sharedRecordCount">) {
+  if (summary.accessState === "unavailable") return "Not available at the moment";
   if (summary.accessState === "released") return "Released · view only";
   if (summary.accessState === "estate_locked") return "Estate access locked";
   if (summary.accessState === "verification_required") return "Verification required";
@@ -243,6 +246,11 @@ export async function loadViewerAccessState(
   const identityAssuranceLevel = await loadIdentityAssuranceLevel(client, sessionUserId);
   const requiredIdentityLevel = normalizeIdentityAssuranceLevel(selectedGrant.required_identity_level ?? 2);
   const vaultLifecycleState = normalizeVaultLifecycleState(selectedGrant.vault_lifecycle_state);
+  // Paused vault (12 Dec 2026): the database already refuses the reads; this only lets the screen say so.
+  const pausedRes = typeof (client as { rpc?: unknown }).rpc === "function"
+    ? await client.rpc("lf_linked_vault_paused", { p_owner_user_id: selectedGrant.owner_user_id }).then((res: { data: unknown; error: unknown }) => res, () => ({ data: false, error: true }))
+    : { data: false, error: true };
+  const vaultPaused = !pausedRes.error && pausedRes.data === true;
 
   const [contactRes, profileRes, legacyProfileRes, assetLinksRes, recordLinksRes] = await Promise.all([
     selectedGrant.contact_id
@@ -330,6 +338,7 @@ export async function loadViewerAccessState(
     vaultLifecycleState,
     permissionsOverride,
     grantSource: selectedGrant.source ?? null,
+    vaultPaused,
     assignedAssetIds,
     assignedRecordIds: Array.from(new Set([...permissionsOverride.recordIds, ...linkedRecordIds])),
     editableAssetIds: permissionsOverride.editableAssetIds,
@@ -603,9 +612,10 @@ async function loadAssetSectionKeys(client: AnySupabaseClient, ownerUserId: stri
 
 /** One rule for every screen: released estate access, locked estate, ID needed, shared, nothing. */
 export function linkedAccessStateFor(
-  viewer: Pick<ViewerAccessState, "vaultLifecycleState" | "identityAssuranceLevel" | "requiredIdentityLevel" | "grantSource">,
+  viewer: Pick<ViewerAccessState, "vaultLifecycleState" | "identityAssuranceLevel" | "requiredIdentityLevel" | "grantSource" | "vaultPaused">,
   sharedRecordCount: number,
 ): LinkedFortressSummary["accessState"] {
+  if (viewer.vaultPaused) return "unavailable";
   if (viewer.grantSource === "estate_release" && viewer.vaultLifecycleState === "ESTATE_LOCKED") {
     return viewer.identityAssuranceLevel < viewer.requiredIdentityLevel ? "verification_required" : "released";
   }

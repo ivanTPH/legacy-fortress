@@ -36,6 +36,7 @@ import WorkspaceAccountLinks from "../../components/navigation/WorkspaceAccountL
 import PremiumSheet from "../../components/billing/PremiumSheet";
 import PartnerBrandBadge from "../../components/partners/PartnerBrand";
 import FreePlanNotice from "../../components/billing/FreePlanNotice";
+import VaultPausedGate, { LinkedVaultUnavailable } from "../../components/billing/VaultPausedGate";
 import AppLock from "../../components/auth/AppLock";
 import { clearUnlock } from "../../lib/auth/appLock";
 import { DEMO_EXPERIENCE_LABEL, DEMO_EXPERIENCE_SUBLABEL, isDemoSessionUser } from "../../lib/demo/config";
@@ -1362,7 +1363,9 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
               </div>
             </section>
           ) : null}
-          {children}
+          {resolvedViewerAccess.mode === "linked" && linkedAccessState === "unavailable"
+            ? <LinkedVaultUnavailable ownerName={resolvedViewerAccess.accountHolderName} onReturn={() => viewerContextValue.clearLinkedGrant()} />
+            : <VaultPausedGate ownerUserId={viewerAccess?.mode === "owner" && !isDemoExperience ? viewerAccess.sessionUserId : null}>{children}</VaultPausedGate>}
           </div>
         </main>
         <PremiumSheet />
