@@ -8744,3 +8744,8 @@ details.lf-wishes-guidance[open] > summary { margin-bottom: 6px; }
 .lf-partner-usage-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--lf-status-success-text, #23663a); }
 .lf-partner-usage-bar.is-warning > span { background: var(--lf-status-warning-text, #7A5200); }
 .lf-partner-usage-bar.is-critical > span { background: var(--lf-status-danger-text, #8f2d2d); }
+/* Laptop and wider (owner, 12 Dec 2026): record cards sit two to a row so each stays compact, like on a phone. */
+.lf-section-title-row { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+@media (min-width: 1024px) {
+  .lf-v52-record-list.lf-asset-tiles, .lf-wishes-list.lf-asset-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}

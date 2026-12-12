@@ -705,7 +705,7 @@ export default function SectionWorkspace({
       <div className="lf-v52-category-heading">
         <Link href={backHref} className="lf-v52-record-page-back"><Icon name="chevron_left" size={20} /> {backLabel}</Link>
         <div className="lf-v52-category-title-row">
-          <h1>{title.replace(/^Personal · /, "")}</h1>
+          <span className="lf-section-title-row"><h1>{title.replace(/^Personal · /, "")}</h1>{helpMessage ? <InfoTip label={`Explain ${title}`} message={helpMessage} /> : null}</span>
           {canCreateRecords && !showForm ? <button type="button" className="lf-v52-category-add lf-round-add" onClick={() => setShowForm(true)} disabled={tableUnavailable} aria-label={addLabel}><Icon name="add" size={20} /> <span className="lf-add-label-wide">{addLabel}</span></button> : null}
         </div>
         {/* The same white summary card as the asset pages (owner, 9 Dec 2026). */}
@@ -713,7 +713,6 @@ export default function SectionWorkspace({
           <div><strong>{rows.length} {rows.length === 1 ? noun[0] : noun[1]}</strong><small>{summaryHelp ?? subtitle}</small></div>
           {showValue && totalValue ? <span className="lf-asset-summary-total"><small>Total</small><strong>{valueText(totalValue)}</strong></span> : null}
         </div>
-        {helpMessage ? <InfoTip label={`Explain ${title}`} message={helpMessage} /> : null}
         {viewer.mode === "linked" ? (
           <div style={linkedPanelChipStyle}>
             <Icon name="visibility_lock" size={14} />
