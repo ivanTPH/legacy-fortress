@@ -172,7 +172,7 @@ try {
   // days after B's Premium ends, A can't, and is only told the vault is unavailable. Paying again restores it.
   if (record) {
     await admin.from("billing_profiles").upsert({ user_id: ownerB.id, account_plan: "premium", plan_status: "active", plan_source: "manual" }, { onConflict: "user_id" });
-    const share = await fixture("shared record grant", () => admin.from("account_access_grants").insert({ owner_user_id: ownerB.id, linked_user_id: ownerA.id, assigned_role: "trusted_contact", activation_status: "active", source: "owner_grant", required_identity_level: 1, vault_lifecycle_state: "OWNER_ACTIVE", permissions_override: { record_ids: [record.id] } }).select("id").single());
+    const share = await fixture("shared record grant", () => admin.from("account_access_grants").insert({ owner_user_id: ownerB.id, linked_user_id: ownerA.id, assigned_role: "accountant", activation_status: "active", source: "owner_grant", required_identity_level: 1, vault_lifecycle_state: "OWNER_ACTIVE", permissions_override: { record_ids: [record.id] } }).select("id").single());
     if (share) {
       const readShared = async () => A.from("records").select("id").eq("id", record.id).maybeSingle();
       assertion(assertions, "Paying: A can read the one record B shared", !denied(await readShared()));
