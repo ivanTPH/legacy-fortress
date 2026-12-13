@@ -646,6 +646,11 @@ test("phone: a document preview closes, and its actions work (Chrome and Safari 
       await shoot("no-card");
     }
     await tile.tap({ timeout: 10_000 });
+    // The record's Documents section starts folded: open it.
+    const documentsSection = page.getByRole("button", { name: /^Documents/ }).first();
+    if (await documentsSection.waitFor({ state: "visible", timeout: 20_000 }).then(() => true).catch(() => false)) {
+      if ((await documentsSection.getAttribute("aria-expanded")) !== "true") await documentsSection.tap();
+    }
     const addDocument = page.locator('input[type="file"][aria-label="Add document"]').first();
     await addDocument.waitFor({ state: "attached", timeout: 25_000 }).catch(async () => { log(`no Add document; url=${page.url()}`); await shoot("no-add-document"); });
     if (!(await page.locator(".lf-v52-document-open").first().isVisible().catch(() => false))) {
