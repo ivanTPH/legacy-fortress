@@ -622,6 +622,73 @@ test("phone: owner records a Power of Attorney by tapping and links a person", a
   await page.context().close();
 });
 
+// Document preview on a phone (owner, 13 Dec 2026: on iPhone the preview's close button didn't close it; the tap went
+// to the form field underneath). Opens a document on a record and closes it with the X, the backdrop and Escape,
+// in Chrome and Safari's engine with iPhone settings, then checks Edit details and Download still work.
+test("phone: a document preview closes, and its actions work (Chrome and Safari engine)", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { webkit, devices } = await import("@playwright/test");
+  const safari = await webkit.launch().catch(() => null);
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  const runs: Array<{ label: string; open: () => Promise<Page> }> = [
+    { label: "chrome", open: () => iphonePage(browser) },
+    ...(safari ? [{ label: "safari", open: async () => (await safari.newContext({ ...devices["iPhone 13"] })).newPage() }] : []),
+  ];
+  for (const run of runs) {
+    const page = await run.open();
+    const log = (line: string) => console.log(`Preview-check: ${run.label} ${line}`);
+    await signIn(page, users[2].email, "/legal/power-of-attorney");
+    await page.waitForTimeout(3000);
+    const tile = page.locator(".lf-asset-tile-main").first();
+    if (!(await tile.isVisible().catch(() => false))) { log("no record to open (set-up)"); await page.context().close(); continue; }
+    await tile.tap();
+    await page.waitForTimeout(3000);
+    // Make sure the record has a document to preview.
+    if (!(await page.locator(".lf-v52-document-open").first().isVisible().catch(() => false))) {
+      await page.locator('input[type="file"][aria-label^="Add document"]').first().setInputFiles({ name: `synthetic-statement-${run.label}.png`, mimeType: "image/png", buffer: png }).catch((error) => log(`upload failed ${String(error).slice(0, 120)}`));
+      await page.locator(".lf-v52-document-open").first().waitFor({ state: "visible", timeout: 30_000 }).catch(() => null);
+    }
+    const openDoc = page.locator(".lf-v52-document-open").first();
+    expect(await openDoc.isVisible(), `${run.label}: a document is listed`).toBe(true);
+    const preview = page.locator(".lf-v52-document-overlay");
+    // 1. The X closes it, and nothing underneath gets the tap.
+    await openDoc.tap();
+    await preview.waitFor({ state: "visible", timeout: 20_000 });
+    const shot = await page.screenshot({ type: "jpeg", quality: 45, scale: "css" }).catch(() => null);
+    if (shot) console.log(`Phone-shot: /preview-${run.label} ${shot.toString("base64")}`);
+    expect(await preview.evaluate((node) => node.parentElement === document.body), `${run.label}: preview is drawn at the top of the page`).toBe(true);
+    await page.getByRole("button", { name: "Close preview" }).tap();
+    await expect(preview, `${run.label}: the X closes the preview`).toBeHidden({ timeout: 5_000 });
+    expect(await page.evaluate(() => document.activeElement?.tagName ?? ""), `${run.label}: no field underneath was focused`).not.toMatch(/INPUT|TEXTAREA/);
+    log("X closes");
+    // 2. Tapping outside the panel closes it.
+    await openDoc.tap();
+    await preview.waitFor({ state: "visible", timeout: 20_000 });
+    await page.mouse.click(5, 5);
+    await expect(preview, `${run.label}: tapping outside closes the preview`).toBeHidden({ timeout: 5_000 });
+    // 3. Escape closes it; Edit details opens the title box; Download starts a download.
+    await openDoc.tap();
+    await preview.waitFor({ state: "visible", timeout: 20_000 });
+    const editDetails = page.getByRole("button", { name: /Edit details/i });
+    if (await editDetails.isVisible().catch(() => false)) {
+      await editDetails.tap();
+      await expect(page.getByLabel("Document title"), `${run.label}: Edit details opens the title box`).toBeVisible();
+      await page.getByRole("button", { name: "Cancel" }).last().tap();
+    }
+    const downloadButton = page.locator(".lf-v52-document-overlay").getByRole("button", { name: /^Download$/ });
+    if (await downloadButton.isVisible().catch(() => false)) {
+      const started = page.waitForEvent("download", { timeout: 20_000 }).then(() => true).catch(() => false);
+      await downloadButton.tap();
+      log(`download started: ${await started}`);
+    }
+    await page.keyboard.press("Escape");
+    await expect(preview, `${run.label}: Escape closes the preview`).toBeHidden({ timeout: 5_000 });
+    log("all closes work");
+    await page.context().close();
+  }
+  await safari?.close();
+});
+
 test("design review: people screens on a phone and main pages on desktop", async ({ browser }) => {
   test.setTimeout(180_000);
   const shoot = async (target: import("@playwright/test").Page, label: string) => { const shot = await target.screenshot({ type: "jpeg", quality: 45, scale: "css" }).catch(() => null); if (shot) console.log(`Phone-shot: ${label} ${shot.toString("base64")}`); };

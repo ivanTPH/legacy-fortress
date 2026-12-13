@@ -29,7 +29,8 @@ const ADD_AREAS: AddArea[] = [
   { key: "digital", title: "Digital", description: "Email, social media, subscriptions, devices", icon: "devices", choices: [
     { label: "Digital account", description: "Email, cloud or online services. Do not store passwords.", href: "/vault/digital/records?add=1&digitalType=__other", icon: "devices" },
   ] },
-  { key: "possessions", title: "Possessions", description: "Vehicles, jewellery, art, other items", icon: "inventory_2", choices: [
+  { key: "possessions", title: "Possessions", description: "Vehicles, pets, jewellery, art, other items", icon: "inventory_2", choices: [
+    { label: "Pet", description: "Who looks after them, their vet, and how they like to be cared for.", href: "/personal/pets?add=1", icon: "pets" },
     { label: "Meaningful possession", description: "Jewellery, watches, collections, art or heirlooms.", href: "/vault/personal/records?add=1&possessionCategory=other", icon: "inventory_2" },
     { label: "Wish or instruction", description: "Personal guidance, funeral wishes or pet-care notes.", href: "/personal/wishes?add=1", icon: "edit_note" },
   ] },
