@@ -64,8 +64,9 @@ export default function DocumentPreviewDialog({
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 700, wordBreak: "break-word" }}>{item.fileName || "Attachment preview"}</div>
             <div style={{ color: "var(--lf-text-secondary)", fontSize: 13 }}>{formatMime(item.mimeType)}</div>
-            {item.metaLabel ? <div style={{ color: "var(--lf-text-secondary)", fontSize: 13, marginTop: 4 }}>{item.metaLabel}</div> : null}
-            {item.originalFileName ? <div style={{ color: "var(--lf-text-secondary)", fontSize: 13, marginTop: 4 }}>Original filename: {item.originalFileName}</div> : null}
+            {/* The file type shows once (13 Dec 2026: "Image" appeared twice). */}
+            {item.metaLabel && item.metaLabel !== formatMime(item.mimeType) ? <div style={{ color: "var(--lf-text-secondary)", fontSize: 13, marginTop: 4 }}>{item.metaLabel}</div> : null}
+            {item.originalFileName && item.originalFileName !== item.fileName ? <div style={{ color: "var(--lf-text-secondary)", fontSize: 13, marginTop: 4 }}>Original filename: {item.originalFileName}</div> : null}
           </div>
           <IconButton icon="close" label="Close preview" className="lf-v52-document-dialog-close" onClick={onClose} />
         </div>
