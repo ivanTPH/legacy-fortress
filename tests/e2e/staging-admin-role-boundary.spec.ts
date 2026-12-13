@@ -637,12 +637,11 @@ test("phone: a document preview closes, and its actions work (Chrome and Safari 
   for (const run of runs) {
     const page = await run.open();
     const log = (line: string) => console.log(`Preview-check: ${run.label} ${line}`);
-    await signIn(page, users[2].email, "/legal/power-of-attorney");
-    await page.waitForTimeout(3000);
-    const tile = page.locator(".lf-asset-tile-main").first();
-    if (!(await tile.isVisible().catch(() => false))) { log("no record to open (set-up)"); await page.context().close(); continue; }
-    await tile.tap();
-    await page.waitForTimeout(3000);
+    // Open the Power of Attorney the earlier phone test recorded, straight from its address.
+    const record = await adminClient.from("assets").select("id").eq("owner_user_id", users[2].id).eq("section_key", "legal").is("deleted_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    expect(record.data?.id, `${run.label}: the test account has a Power of Attorney to open`).toBeTruthy();
+    await signIn(page, users[2].email, `/legal/power-of-attorney?asset=${encodeURIComponent(String(record.data?.id))}`);
+    await page.waitForTimeout(4000);
     // Make sure the record has a document to preview.
     if (!(await page.locator(".lf-v52-document-open").first().isVisible().catch(() => false))) {
       await page.locator('input[type="file"][aria-label^="Add document"]').first().setInputFiles({ name: `synthetic-statement-${run.label}.png`, mimeType: "image/png", buffer: png }).catch((error) => log(`upload failed ${String(error).slice(0, 120)}`));
