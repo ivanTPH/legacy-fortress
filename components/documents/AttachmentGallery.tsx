@@ -191,7 +191,7 @@ export default function AttachmentGallery<T extends AttachmentGalleryItem>({
           onClose={() => setPreview(null)}
           onDownload={onDownload ? () => onDownload(preview.item) : undefined}
           onPrint={onPrint && isPrintableMime(preview.item.mimeType) ? () => onPrint(preview.item) : undefined}
-          onReplace={onReplace ? (file) => onReplace(preview.item, file) : undefined}
+          onReplace={onReplace ? (file) => { onReplace(preview.item, file); setPreview(null); } : undefined}
           onRemove={onRemove ? () => { onRemove(preview.item); setPreview(null); } : undefined}
           onRename={onRename ? async (title) => {
             const saved = await onRename(preview.item, title);

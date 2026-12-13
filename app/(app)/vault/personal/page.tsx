@@ -19,6 +19,19 @@ const possessionTiles: CanonicalAssetOverviewTile[] = [
     match: (row) => metadataToken(row, "category", "possession_category") === "vehicles",
   },
   {
+    // Second (owner, 13 Dec 2026): a pet needs looking after from the first day.
+    // Pets (owner, 8 Dec 2026): their own page with carer, care notes and the Will check.
+    key: "pets",
+    title: "Pets",
+    description: "Who looks after your pets, and how they like to be cared for.",
+    href: "/personal/pets",
+    addHref: "/personal/pets?add=1",
+    icon: "pets",
+    sectionKey: "personal",
+    categoryKey: "pets",
+    match: () => true,
+  },
+  {
     key: "watches-jewellery",
     title: "Watches & jewellery",
     description: "Watches, jewellery, valuations, certificates, photos and safe locations.",
@@ -61,18 +74,6 @@ const possessionTiles: CanonicalAssetOverviewTile[] = [
     sectionKey: "personal",
     categoryKey: "possessions",
     match: (row) => metadataToken(row, "category", "possession_category") === "collectibles",
-  },
-  {
-    // Pets (owner, 8 Dec 2026): their own page with carer, care notes and the Will check.
-    key: "pets",
-    title: "Pets",
-    description: "Who looks after your pets, and how they like to be cared for.",
-    href: "/personal/pets",
-    addHref: "/personal/pets?add=1",
-    icon: "pets",
-    sectionKey: "personal",
-    categoryKey: "pets",
-    match: () => true,
   },
   {
     key: "other-possession",

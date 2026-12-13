@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { IconButton } from "../ui/IconButton";
 import Icon from "../ui/Icon";
 
@@ -38,8 +39,26 @@ export default function DocumentPreviewDialog({
   const [titleInput, setTitleInput] = useState(item.fileName);
   const [titleError, setTitleError] = useState("");
   const [titleSaving, setTitleSaving] = useState(false);
-  return (
-    <div className="lf-v52-document-overlay" style={overlayStyle} role="dialog" aria-modal="true" aria-label={`${item.fileName} preview`}>
+  // Drawn at the top of the page, not inside whatever opened it (owner, 13 Dec 2026: on iPhone, inside the edit
+  // sheet's scrolling area, Safari sent taps on the close button to the form field underneath, so it never closed).
+  // While open, the page behind doesn't scroll and Escape closes it.
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    document.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = previous; document.removeEventListener("keydown", onKey); };
+  }, [onClose]);
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div
+      className="lf-v52-document-overlay"
+      style={overlayStyle}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${item.fileName} preview`}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
       <div className="lf-v52-document-dialog" style={dialogStyle}>
         <div className="lf-v52-document-dialog-header" style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
           <div style={{ minWidth: 0 }}>
@@ -101,7 +120,7 @@ export default function DocumentPreviewDialog({
         ) : null}
       </div>
     </div>
-  );
+  , document.body);
 }
 
 function isImageMime(mimeType: string | null | undefined) {
@@ -129,13 +148,13 @@ const overlayStyle: CSSProperties = {
   background: "rgba(15, 23, 42, 0.72)",
   display: "grid",
   placeItems: "center",
-  padding: 20,
+  padding: "max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom))",
   zIndex: 1000,
 };
 
 const dialogStyle: CSSProperties = {
   width: "min(980px, 100%)",
-  maxHeight: "90vh",
+  maxHeight: "calc(100dvh - 40px)",
   overflow: "auto",
   background: "var(--lf-surface-card)",
   borderRadius: 18,
@@ -146,7 +165,9 @@ const dialogStyle: CSSProperties = {
 };
 
 const viewerStyle: CSSProperties = {
-  minHeight: 320,
+  minHeight: 240,
+  minWidth: 0,
+  overflow: "hidden",
   border: "1px solid var(--lf-border)",
   borderRadius: 14,
   background: "var(--lf-surface-page)",
@@ -156,8 +177,10 @@ const viewerStyle: CSSProperties = {
 };
 
 const viewerImageStyle: CSSProperties = {
+  display: "block",
   maxWidth: "100%",
-  maxHeight: "72vh",
+  height: "auto",
+  maxHeight: "60dvh",
   borderRadius: 10,
   objectFit: "contain",
 };
