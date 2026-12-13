@@ -637,15 +637,20 @@ test("phone: a document preview closes, and its actions work (Chrome and Safari 
   for (const run of runs) {
     const page = await run.open();
     const log = (line: string) => console.log(`Preview-check: ${run.label} ${line}`);
-    // Open the Power of Attorney the earlier phone test recorded, straight from its address.
-    const record = await adminClient.from("assets").select("id").eq("owner_user_id", users[2].id).eq("section_key", "legal").is("deleted_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    expect(record.data?.id, `${run.label}: the test account has a Power of Attorney to open`).toBeTruthy();
-    await signIn(page, users[2].email, `/legal/power-of-attorney?asset=${encodeURIComponent(String(record.data?.id))}`);
-    await page.waitForTimeout(4000);
-    // Make sure the record has a document to preview.
+    // Open the Power of Attorney the earlier phone test recorded: its card on the list, then make sure it has a document.
+    const shoot = async (label: string) => { const shot = await page.screenshot({ type: "jpeg", quality: 45, scale: "css" }).catch(() => null); if (shot) console.log(`Phone-shot: /preview-${run.label}-${label} ${shot.toString("base64")}`); };
+    await signIn(page, users[2].email, "/legal/power-of-attorney");
+    const tile = page.locator(".lf-asset-tile-main").first();
+    if (!(await tile.waitFor({ state: "visible", timeout: 25_000 }).then(() => true).catch(() => false))) {
+      log(`no record card; url=${page.url()} text=${(await page.locator("main").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 300)}`);
+      await shoot("no-card");
+    }
+    await tile.tap({ timeout: 10_000 });
+    const addDocument = page.locator('input[type="file"][aria-label="Add document"]').first();
+    await addDocument.waitFor({ state: "attached", timeout: 25_000 }).catch(async () => { log(`no Add document; url=${page.url()}`); await shoot("no-add-document"); });
     if (!(await page.locator(".lf-v52-document-open").first().isVisible().catch(() => false))) {
-      await page.locator('input[type="file"][aria-label^="Add document"]').first().setInputFiles({ name: `synthetic-statement-${run.label}.png`, mimeType: "image/png", buffer: png }).catch((error) => log(`upload failed ${String(error).slice(0, 120)}`));
-      await page.locator(".lf-v52-document-open").first().waitFor({ state: "visible", timeout: 30_000 }).catch(() => null);
+      await addDocument.setInputFiles({ name: `synthetic-statement-${run.label}.png`, mimeType: "image/png", buffer: png }, { timeout: 10_000 });
+      await page.locator(".lf-v52-document-open").first().waitFor({ state: "visible", timeout: 30_000 }).catch(async () => { log("document not listed after upload"); await shoot("after-upload"); });
     }
     const openDoc = page.locator(".lf-v52-document-open").first();
     expect(await openDoc.isVisible(), `${run.label}: a document is listed`).toBe(true);
