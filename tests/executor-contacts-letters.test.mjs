@@ -69,3 +69,52 @@ test("in an emergency: on Home for the owner only, links to their own areas, sto
   assert.doesNotMatch(card, /supabase|fetch\(/);
   assert.match(read("app/(app)/dashboard/page.tsx"), /viewer\.mode === "owner" && !loading \? <EmergencyCard \/>/);
 });
+
+import { crc32, buildWordDocument, wordDocumentXml, wordFileName } from "../lib/vault/wordDocument.ts";
+import { blankExecutorLetter, executorLetterLines } from "../lib/vault/executorLetters.ts";
+
+test("executor letters in Word: a valid .docx made on the device, blanks highlighted, text escaped", () => {
+  assert.equal(crc32(new TextEncoder().encode("123456789")), 0xcbf43926, "standard CRC-32 check value");
+  const bytes = buildWordDocument([["Hello", "  • one [fill me]"], ["Page two & <more>"]]);
+  assert.equal(new DataView(bytes.buffer).getUint32(0, true), 0x04034b50, "starts as a zip");
+  const asText = new TextDecoder().decode(bytes);
+  for (const part of ["[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/styles.xml"]) assert.ok(asText.includes(part), part);
+  const xml = wordDocumentXml([["a"], ["Page two & <more>", "[fill me]"]]);
+  assert.match(xml, /<w:br w:type="page"\/>/, "each letter on its own page");
+  assert.match(xml, /Page two &amp; &lt;more&gt;/);
+  assert.match(xml, /<w:highlight w:val="yellow"\/><\/w:rPr><w:t xml:space="preserve">\[fill me\]/);
+  assert.equal(wordFileName("Letter to A/B: Bank"), "Letter to AB Bank.docx");
+  const source = read("lib/vault/wordDocument.ts");
+  assert.doesNotMatch(source, /fetch\(|supabase|XMLHttpRequest/, "nothing leaves the device");
+});
+
+test("executor letters: value at the date of death, hold not freeze, funeral bill, joint accounts treated differently", () => {
+  const details = { executorName: "Sam", executorAddress: "1 Street", relationship: "", capacity: "administrator", dateOfDeath: "", deceasedName: "Alex", deceasedDateOfBirth: "1 Jan 1950", deceasedAddress: "", today: "15 December 2026" };
+  const [mixed] = buildExecutorLetters([
+    { section_key: "finances", category_key: "bank", title: "Current", provider_name: "Northbank" },
+    { section_key: "finances", category_key: "bank", title: "Joint savings", provider_name: "Northbank", metadata_json: { account_type: "joint_account" } },
+  ]);
+  const text = executorLetterLines(mixed, details).join("\n");
+  assert.match(text, /at the date of death/);
+  assert.match(text, /place the accounts on hold \(apart from any held jointly\)/);
+  assert.match(text, /funeral bill/);
+  assert.match(text, /Joint savings \(held jointly\)/);
+  assert.match(text, /usually pass to the surviving holder/);
+  assert.match(text, /the administrator of their estate/);
+  assert.match(text, /\(born 1 Jan 1950\)/);
+  assert.doesNotMatch(text, /freeze/i);
+  const [joint] = buildExecutorLetters([{ section_key: "property", category_key: "property", title: "Home", provider_name: "Land", metadata_json: { ownership_type: "joint" } }]);
+  assert.doesNotMatch(executorLetterLines(joint, details).join("\n"), /place the accounts? on hold/, "a letter only about joint holdings asks for no hold");
+  const blank = executorLetterLines(blankExecutorLetter(), { ...details, capacity: "" }).join("\n");
+  assert.match(blank, /\[Name of the organisation\]/);
+  assert.match(blank, /\[an executor \/ the administrator\]/);
+});
+
+test("executor letters page: Word downloads only after the executor confirms; editing details asks again", () => {
+  const page = read("app/(app)/executor-letters/page.tsx");
+  assert.match(page, /I confirm these details are correct and I am dealing with this estate/);
+  assert.match(page, /if \(!confirmed \|\| !chosen\.length\) return;/);
+  assert.match(page, /setDetailsState\(next\); setConfirmed\(false\);/);
+  assert.match(page, /Download all as Word/);
+  assert.match(page, /Blank letter, for anyone not listed above/);
+});
