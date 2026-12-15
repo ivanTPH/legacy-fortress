@@ -17,6 +17,7 @@ export const STAFF_ALERT_KINDS = {
   death_report: { capability: "estate_case_review", one: "death report or estate case is waiting for review", many: "death reports or estate cases are waiting for review", href: "/admin/probate" },
   help_message: { capability: "support:manage", one: "Help message is waiting for a reply", many: "Help messages are waiting for a reply", href: "/admin/inbox" },
   partner_enquiry: { capability: "admin.enterprise.summary.read", one: "partner enquiry is waiting", many: "partner enquiries are waiting", href: "/admin/inbox" },
+  account_request: { capability: "privacy.case.review", one: "account request is waiting (close account, copy of data)", many: "account requests are waiting (close account, copy of data)", href: "/admin/requests" },
 } as const satisfies Record<string, { capability: AdminCapability; one: string; many: string; href: string }>;
 export type StaffAlertKind = keyof typeof STAFF_ALERT_KINDS;
 
@@ -55,6 +56,7 @@ export async function staffRecipients(client: SupabaseClient, capability: AdminC
 export async function countWaiting(client: SupabaseClient, kind: StaffAlertKind) {
   const head = { count: "exact" as const, head: true };
   const n = async (query: PromiseLike<{ count: number | null; error: unknown }>) => { try { const r = await query; return r.error ? 0 : r.count ?? 0; } catch { return 0; } };
+  if (kind === "account_request") return n(client.from("privacy_data_rights_cases").select("id", head).in("status", ["received", "identity_verification_required", "validated", "in_progress"]));
   if (kind === "id_check") return n(client.from("identity_verification_requests").select("id", head).eq("status", "review_required"));
   if (kind === "poa_check") {
     const [checks, requests] = await Promise.all([

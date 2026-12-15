@@ -522,7 +522,7 @@ test("desktop: layout check on all three logins (Chrome and Safari engine)", asy
     }
     await context.close();
   };
-  const adminPaths = ["/admin", "/admin/inbox", "/admin/reports", "/admin/users", `/admin/users/${encodeURIComponent(users[2].id)}`, "/admin/offers", "/admin/invitations", "/admin/access", "/admin/support",
+  const adminPaths = ["/admin", "/admin/inbox", "/admin/reports", "/admin/requests", "/admin/users", `/admin/users/${encodeURIComponent(users[2].id)}`, "/admin/offers", "/admin/invitations", "/admin/access", "/admin/support",
     "/admin/probate", "/admin/verification", "/admin/authorities", "/admin/organisations", `/admin/organisations/${organisationId}`, "/admin/licences", "/admin/partner-branding", "/admin/audit", "/admin/system-health", "/admin/admin-users", "/admin/roles", "/admin/settings"];
   const partnerPaths = ["/enterprise", "/enterprise?tab=users", "/enterprise?tab=invitations", "/enterprise?tab=registration-links", "/enterprise?tab=campaigns", "/enterprise?tab=reports", `/enterprise/organisations/${organisationId}`];
   const vaultPaths = ["/dashboard", "/finances", "/property", "/legal", "/legal/power-of-attorney", "/funeral-wishes", "/business", "/personal", "/cars-transport", "/people-access?view=people", "/people-access?view=shared", "/people-access?view=after",

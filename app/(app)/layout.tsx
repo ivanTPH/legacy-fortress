@@ -794,7 +794,8 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
 
   function navigateBack() {
     closeNavigationState("item_select", false);
-    if (searchParams.has("asset") || searchParams.has("record")) { router.push(normalizedPathname); return; }
+    if (searchParams.has("asset") || searchParams.has("record")) { router.push(cameFrom ? `${normalizedPathname}?from=${searchParams.get("from")}` : normalizedPathname); return; }
+    if (cameFrom) { router.push(cameFrom.path); return; }
     router.push(breadcrumbs.length > 1 ? breadcrumbs[breadcrumbs.length - 2].path : "/dashboard");
   }
 
@@ -940,6 +941,9 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
   }, [pathname, resolvedViewerAccess.mode, viewerContextValue]);
 
   const normalizedPathname = normalizePath(pathname);
+  // A page that lives in two places (Pets: Possessions and Funeral & wishes) goes back to where you came from
+  // (accountant feedback, 15 Dec 2026). Only these known places are accepted.
+  const cameFrom = ({ possessions: { path: "/vault/personal", label: "Possessions" } } as Record<string, { path: string; label: string }>)[searchParams.get("from") ?? ""] ?? null;
   // A record opened from a list (?asset=) is one level below the list: back goes to the list.
   const recordDetailOpen = (searchParams.has("asset") || searchParams.has("record")) && normalizedPathname !== "/dashboard";
   const topbarTitle = normalizedPathname === "/dashboard"
@@ -947,6 +951,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     : recordDetailOpen ? "" : currentNode?.label ?? "Home";
   const topbarBreadcrumbs = normalizedPathname === "/dashboard" ? [] : recordDetailOpen ? breadcrumbs : breadcrumbs.slice(0, -1);
   // Profile is reached from Settings, so on a phone it gets "← Settings" like the other Settings pages (UX review Stage 5).
+  const backLabel = cameFrom && !recordDetailOpen ? cameFrom.label : topbarBreadcrumbs.at(-1)?.label ?? "Home";
   const showBackButton = !["/dashboard", "/add", "/add-to-fortress", "/actions", "/action-centre", "/contacts", "/people-access", "/settings"].includes(normalizedPathname);
   const searchPageOpen = normalizedPathname === "/dashboard" && searchParams.has("search");
 
@@ -1204,9 +1209,9 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 governanceContext="Mobile header · role-aware workspace switch"
               /></div> : null}
               {showBackButton ? (
-                <button className="lf-topbar-back" type="button" onClick={navigateBack} aria-label={`Back to ${topbarBreadcrumbs.at(-1)?.label ?? "Home"}`}>
+                <button className="lf-topbar-back" type="button" onClick={navigateBack} aria-label={`Back to ${backLabel}`}>
                   <b aria-hidden="true" style={{ fontSize: 20, fontWeight: 400, lineHeight: 1 }}>←</b>
-                  <span>{topbarBreadcrumbs.at(-1)?.label ?? "Home"}</span>
+                  <span>{backLabel}</span>
                 </button>
               ) : null}
               {searchPageOpen ? <button className="lf-topbar-back lf-topbar-search-back" type="button" onClick={() => router.push("/dashboard")} aria-label="Back to Home"><b aria-hidden="true" style={{ fontSize: 20, fontWeight: 400, lineHeight: 1 }}>←</b><span>Home</span></button> : null}

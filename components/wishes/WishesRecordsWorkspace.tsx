@@ -84,6 +84,8 @@ export default function WishesRecordsWorkspace(props: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  // Keep where the person came from (Pets lives under Possessions and Funeral & wishes), so back goes there (15 Dec 2026).
+  const fromSuffix = searchParams.get("from") === "possessions" ? "&from=possessions" : "";
   const selectedId = searchParams.get("record") || "";
   const readOnly = viewer.mode === "linked";
   const [rows, setRows] = useState<WishRow[]>([]);
@@ -305,7 +307,7 @@ export default function WishesRecordsWorkspace(props: Props) {
     setBusy(false);
     if (result.error) { setMessage("That couldn’t be removed just now."); return; }
     setEditing(null);
-    if (selectedId === id) router.push(pathname);
+    if (selectedId === id) router.push(`${pathname}${fromSuffix ? `?${fromSuffix.slice(1)}` : ""}`);
     await load();
   }
 
@@ -408,7 +410,7 @@ export default function WishesRecordsWorkspace(props: Props) {
         const amount = props.cardAmount?.(row) ?? null;
         const line = props.cardLine(row, peopleById);
         return <li key={row.id} className="lf-asset-tile" data-tile-id={row.id}>
-          <button type="button" className="lf-asset-tile-main" onClick={() => { setMenuFor(null); router.push(`${pathname}?record=${encodeURIComponent(row.id)}`); }} aria-label={`${row.title}${line ? `, ${line}` : ""}. Open`}>
+          <button type="button" className="lf-asset-tile-main" onClick={() => { setMenuFor(null); router.push(`${pathname}?record=${encodeURIComponent(row.id)}${fromSuffix}`); }} aria-label={`${row.title}${line ? `, ${line}` : ""}. Open`}>
             <span className="lf-asset-tile-logo">{logoFor(row)}</span>
             <span className="lf-asset-tile-type">{row.title || "Untitled"}</span>
             {line ? <span className="lf-asset-tile-ref">{line}</span> : null}
