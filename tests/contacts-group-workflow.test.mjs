@@ -20,7 +20,7 @@ test("contacts uses grouped person sections as the primary workflow", () => {
   assert.match(contactsWorkspace, /Invite sent/);
   assert.match(contactsWorkspace, /Missing association/);
   assert.match(contactsWorkspace, /Edit relationship/);
-  assert.match(contactsWorkspace, /<ContactInvitationManager[\s\S]*mode="full"[\s\S]*initialRole=\{getAddContactPreset\(addContactGroupKey\)\.role\}/);
+  assert.match(contactsWorkspace, /<ContactInvitationManager[\s\S]*mode="full"[\s\S]*initialRole=\{presetRoleFromLink\(searchParams\.get\("role"\)\) \?\? getAddContactPreset\(addContactGroupKey\)\.role\}/);
   assert.match(contactsWorkspace, /function PersonManagementPanel/);
   assert.match(contactsWorkspace, /className="lf-pa-person-open"/);
   assert.doesNotMatch(contactsWorkspace, /<ContactInvitationManager[\s\S]*selectedContactId=\{contact\.id\}/);

@@ -1,5 +1,7 @@
 "use client";
 
+import EmergencyCard from "../../../components/vault/EmergencyCard";
+
 import SecurityNudge from "../../../components/auth/SecurityNudge";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
@@ -1781,6 +1783,7 @@ const legalSummary = useMemo(() => {
           : null}
         readinessFooter={readiness && !loading && readinessMode === "hidden" ? <ReadinessHiddenLine percent={readiness.percent} onShow={() => void setReadinessHidden(false)} /> : null} />
       {viewer.mode === "owner" && !loading ? <SecurityNudge variant="owner" /> : null}
+      {viewer.mode === "owner" && !loading ? <EmergencyCard /> : null}
       {status ? (
         isPlanLimitStatus(status) ? (
           <button

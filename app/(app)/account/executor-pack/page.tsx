@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Icon from "../../../../components/ui/Icon";
 import { waitForActiveUser } from "../../../../lib/auth/session";
@@ -65,6 +67,10 @@ export default function ExecutorPackPage() {
         <label className="lf-pack-toggle"><input type="checkbox" checked={includeValues} onChange={(event) => setIncludeValues(event.target.checked)} /> Include estimated values</label>
         <div><button type="button" className="lf-pack-print" disabled={!pack} onClick={() => window.print()}><Icon name="print" size={20} />Print or save as PDF</button></div>
         <StatusNote message={error} />
+      </SettingsCard>
+      <SettingsCard title="Letters for your executor">
+        <p className="lf-pack-intro">A ready-to-send “notification of death” letter for each bank, pension, insurer and lender, with the account details filled in. Your executor can use them after your death.</p>
+        <div><Link className="lf-pack-print" href="/executor-letters"><Icon name="mail" size={20} />See the letters</Link></div>
       </SettingsCard>
 
       {!pack && !error ? <p role="status" className="lf-pack-muted">Preparing your pack…</p> : null}

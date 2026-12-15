@@ -764,7 +764,7 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
               contactOnly={embedded}
               existingPeople={embedded ? contacts : []}
               onContactSaved={embedded ? (contactId) => { setAddContactGroupKey(null); router.replace(`/people-access?view=people&contact=${encodeURIComponent(contactId)}`); void loadContacts(); } : undefined}
-              initialRole={getAddContactPreset(addContactGroupKey).role}
+              initialRole={presetRoleFromLink(searchParams.get("role")) ?? getAddContactPreset(addContactGroupKey).role}
               initialAllowedSections={embedded ? [] : getAddContactPreset(addContactGroupKey).sections}
             />
           )}
@@ -1999,6 +1999,11 @@ function getPrimaryActionIcon(contact: ContactRow) {
   if (inviteState === "Awaiting acceptance") return "forward_to_inbox";
   if ((contact.linked_context?.length ?? 0) === 0) return "link";
   return "edit";
+}
+
+/** "Add your solicitor" links from an area's Who to contact card (15 Dec 2026) start the form with that role. */
+function presetRoleFromLink(value: string | null): CollaboratorRole | null {
+  return value && ["executor", "lawyer", "accountant", "financial_advisor", "professional_advisor"].includes(value) ? value as CollaboratorRole : null;
 }
 
 function getAddContactPreset(groupKey: string): { role: CollaboratorRole; sections: SectionKey[] } {

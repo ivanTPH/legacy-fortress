@@ -7,6 +7,7 @@ import { AddAssetLink } from "../../../components/ui/LFDesignSystem";
 import { useViewerAccess } from "../../../components/access/ViewerAccessContext";
 import { useVaultPreferences } from "../../../components/vault/VaultPreferencesContext";
 import { isVaultSubsectionEnabled } from "../../../lib/vaultPreferences";
+import WhoToContact from "../../../components/vault/WhoToContact";
 
 export default function BusinessOverviewPage() {
   const { viewer } = useViewerAccess();
@@ -41,6 +42,7 @@ export default function BusinessOverviewPage() {
           Business subsections are currently hidden by My Vault preferences. Re-enable them in Account / My Vault at any time.
         </div>
       ) : null}
+      <WhoToContact area="business" />
     </section>
   );
 }
