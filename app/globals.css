@@ -8787,3 +8787,70 @@ details.lf-wishes-guidance[open] > summary { margin-bottom: 6px; }
 .lf-admin-request-confirm { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--lf-border-control); }
 .lf-admin-request-confirm label { display: grid; gap: 6px; font-size: 14px; }
 .lf-admin-request-confirm textarea { width: 100%; padding: 10px; border: 1px solid var(--lf-border-control); border-radius: 10px; font: inherit; }
+
+/* Executor check on People & access (accountant feedback, 15 Dec 2026). */
+.lf-va-exec { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 14px; padding: 14px 16px; border: 1px solid #CFE3D3; border-radius: var(--lf-radius-card); background: #F2F8F3; color: var(--lf-text); line-height: 1.5; }
+.lf-va-exec > .lf-icon { flex: none; margin-top: 2px; color: #1E6B3A; }
+.lf-va-exec-warn { border-color: #EAD3A8; background: #FBF5EA; }
+.lf-va-exec-warn > .lf-icon { color: #8A5A00; }
+.lf-va-exec > div { display: grid; gap: 12px; flex: 1; min-width: 0; }
+.lf-va-exec-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.lf-va-exec-row > span { flex: 1 1 260px; }
+.lf-va-exec .lf-va-link { margin-left: auto; white-space: nowrap; }
+.lf-va-note-warn { color: #6B4500; }
+.lf-va-note-warn .lf-icon { color: #8A5A00; }
+
+/* Who to contact, on each area (accountant feedback, 15 Dec 2026). */
+.lf-who-contact { display: grid; gap: 10px; margin: 0 0 16px; padding: 16px; border: 1px solid var(--lf-border-control); border-radius: var(--lf-radius-card); background: var(--lf-surface-card); }
+.lf-who-contact-head { display: flex; gap: 10px; align-items: flex-start; }
+.lf-who-contact-head > .lf-icon { flex: none; margin-top: 2px; color: #8C4A32; }
+.lf-who-contact-head h2 { margin: 0; font-size: 17px; line-height: 1.3; }
+.lf-who-contact-head p { margin: 2px 0 0; color: var(--lf-text-secondary); font-size: 14px; line-height: 1.45; }
+.lf-who-contact ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lf-who-contact li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 10px 12px; border-radius: 12px; background: var(--lf-surface-subtle); }
+.lf-who-contact-name { display: grid; min-width: 0; }
+.lf-who-contact-name small { color: var(--lf-text-secondary); }
+.lf-who-contact-ways { display: flex; flex-wrap: wrap; gap: 6px 14px; min-width: 0; }
+.lf-who-contact-ways a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--lf-link, #8C4A32); overflow-wrap: anywhere; }
+.lf-who-contact-add { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 44px; color: #8C4A32; font-weight: 600; text-decoration: none; }
+
+/* Letters for your executor (15 Dec 2026). */
+.lf-letters-intro { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; padding: 14px 16px; border-radius: var(--lf-radius-card); background: var(--lf-surface-subtle); }
+.lf-letters-intro p { margin: 0; line-height: 1.5; }
+.lf-letters-intro .lf-icon { flex: none; margin-top: 2px; color: #8C4A32; }
+.lf-letters-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px 16px; margin: 0 0 16px; padding: 16px; border: 1px solid var(--lf-border-control); border-radius: var(--lf-radius-card); background: var(--lf-surface-card); }
+.lf-letters-details legend { padding: 0 6px; font-weight: 700; }
+.lf-letters-field { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.lf-letters-field input, .lf-letters-field textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--lf-border-control); border-radius: 10px; font: inherit; font-weight: 400; background: #FFFFFF; }
+.lf-letters-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
+.lf-letters-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.lf-letter { border: 1px solid var(--lf-border-control); border-radius: var(--lf-radius-card); background: var(--lf-surface-card); overflow: hidden; }
+.lf-letter-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--lf-border-control); }
+.lf-letter-actions { display: flex; gap: 8px; }
+.lf-letter-actions button, .lf-letters-toolbar button { display: inline-flex; align-items: center; gap: 6px; }
+.lf-letter-body { margin: 0; padding: 18px 20px; white-space: pre-wrap; overflow-wrap: anywhere; font: 15px/1.6 Georgia, "Times New Roman", serif; color: #1F1715; }
+.lf-letters-empty { display: flex; gap: 10px; align-items: flex-start; padding: 16px; border: 1px dashed var(--lf-border-control); border-radius: var(--lf-radius-card); }
+.lf-letters-empty p { margin: 0; }
+@media print {
+  body:has(.lf-letters.is-printing) .lf-shell > *:not(.lf-main), body:has(.lf-letters.is-printing) header, body:has(.lf-letters.is-printing) nav, body:has(.lf-letters.is-printing) .lf-page-header, .lf-letters.is-printing .lf-letters-no-print { display: none !important; }
+  .lf-letters.is-printing .lf-letter { border: 0; page-break-after: always; break-after: page; }
+  .lf-letters.is-printing .lf-letter-body { padding: 0; font-size: 12pt; }
+}
+.lf-letters-link { display: flex; align-items: center; gap: 12px; color: var(--lf-text); text-decoration: none; }
+.lf-letters-link > span { display: grid; flex: 1; min-width: 0; }
+.lf-letters-link small { color: var(--lf-text-secondary); }
+.lf-letters-link > .lf-icon:first-child { color: #8C4A32; }
+
+/* In an emergency, on Home (accountant feedback, 15 Dec 2026). */
+.lf-emergency { display: grid; gap: 12px; margin: 16px 0; padding: 18px; border: 1px solid var(--lf-border-control); border-radius: var(--lf-radius-card); background: var(--lf-surface-card); }
+.lf-emergency-head { display: flex; gap: 10px; align-items: flex-start; }
+.lf-emergency-head > .lf-icon { flex: none; margin-top: 2px; color: #9B2C1E; }
+.lf-emergency-head h2 { margin: 0; font-size: 18px; }
+.lf-emergency-head p { margin: 2px 0 0; color: var(--lf-text-secondary); font-size: 14px; line-height: 1.45; }
+.lf-emergency ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lf-emergency a { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 12px; border-radius: 12px; background: var(--lf-surface-subtle); color: var(--lf-text); text-decoration: none; }
+.lf-emergency a:hover { background: #F6EFEA; }
+.lf-emergency a:focus-visible { outline: 2px solid #8C4A32; outline-offset: 2px; }
+.lf-emergency a > span { display: grid; flex: 1; min-width: 0; }
+.lf-emergency a small { color: var(--lf-text-secondary); }
+.lf-emergency a > .lf-icon:first-child { color: #8C4A32; }

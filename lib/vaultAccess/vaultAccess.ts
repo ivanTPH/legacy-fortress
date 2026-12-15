@@ -14,6 +14,8 @@ export type VaultAccessPerson = {
   invitation: string | null;
   identity: string | null;
   joined: boolean;
+  /** Executor, trustee, solicitor… (from People). Executors are encouraged to have the whole Vault after a death. */
+  role: string | null;
 };
 
 export type VaultNomination = {
@@ -69,7 +71,7 @@ export async function vaultAccessAvailable(client: SupabaseClient) {
 
 export async function loadVaultAccess(client: SupabaseClient, ownerUserId: string): Promise<VaultAccessSnapshot> {
   const [contacts, nominations, scopeRows, authorities, grants, reviews] = await Promise.all([
-    client.from("contacts").select("id,full_name,relationship,email,invite_status,verification_status,linked_user_id").eq("owner_user_id", ownerUserId).order("full_name"),
+    client.from("contacts").select("id,full_name,relationship,email,invite_status,verification_status,linked_user_id,contact_role").eq("owner_user_id", ownerUserId).order("full_name"),
     client.from("vault_nominations").select("id,person_id,scope,status,notify_person,created_at,cancelled_at").eq("owner_user_id", ownerUserId).order("created_at", { ascending: false }),
     client.from("vault_nomination_records").select("nomination_id,mode").eq("owner_user_id", ownerUserId),
     client.from("legal_authorities").select("id,person_id,authority_type,usable_when,status,scope_areas,activated_at,withdrawn_at").eq("owner_user_id", ownerUserId),
@@ -101,6 +103,7 @@ export async function loadVaultAccess(client: SupabaseClient, ownerUserId: strin
       invitation: row.invite_status ?? null,
       identity: row.verification_status ?? null,
       joined: Boolean(row.linked_user_id),
+      role: (row as { contact_role?: string | null }).contact_role ?? null,
     })),
     nominations: (nominations.data ?? []).map((row) => ({
       id: row.id,

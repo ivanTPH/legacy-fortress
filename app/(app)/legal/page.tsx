@@ -14,6 +14,9 @@ import { resolveWalletContextForRead } from "../../../lib/canonicalPersistence";
 import { supabase } from "../../../lib/supabaseClient";
 import { getSafeUserData } from "@/lib/auth/requireActiveUser";
 import { isVaultSubsectionEnabled, type VaultSubsectionKey } from "../../../lib/vaultPreferences";
+import Link from "next/link";
+import Icon from "../../../components/ui/Icon";
+import WhoToContact from "../../../components/vault/WhoToContact";
 
 type LegalRow = {
   id: string;
@@ -130,7 +133,9 @@ export default function LegalOverviewPage() {
       addHref: viewer.mode === "linked" ? undefined : `${section.href}?add=1`,
     }))} />
     {!loading && viewer.mode === "linked" && !recordCount ? <p>No legal records are assigned to you.</p> : null}
-  </section>;
+    <WhoToContact area="legal" />
+    <Link className="lf-who-contact lf-letters-link" href="/executor-letters"><Icon name="mail" size={20} /><span><strong>Letters for the executor</strong><small>A ready-to-send letter for each bank, pension, insurer and lender, with the details filled in.</small></span><Icon name="chevron_right" size={20} /></Link>
+    </section>;
 }
 
 function mapLegalSlugToPreferenceKey(slug: string): VaultSubsectionKey {

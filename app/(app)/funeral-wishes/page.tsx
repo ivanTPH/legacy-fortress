@@ -3,6 +3,7 @@
 import CanonicalAssetOverviewGrid, { metadataToken, type CanonicalAssetOverviewTile } from "../components/dashboard/CanonicalAssetOverviewGrid";
 import { PageHeader } from "../../../components/ui/V3Primitives";
 import { canonicalizeCategoryTypeValue } from "../../../lib/assets/categoryTypeIntegrity.mjs";
+import WhoToContact from "../../../components/vault/WhoToContact";
 
 // Funeral & wishes (owner, 8 Dec 2026). Every record here is stored once in its own place — a funeral plan is a
 // policy under Insurance, pets are also under Possessions — so adding or editing it anywhere changes it everywhere.
@@ -65,6 +66,7 @@ export default function FuneralAndWishesPage() {
     <section className="lf-v3-area-page">
       <PageHeader title="Funeral & wishes" description="Your funeral wishes and plan, personal wishes, gifts to charity and who looks after your pets." />
       <CanonicalAssetOverviewGrid tiles={tiles} />
+      <WhoToContact area="wishes" />
     </section>
   );
 }

@@ -265,7 +265,7 @@ test("contacts keeps legacy invitation management only for add-person setup whil
   const contactGrouping = fs.readFileSync(path.join(root, "lib/contacts/contactGrouping.ts"), "utf8");
   const dashboardPage = fs.readFileSync(path.join(root, "app/(app)/dashboard/page.tsx"), "utf8");
 
-  assert.match(contactsWorkspace, /<ContactInvitationManager[\s\S]*mode="full"[\s\S]*initialRole=\{getAddContactPreset\(addContactGroupKey\)\.role\}/);
+  assert.match(contactsWorkspace, /<ContactInvitationManager[\s\S]*mode="full"[\s\S]*initialRole=\{presetRoleFromLink\(searchParams\.get\("role"\)\) \?\? getAddContactPreset\(addContactGroupKey\)\.role\}/);
   assert.match(contactsWorkspace, /function PersonManagementPanel/);
   assert.match(contactsWorkspace, /account_access_grants/);
   assert.match(contactsWorkspace, /removePeopleContact/);

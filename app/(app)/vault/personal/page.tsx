@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useViewerAccess } from "../../../../components/access/ViewerAccessContext";
 import { PageHeader } from "../../../../components/ui/V3Primitives";
 import { AddAssetLink } from "../../../../components/ui/LFDesignSystem";
+import WhoToContact from "../../../../components/vault/WhoToContact";
 
 const possessionTiles: CanonicalAssetOverviewTile[] = [
   {
@@ -98,6 +99,7 @@ export default function PersonalPossessionsOverviewPage() {
       <PageHeader title="Possessions" description="Capture personal possessions with values, references, locations, attachments and photos."
         action={viewer.mode === "linked" ? undefined : <AddAssetLink href="/add?area=possessions" label="Add to Possessions" />} />
       <CanonicalAssetOverviewGrid tiles={possessionTiles} />
+      <WhoToContact area="possessions" />
     </section>
   );
 }

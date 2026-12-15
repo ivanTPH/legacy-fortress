@@ -34,6 +34,7 @@ function directDebitMonthlyText(rows: DashboardAssetRow[], currency: string) {
 }
 import { filterFinanceDashboardRowsForViewer } from "../../../lib/dashboard/financeViewerRows";
 import { isVaultSubsectionEnabled, type VaultSubsectionKey } from "../../../lib/vaultPreferences";
+import WhoToContact from "../../../components/vault/WhoToContact";
 import {
   shouldRefreshDashboardForAssetMutation,
   subscribeToCanonicalAssetMutation,
@@ -180,5 +181,6 @@ export default function FinancesOverviewPage() {
       updatedAt: section.summary.addedAt,
     }))} />
     {!loading && viewer.mode === "linked" && !recordCount ? <p>No finance records are assigned to you.</p> : null}
-  </section>;
+    <WhoToContact area="finances" />
+    </section>;
 }

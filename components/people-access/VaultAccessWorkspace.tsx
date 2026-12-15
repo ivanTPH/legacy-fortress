@@ -200,6 +200,7 @@ export default function VaultAccessWorkspace({ mode = "now" }: { mode?: "now" | 
         {visibleRows.length ? <p className="lf-va-summary">{summarySentence(mode, counts)} <HelpTip tip="access" name="someone" /></p> : mode === "now" ? <Link href="/people-access?view=sharing" className="lf-va-link-row"><Icon name="table_view" size={18} />See each record and who can see it<Icon name="chevron_right" size={18} /></Link> : <span />}
         <button type="button" className="lf-va-primary" onClick={() => setSetupOpen(true)}><Icon name={mode === "now" ? "share" : "bookmark"} size={18} />{mode === "now" ? "Share records" : "Nominate someone"}</button>
       </div>
+      <ExecutorCheck snapshot={snapshot} ownerId={ownerId} onChanged={async (message) => { setToast(message); await reload(); }} onError={setError} />
       {mode === "now" && visibleRows.length ? <Link href="/people-access?view=sharing" className="lf-va-link-row"><Icon name="table_view" size={18} />See each record and who can see it<Icon name="chevron_right" size={18} /></Link> : null}
       {error ? <p className="lf-va-error" role="alert">{error}</p> : null}
       {visibleRows.length === 0 ? (
@@ -323,6 +324,8 @@ function SetupDialog({ snapshot, ownerId, onClose, onSaved, onAttorney, initialP
   const [chosen, setChosen] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [notify, setNotify] = useState(false);
+  // Record-by-record choices stay out of the way unless asked for (accountant feedback, 15 Dec 2026).
+  const [moreOptions, setMoreOptions] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const nominated = new Set(snapshot.nominations.filter((item) => item.status === "active").map((item) => item.personId));
@@ -383,8 +386,11 @@ function SetupDialog({ snapshot, ownerId, onClose, onSaved, onAttorney, initialP
         <div className="lf-va-step">
           <div className="lf-va-choice-list" role="radiogroup" aria-label="What the nomination covers">
             <Choice name="va-scope" checked={scope === "whole_vault"} onChange={() => { setScope("whole_vault"); setChosen([]); }} title="Your whole Vault" detail="Everything in your Vault when it’s released, including records you add later today." />
-            <Choice name="va-scope" checked={scope === "selected"} onChange={() => { setScope("selected"); setChosen([]); }} title="Selected records" detail="Only the records you choose. New records aren’t added unless you add them." />
+            {moreOptions || scope === "selected" ? <Choice name="va-scope" checked={scope === "selected"} onChange={() => { setScope("selected"); setChosen([]); }} title="Selected records" detail="Only the records you choose. New records aren’t added unless you add them." /> : null}
           </div>
+          {person?.role === "executor" ? <p className={`lf-va-note${scope === "selected" || chosen.length ? " lf-va-note-warn" : ""}`}><Icon name={scope === "selected" || chosen.length ? "warning" : "verified"} size={18} />{scope === "selected" || chosen.length ? `${name} is your executor. Executors usually need the whole picture to deal with probate and inheritance tax, so we recommend your whole Vault.` : `${name} is your executor, so your whole Vault is the right choice: they'll have the complete picture for probate and inheritance tax.`}</p> : null}
+          {!moreOptions && scope === "whole_vault" ? <button type="button" className="lf-va-link" onClick={() => setMoreOptions(true)}>More options: keep some records out, or choose records</button> : null}
+          {moreOptions || scope === "selected" ? <>
           <h3 className="lf-va-subhead">{scope === "whole_vault" ? "Keep out of this nomination · Optional" : `Choose records · ${chosen.length} selected`}</h3>
           <label className="lf-va-search"><Icon name="search" size={18} /><span className="lf-visually-hidden">Search records</span><input id="va-record-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search your records" /></label>
           <div className="lf-va-records">
@@ -395,6 +401,7 @@ function SetupDialog({ snapshot, ownerId, onClose, onSaved, onAttorney, initialP
               </label>
             ))}
           </div>
+          </> : null}
           <p className="lf-va-note"><Icon name="info" size={18} />Never included: Vaults of other people you’re linked to, and Legacy Fortress staff areas.</p>
         </div>
       ) : null}
@@ -767,4 +774,50 @@ function EarlyAccessDialog({ request, snapshot, ownerId, onClose, onAnswered }: 
       <Link className="lf-va-primary" href={`/people-access?view=people&contact=${encodeURIComponent(request.personId)}`}>Choose records to share</Link>
     </div>
   </Dialog>;
+}
+
+/**
+ * Executor check (accountant feedback, 15 Dec 2026): an executor usually needs the complete picture for probate and
+ * inheritance tax. If someone marked as an executor in People isn't nominated, or would only see part of the Vault
+ * after a death, say so plainly and offer one button to give them the whole Vault. Nothing changes until it's pressed,
+ * and it still opens only after the death is confirmed.
+ */
+function ExecutorCheck({ snapshot, ownerId, onChanged, onError }: { snapshot: VaultAccessSnapshot; ownerId: string; onChanged: (message: string) => Promise<void>; onError: (message: string) => void }) {
+  const [busy, setBusy] = useState("");
+  const executors = snapshot.people.filter((person) => person.role === "executor");
+  if (!executors.length) {
+    return <p className="lf-va-exec lf-va-exec-warn"><Icon name="person_search" size={20} /><span><strong>You haven’t named an executor yet.</strong> In People, mark the person who will deal with your estate as your executor. They can then be given your whole Vault for after your death.</span><Link className="lf-va-link" href="/contacts">Go to People</Link></p>;
+  }
+  const status = executors.map((person) => {
+    const nomination = snapshot.nominations.find((item) => item.personId === person.id && item.status === "active");
+    const complete = Boolean(nomination && nomination.scope === "whole_vault" && !nomination.exceptionCount);
+    return { person, nomination, complete };
+  });
+  const gaps = status.filter((item) => !item.complete);
+  async function giveWholeVault(item: (typeof status)[number]) {
+    setBusy(item.person.id);
+    try {
+      if (item.nomination) await cancelVaultNomination(supabase, ownerId, item.nomination.id);
+      await saveVaultNomination(supabase, { personId: item.person.id, scope: "whole_vault", records: [], notifyPerson: Boolean(item.nomination?.notifyPerson) });
+      await onChanged(`${firstName(item.person.name)} will have your whole Vault after your death. Access now: none.`);
+    } catch (cause) {
+      onError(cause instanceof Error ? cause.message : "That couldn’t be saved. Please try again.");
+    } finally { setBusy(""); }
+  }
+  if (!gaps.length) {
+    return <p className="lf-va-exec"><Icon name="verified" size={20} /><span>{status.length === 1 ? `Your executor, ${status[0].person.name}, will have your whole Vault after your death.` : `Your executors will each have your whole Vault after your death.`} Nothing is visible to them today.</span></p>;
+  }
+  return (
+    <div className="lf-va-exec lf-va-exec-warn" role="status">
+      <Icon name="warning" size={20} />
+      <div>
+        {gaps.map((item) => (
+          <div key={item.person.id} className="lf-va-exec-row">
+            <span><strong>{item.person.name} is your executor</strong> {item.nomination ? "but would only see part of your Vault after your death." : "but isn’t set up to see your Vault after your death."} Executors usually need the whole picture to deal with probate and inheritance tax.</span>
+            <button type="button" className="lf-va-primary" disabled={Boolean(busy)} onClick={() => void giveWholeVault(item)}>{busy === item.person.id ? "Saving…" : `Give ${firstName(item.person.name)} the whole Vault`}</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
