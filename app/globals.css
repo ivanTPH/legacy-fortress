@@ -8854,3 +8854,9 @@ details.lf-wishes-guidance[open] > summary { margin-bottom: 6px; }
 .lf-emergency a > span { display: grid; flex: 1; min-width: 0; }
 .lf-emergency a small { color: var(--lf-text-secondary); }
 .lf-emergency a > .lf-icon:first-child { color: #8C4A32; }
+.lf-letters-confirm { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; padding: 12px 14px; border: 1px solid var(--lf-border-control); border-radius: 12px; background: var(--lf-surface-card); line-height: 1.45; }
+.lf-letters-confirm input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: #8C4A32; }
+.lf-letters-confirm small { display: block; color: var(--lf-text-secondary); }
+.lf-letters .lf-letters-field select { min-height: 44px; }
+.lf-letters button:disabled { opacity: 0.5; cursor: not-allowed; }
+.lf-letter-blank { border-style: dashed; }
