@@ -1701,9 +1701,13 @@ const legalSummary = useMemo(() => {
     );
   }
 
+  const wishesRecordCount = sectionEntryRows.filter((row) => /funeral|wish|charity|pet/.test(String(row.category_key ?? ""))).length
+    + assetRows.filter((row) => !row.deleted_at && /funeral|pet/.test(String((row as { category_key?: string | null }).category_key ?? ""))).length;
   const v3Areas: VaultAreaSummary[] = ([
     { title: "Finances", icon: "account_balance_wallet", href: "/finances", count: financeRecordCount, value: financialSummary.valueText, owed: financialSummary.owedText, updatedAt: financialSummary.addedAt, visible: showFinancialCard },
     { title: "Legal", icon: "gavel", href: "/legal", count: legalRecordCount, updatedAt: legalSummary.addedAt, visible: showLegalCard },
+    // Its own card on Home (accountant feedback, 15 Dec 2026: it felt hidden in the menus).
+    { title: "Funeral & wishes", icon: "local_florist", href: "/funeral-wishes", count: wishesRecordCount, visible: canViewPath("/funeral-wishes", viewer) },
     { title: "Property", icon: "home", href: "/property", count: propertyRecordCount, updatedAt: propertySummary.addedAt, visible: showPropertyCard },
     { title: "Business", icon: "work", href: "/business", count: businessRecordCount, updatedAt: businessSummary.addedAt, visible: showBusinessCard },
     { title: "Digital", icon: "devices", href: "/vault/digital", count: digitalRecordCount, updatedAt: digitalSummary.addedAt, visible: showDigitalCard },

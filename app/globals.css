@@ -8772,3 +8772,18 @@ details.lf-wishes-guidance[open] > summary { margin-bottom: 6px; }
 .lf-my-records-list { display: grid; gap: 10px; margin: 0 0 16px; padding: 0; list-style: none; }
 .lf-my-records-list li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; }
 .lf-my-records-list .lf-icon { color: #8C4A32; margin-top: 2px; }
+
+/* Admin › Account requests (15 Dec 2026). */
+.lf-admin-requests { display: grid; gap: 14px; }
+.lf-admin-requests-toggle { display: flex; gap: 8px; }
+.lf-admin-requests-toggle button { min-height: 40px; padding: 8px 14px; border: 1px solid var(--lf-border-control); border-radius: 999px; background: var(--lf-surface-card); color: var(--lf-text); font-weight: 600; }
+.lf-admin-requests-toggle button[aria-selected="true"] { background: #2B1714; border-color: #2B1714; color: #FFFFFF; }
+.lf-admin-request-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.lf-admin-request { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--lf-border-control); border-radius: var(--lf-radius-card); background: var(--lf-surface-card); }
+.lf-admin-request-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.lf-admin-request-meta { margin: 0; color: var(--lf-text-secondary); font-size: 14px; overflow-wrap: anywhere; }
+.lf-admin-request-overdue { color: #9B2C1E; font-weight: 700; }
+.lf-admin-request-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lf-admin-request-confirm { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--lf-border-control); }
+.lf-admin-request-confirm label { display: grid; gap: 6px; font-size: 14px; }
+.lf-admin-request-confirm textarea { width: 100%; padding: 10px; border: 1px solid var(--lf-border-control); border-radius: 10px; font: inherit; }

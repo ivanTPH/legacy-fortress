@@ -121,7 +121,8 @@ export const APP_ROUTE_MANIFEST: AppRouteNode[] = [
     vaultCategoryKey: "business",
     enabled: on,
     children: [
-      { id: "business-interests", label: "Business interests", path: "/business", vaultSubsectionKey: "business_interests", enabled: on },
+      // The list itself (15 Dec 2026): pointing at "/business" made Business its own parent, so back went nowhere.
+      { id: "business-interests", label: "Business interests", path: "/vault/business", vaultSubsectionKey: "business_interests", enabled: on },
       { id: "business-employment", label: "Employment", path: "/employment", vaultSubsectionKey: "business_employment", enabled: on },
     ],
   },

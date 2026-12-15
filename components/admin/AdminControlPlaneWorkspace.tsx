@@ -15,6 +15,7 @@ import AdminLegalAuthorities from "@/components/admin/AdminLegalAuthorities";
 import AdminOffers from "@/components/admin/AdminOffers";
 import AdminPartnerBranding from "@/components/admin/AdminPartnerBranding";
 import AdminPlanNotice from "@/components/admin/AdminPlanNotice";
+import AdminPrivacyRequests from "@/components/admin/AdminPrivacyRequests";
 import ProbateReleasePanel from "@/components/admin/ProbateReleasePanel";
 import IdentityReviewCompare from "@/components/admin/IdentityReviewCompare";
 import AssignReviewer from "@/components/admin/AssignReviewer";
@@ -55,6 +56,7 @@ type AdminControlPlaneSection =
   | "offers"
   | "partner-branding"
   | "plan-notice"
+  | "requests"
   | "support"
   | "audit"
   | "system-health"
@@ -577,6 +579,11 @@ const PAGE_COPY: Record<AdminControlPlaneSection, { title: string; eyebrow: stri
     title: "Powers of Attorney",
     eyebrow: "Checks",
     description: "Check authorities owners record. The attorney’s identity, the authority and whether it can be used now are separate checks. Only Activate opens records.",
+  },
+  requests: {
+    title: "Account requests",
+    eyebrow: "Customers",
+    description: "Owners asking to close their account, for a copy of their data, or other data questions. Answer within one month.",
   },
   "plan-notice": {
     title: "Free plan notice",
@@ -1310,6 +1317,7 @@ export default function AdminControlPlaneWorkspace({
         {section === "offers" ? <AdminOffers authFetch={authFetch} /> : null}
         {section === "partner-branding" ? <AdminPartnerBranding authFetch={authFetch} /> : null}
         {section === "plan-notice" ? <AdminPlanNotice authFetch={authFetch} /> : null}
+        {section === "requests" ? <AdminPrivacyRequests authFetch={authFetch} /> : null}
         {section === "authorities" || section === "authority-detail" ? <AdminLegalAuthorities key={includeTestAccounts ? "with-tests" : "customers"} authFetch={authFetch} resourceId={section === "authority-detail" ? resourceId : null} capabilities={capabilities} /> : null}
         {section === "audit" ? renderAudit(auditEvents, auditFilter, setAuditFilter) : null}
         {section === "system-health" ? renderSystemHealth(health, metrics, support) : null}
