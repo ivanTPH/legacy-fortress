@@ -39,3 +39,42 @@ test("Face ID unlock is wired in: lock screen over the Vault, sign-in counts as 
   assert.match(lock, /confirmWithPasskey\(supabase, factorId\)/);
   assert.match(lock, /Sign in with your password instead/);
 });
+
+import { APP_LOCK_EARLY_SCRIPT, hasStoredSession, rememberPasskeyOnDevice, passkeyRememberedOnDevice } from "../lib/auth/appLock.ts";
+
+function memoryStore(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    getItem: (k) => (data.has(k) ? data.get(k) : null), setItem: (k, v) => data.set(k, String(v)), removeItem: (k) => data.delete(k),
+    get length() { return data.size; }, key: (i) => [...data.keys()][i] ?? null,
+  };
+}
+function runEarly(localItems, sessionItems) {
+  const attrs = {};
+  const documentStub = { documentElement: { setAttribute: (k, v) => { attrs[k] = v; } } };
+  new Function("localStorage", "sessionStorage", "document", APP_LOCK_EARLY_SCRIPT)(memoryStore(localItems), memoryStore(sessionItems), documentStub);
+  return attrs["data-lf-lock"] ?? null;
+}
+
+test("Face ID is decided before the Vault is drawn: the head script hides the Vault only when it would lock", () => {
+  assert.equal(runEarly({ "lf-app-lock-passkey": "1" }, {}), "pending", "app opened fresh with Face ID set up");
+  assert.equal(runEarly({ "lf-app-lock-passkey": "1", "lf-app-last-active": String(Date.now()) }, { "lf-app-unlocked": "1" }), null, "still in use");
+  assert.equal(runEarly({ "lf-app-lock-passkey": "1", "lf-app-last-active": String(Date.now() - 6 * 60 * 1000) }, { "lf-app-unlocked": "1" }), "pending", "back after 6 minutes");
+  assert.equal(runEarly({}, {}), null, "no Face ID set up");
+  assert.equal(runEarly({ "lf-app-lock-passkey": "1", "lf-app-lock": "off" }, {}), null, "switched off on this device");
+  const store = memoryStore();
+  rememberPasskeyOnDevice(true, store); assert.equal(passkeyRememberedOnDevice(store), true);
+  rememberPasskeyOnDevice(false, store); assert.equal(passkeyRememberedOnDevice(store), false);
+  assert.equal(hasStoredSession(memoryStore({ "sb-supabase-test-auth-token": "x" })), true);
+  assert.equal(hasStoredSession(memoryStore({ other: "x" })), false);
+});
+
+test("sign-in order: an existing session shows 'Opening your Vault…' not the email form; the lock shows while loading", () => {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  assert.match(read("app/layout.tsx"), /__html: APP_LOCK_EARLY_SCRIPT/);
+  assert.match(read("app/globals.css"), /html\[data-lf-lock\] \.lf-shell \{ visibility: hidden; \}/);
+  assert.match(read("components/auth/PublicAuthEntry.tsx"), /Opening your Vault…/);
+  assert.match(read("components/auth/PublicAuthEntry.tsx"), /\{signedInAs \|\| opening \? null : <>/);
+  const layout = read("app/(app)/layout.tsx");
+  assert.match(layout, /<>\n\s+<AppLock \/>\n\s+<div className="lf-shell lf-shell-loading"/);
+});

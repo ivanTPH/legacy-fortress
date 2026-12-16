@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { hasStoredSession } from "../../lib/auth/appLock";
 import { PUBLIC_DEMO_LINK_VISIBLE } from "@/lib/demo/config";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -29,6 +30,10 @@ export default function PublicAuthEntry({
   const [signedInAs, setSignedInAs] = useState<string | null>(null);
   const [returning, setReturning] = useState<{ firstName: string | null; email: string } | null>(null);
   const nextPath = searchParams.get("next");
+  // Already signed in on this device and on the way somewhere (the home-screen app): say so, rather than
+  // showing the email form for a moment and then jumping (owner, 16 Dec 2026).
+  const [opening, setOpening] = useState(false);
+  useLayoutEffect(() => { if (nextPath && hasStoredSession()) setOpening(true); }, [nextPath]);
   const invitedEmail = searchParams.get("email");
   const requestedMode = searchParams.get("mode");
   const activeMode = useMemo<AuthMode>(
@@ -61,7 +66,8 @@ export default function PublicAuthEntry({
         if (mounted) setReturning(readReturningVisitor());
         const { data: sessionData } = await supabase.auth.getSession();
         const sessionUser = sessionData.session?.user ?? (await waitForActiveUser(supabase, { attempts: 3, delayMs: 120 }));
-        if (!mounted || !sessionUser) return;
+        if (!mounted) return;
+        if (!sessionUser) { setOpening(false); return; }
         // An existing personal session should not make /sign-in silently jump
         // to the dashboard. Only an actionable invitation needs an automatic
         // recovery redirect; otherwise leave the auth choice visible.
@@ -90,6 +96,7 @@ export default function PublicAuthEntry({
         router.replace(destination);
       } catch {
         if (!mounted) return;
+        setOpening(false);
       }
     }
     void guard();
@@ -166,7 +173,14 @@ export default function PublicAuthEntry({
             </div>
           ) : null}
 
-          {signedInAs ? null : <>
+          {opening && !signedInAs ? (
+            <div className="lf-entry-opening" role="status">
+              <Icon name="lock" size={28} />
+              <span>Opening your Vault…</span>
+            </div>
+          ) : null}
+
+          {signedInAs || opening ? null : <>
           <div className="lf-entry-tabs" role="tablist" aria-label="Authentication options">
             <button
               type="button"

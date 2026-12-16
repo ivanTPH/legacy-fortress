@@ -34,3 +34,18 @@ test("partner guide: after registering interest, not in search, linked and email
   assert.match(email.text, /https:\/\/test\.mylegacyfortress\.com\/partners\/guide/);
   assert.match(read("app/api/partners/enquiry/route.ts"), /isDeliverableAddress\(checked\.value\.contactEmail\)/);
 });
+
+test("website: emergency use, executor starting with everything, and ready-to-send letters", () => {
+  const home = readFileSync(new URL("../public/site/index.html", import.meta.url), "utf8");
+  assert.match(home, /Useful now\. Invaluable when it matters\./);
+  assert.match(home, /In an emergency/);
+  assert.match(home, /Your executor starts with everything/);
+  assert.match(home, /Letters ready to send/);
+  assert.match(home, /What can my executor see\?/);
+  const how = readFileSync(new URL("../public/site/how-it-works.html", import.meta.url), "utf8");
+  assert.match(how, /Letters already written/);
+  assert.match(how, /Handy in an emergency/);
+  for (const page of ["index", "pricing", "how-it-works", "journey"]) {
+    assert.doesNotMatch(readFileSync(new URL(`../public/site/${page}.html`, import.meta.url), "utf8"), /href=\\"/, `${page}: no broken escaped links`);
+  }
+});

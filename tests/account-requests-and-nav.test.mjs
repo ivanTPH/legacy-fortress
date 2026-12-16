@@ -31,3 +31,19 @@ test("Admin › Account requests: review to see, manage to change, a reason for 
   assert.match(read("lib/admin/staffAlerts.ts"), /account_request: \{ capability: "privacy\.case\.review"/);
   assert.match(read("app/api/privacy/data-rights/route.ts"), /alertStaff\(access\.admin, "account_request"/);
 });
+
+import { DEFAULT_BACK } from "../lib/navigation/defaultBack.ts";
+import { existsSync } from "node:fs";
+
+test("back links: pages reached from Settings or Possessions go back there, and every target is a real page", () => {
+  assert.equal(DEFAULT_BACK["/executor-letters"].path, "/settings");
+  assert.equal(DEFAULT_BACK["/account/executor-pack"].path, "/settings");
+  assert.equal(DEFAULT_BACK["/personal/pets"].path, "/vault/personal");
+  assert.equal(DEFAULT_BACK["/vault/legal"].path, "/legal");
+  for (const [page, back] of Object.entries(DEFAULT_BACK)) {
+    assert.ok(existsSync(new URL(`../app/(app)${page}/page.tsx`, import.meta.url)), `page ${page}`);
+    assert.ok(existsSync(new URL(`../app/(app)${back.path}/page.tsx`, import.meta.url)), `back target ${back.path}`);
+  }
+  const layout = readFileSync(new URL("../app/(app)/layout.tsx", import.meta.url), "utf8");
+  assert.match(layout, /if \(cameFrom\) \{ router\.push\(cameFrom\.path\); return; \}\n\s+if \(defaultBack\) \{ router\.push\(defaultBack\.path\); return; \}/, "a ?from= link still wins");
+});
