@@ -8860,3 +8860,8 @@ details.lf-wishes-guidance[open] > summary { margin-bottom: 6px; }
 .lf-letters .lf-letters-field select { min-height: 44px; }
 .lf-letters button:disabled { opacity: 0.5; cursor: not-allowed; }
 .lf-letter-blank { border-style: dashed; }
+
+/* Face ID lock decided before the Vault is drawn (owner, 16 Dec 2026). */
+html[data-lf-lock] .lf-shell { visibility: hidden; }
+.lf-entry-opening { display: grid; justify-items: center; gap: 12px; padding: 32px 0; text-align: center; color: var(--lf-text-secondary); }
+.lf-entry-opening .lf-icon { color: #8C4A32; }

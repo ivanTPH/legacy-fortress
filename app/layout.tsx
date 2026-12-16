@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import UatEnvironmentBanner from "../components/internal/UatEnvironmentBanner";
 import TestPersonaBanner from "../components/internal/TestPersonaBanner";
 import { getRobotsPolicy } from "../lib/environment/appEnvironment";
+import { APP_LOCK_EARLY_SCRIPT } from "../lib/auth/appLock";
 import "./globals.css";
 import "./v3-primitives.css";
 import "./v3-screens.css";
@@ -35,7 +36,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Decide the Face ID lock before the Vault is drawn (owner, 16 Dec 2026). */}
+        <script dangerouslySetInnerHTML={{ __html: APP_LOCK_EARLY_SCRIPT }} />
+      </head>
       <body className="antialiased">
         <UatEnvironmentBanner />
         {children}

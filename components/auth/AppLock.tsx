@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
 import { isPasskeyEnrollmentEnabled, supportsPasskeyBrowser } from "../../lib/auth/passkeys";
 import { confirmWithPasskey, loadSecondSteps } from "../../lib/auth/secondStep";
-import { clearUnlock, markActive, markUnlocked, readLockState, shouldLock } from "../../lib/auth/appLock";
+import { clearUnlock, markActive, markUnlocked, readLockState, rememberPasskeyOnDevice, shouldLock } from "../../lib/auth/appLock";
 import Icon from "../ui/Icon";
 
 /**
@@ -24,20 +24,36 @@ export default function AppLock() {
     const state = readLockState();
     const lock = shouldLock({ hasPasskey: passkeys.current.length > 0, ...state });
     if (lock) setLocked(true);
-    else if (!state.unlockedThisSession && passkeys.current.length === 0) markUnlocked();
+    else {
+      if (!state.unlockedThisSession && passkeys.current.length === 0) markUnlocked();
+      setLocked(false);
+    }
   }, []);
 
+  // The page head already decided this device should lock (APP_LOCK_EARLY_SCRIPT): show the lock straight away,
+  // before the Vault is drawn, rather than after the passkey check comes back from the server.
+  useLayoutEffect(() => {
+    if (document.documentElement.hasAttribute("data-lf-lock")) setLocked(true);
+  }, []);
+
+  // Keep the page mark in step: the Vault stays hidden while locked.
   useEffect(() => {
-    if (!isPasskeyEnrollmentEnabled() || !supportsPasskeyBrowser()) return;
+    if (locked) document.documentElement.setAttribute("data-lf-lock", "locked");
+    else document.documentElement.removeAttribute("data-lf-lock");
+  }, [locked]);
+
+  useEffect(() => {
+    if (!isPasskeyEnrollmentEnabled() || !supportsPasskeyBrowser()) { rememberPasskeyOnDevice(false); setLocked(false); return; }
     let active = true;
     void Promise.all([loadSecondSteps(supabase), supabase.auth.getUser()]).then(([steps, user]) => {
       if (!active) return;
       passkeys.current = steps.passkeys.map((factor) => factor.id);
+      rememberPasskeyOnDevice(passkeys.current.length > 0);
       // Signed in a moment ago by any route (password, link, new-device code): that counts as unlocked.
       const signedInAt = Date.parse(String(user.data.user?.last_sign_in_at ?? ""));
       if (Number.isFinite(signedInAt) && Date.now() - signedInAt < 2 * 60 * 1000) markUnlocked();
       evaluate();
-    }).catch(() => undefined);
+    }).catch(() => undefined); // Could not check: a lock already showing stays, with "Sign in with your password instead".
     const onVisibility = () => {
       if (document.visibilityState === "hidden") markActive();
       else evaluate();

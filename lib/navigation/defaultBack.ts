@@ -1,0 +1,19 @@
+/**
+ * Where "Back" goes for pages that sit in the menu somewhere other than where people reach them from, or that have
+ * no menu place at all (back link check, owner 16 Dec 2026). A ?from= link still wins.
+ */
+export const DEFAULT_BACK: Record<string, { path: string; label: string }> = {
+  "/account/executor-pack": { path: "/settings", label: "Settings" },
+  "/account/marketing-preference": { path: "/settings", label: "Settings" },
+  "/account/recently-deleted": { path: "/settings", label: "Settings" },
+  "/executor-letters": { path: "/settings", label: "Settings" },
+  "/personal/pets": { path: "/vault/personal", label: "Possessions" },
+  "/personal/beneficiaries": { path: "/vault/personal", label: "Possessions" },
+  "/personal/contacts": { path: "/vault/personal", label: "Possessions" },
+  "/personal/social-media": { path: "/vault/personal", label: "Possessions" },
+  "/personal/subscriptions": { path: "/vault/personal", label: "Possessions" },
+  "/vault/personal/records": { path: "/vault/personal", label: "Possessions" },
+  "/personal/tasks": { path: "/dashboard", label: "Home" },
+  "/vault/financial": { path: "/finances", label: "Finances" },
+  "/vault/legal": { path: "/legal", label: "Legal" },
+};
