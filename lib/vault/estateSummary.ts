@@ -5,8 +5,12 @@
  *
  * Rules, matching Home (lib/dashboard/summary.ts): life cover is paid out separately so it is shown beside the total,
  * not in it; debts and credit-card balances are taken off; gift-card and points balances count; other cards don't.
- * Added here: a mortgage recorded on a property is owed; joint bank accounts and jointly owned property count at your
- * share (half unless a share is recorded); values older than two years are marked as worth updating.
+ * Added here: a mortgage recorded on a property is owed; values older than two years are marked as worth updating.
+ *
+ * Joint ownership (owner, 17 Dec 2026): the headline counts the full value of everything recorded, joint or not,
+ * because that is what the family has to deal with. For inheritance tax only your share counts (HMRC: "their share of
+ * any jointly owned assets"; a joint account is divided by the number of holders), so a second figure gives your
+ * share: half, unless a different share is recorded.
  */
 import {
   getAssetsForBucket,
@@ -31,8 +35,10 @@ export type EstateLine = {
   fullValue: number;
   /** Your share, 0 to 1. */
   share: number;
-  /** What it adds to (or, for owed, takes off) your estimated net value. */
+  /** What it adds to (or, for owed, takes off) the net value, at the full value. */
   counted: number;
+  /** The same, at your share: what counts for inheritance tax. */
+  shareCounted: number;
   currency: string;
   /** Not in the totals because it is in a different currency. */
   otherCurrency: boolean;
@@ -46,7 +52,10 @@ export type EstateSummary = {
   lines: EstateLine[];
   /** Records where a value would help, with no value yet. */
   notValued: Array<{ id: string; title: string; area: EstateArea; href: string }>;
+  /** Full values (the headline). */
   totals: { assets: number; owed: number; net: number; pensions: number; lifeCover: number };
+  /** Your share of joint things: what counts towards your estate for inheritance tax. */
+  share: { assets: number; owed: number; net: number; pensions: number };
   staleCount: number;
   hasJoint: boolean;
   otherCurrencyCount: number;
@@ -192,8 +201,8 @@ export function buildEstateSummary(rowsIn: Row[], options: { currency?: string; 
     if (!full) {
       if (VALUE_EXPECTED.has(cat) || area === "property" || area === "business") notValued.push({ id: row.id, title, area, href });
     } else {
-      const counted = area === "life_cover" ? 0 : (area === "owed" ? -1 : 1) * full * share;
-      lines.push({ id: row.id, area, title, provider, ownership, fullValue: full, share, counted, currency: rowCurrency, otherCurrency, valuedOn, stale, href });
+      const sign = area === "life_cover" ? 0 : area === "owed" ? -1 : 1;
+      lines.push({ id: row.id, area, title, provider, ownership, fullValue: full, share, counted: sign * full, shareCounted: sign * full * share, currency: rowCurrency, otherCurrency, valuedOn, stale, href });
     }
 
     // A mortgage recorded on the property itself.
@@ -202,15 +211,18 @@ export function buildEstateSummary(rowsIn: Row[], options: { currency?: string; 
     if (mortgage > 0 && text(m.mortgage_status).toLowerCase() !== "paid_off" && !(lender && mortgageDebtLenders.has(lender.toLowerCase()))) {
       lines.push({
         id: `${row.id}:mortgage`, area: "owed", title: `Mortgage on ${title}`, provider: lender, ownership, fullValue: mortgage, share,
-        counted: -mortgage * share, currency: rowCurrency, otherCurrency, valuedOn, stale, href,
+        counted: -mortgage, shareCounted: -mortgage * share, currency: rowCurrency, otherCurrency, valuedOn, stale, href,
       });
     }
   }
 
   const inTotal = lines.filter((line) => !line.otherCurrency);
-  const sum = (filter: (line: EstateLine) => boolean) => inTotal.filter(filter).reduce((total, line) => total + line.counted, 0);
+  const sum = (filter: (line: EstateLine) => boolean, pick: (line: EstateLine) => number = (line) => line.counted) => inTotal.filter(filter).reduce((total, line) => total + pick(line), 0);
   const assets = sum((line) => line.counted > 0);
   const owed = -sum((line) => line.counted < 0);
+  const pickShare = (line: EstateLine) => line.shareCounted;
+  const shareAssets = sum((line) => line.shareCounted > 0, pickShare);
+  const shareOwed = -sum((line) => line.shareCounted < 0, pickShare);
   return {
     currency,
     lines: lines.sort((a, b) => AREA_ORDER.indexOf(a.area) - AREA_ORDER.indexOf(b.area) || b.fullValue - a.fullValue),
@@ -222,6 +234,7 @@ export function buildEstateSummary(rowsIn: Row[], options: { currency?: string; 
       pensions: sum((line) => line.area === "pensions"),
       lifeCover: inTotal.filter((line) => line.area === "life_cover").reduce((total, line) => total + line.fullValue, 0),
     },
+    share: { assets: shareAssets, owed: shareOwed, net: shareAssets - shareOwed, pensions: sum((line) => line.area === "pensions", pickShare) },
     staleCount: lines.filter((line) => line.stale && line.area !== "life_cover").length,
     hasJoint: lines.some((line) => line.share < 1),
     otherCurrencyCount: lines.filter((line) => line.otherCurrency).length,
@@ -243,7 +256,7 @@ export const OWNERSHIP_LABEL: Record<Exclude<EstateOwnership, null>, string> = {
 
 /** The rows for the spreadsheet and CSV: no account, policy or reference numbers, just what and how much. */
 export function estateSheetRows(summary: EstateSummary) {
-  const header = ["Area", "Record", "Provider", "Ownership", "Full value", "Your share", "Counted", "Currency", "Valued on", "Note"];
+  const header = ["Area", "Record", "Provider", "Ownership", "Value", "Your share", "Your share's value", "Currency", "Valued on", "Note"];
   const body = summary.lines.map((line) => [
     AREA_HEADINGS[line.area],
     line.title,
@@ -251,7 +264,7 @@ export function estateSheetRows(summary: EstateSummary) {
     line.ownership ? OWNERSHIP_LABEL[line.ownership] : "",
     line.area === "owed" ? -line.fullValue : line.fullValue,
     line.share,
-    line.counted,
+    line.shareCounted,
     line.currency,
     line.valuedOn ?? "",
     [line.area === "life_cover" ? "Not in the total" : "", line.otherCurrency ? "Different currency, not in the total" : "", line.stale ? "Value over two years old" : ""].filter(Boolean).join("; "),

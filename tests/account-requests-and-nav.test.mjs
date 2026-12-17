@@ -36,8 +36,8 @@ import { DEFAULT_BACK } from "../lib/navigation/defaultBack.ts";
 import { existsSync } from "node:fs";
 
 test("back links: pages reached from Settings or Possessions go back there, and every target is a real page", () => {
-  assert.equal(DEFAULT_BACK["/executor-letters"].path, "/settings");
-  assert.equal(DEFAULT_BACK["/account/executor-pack"].path, "/settings");
+  assert.equal(DEFAULT_BACK["/executor-letters"].path, "/family-pack");
+  assert.equal(DEFAULT_BACK["/account/executor-pack"].path, "/family-pack");
   assert.equal(DEFAULT_BACK["/personal/pets"].path, "/vault/personal");
   assert.equal(DEFAULT_BACK["/vault/legal"].path, "/legal");
   for (const [page, back] of Object.entries(DEFAULT_BACK)) {

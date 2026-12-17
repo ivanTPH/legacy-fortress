@@ -1,6 +1,8 @@
 "use client";
 
 import EmergencyCard from "../../../components/vault/EmergencyCard";
+import FamilyPackCard from "../../../components/vault/FamilyPackCard";
+import { familyPackItems } from "../../../lib/vault/familyPack";
 import { buildEstateSummary } from "../../../lib/vault/estateSummary";
 
 import SecurityNudge from "../../../components/auth/SecurityNudge";
@@ -1773,6 +1775,8 @@ const legalSummary = useMemo(() => {
 
   return (
     <div className="lf-dashboard-shell">
+      {/* An executor after a death starts here (owner, 17 Dec 2026). */}
+      {viewer.mode === "linked" && viewer.grantSource === "estate_release" ? <FamilyPackCard items={familyPackItems(viewer)} forExecutor holderName={viewer.accountHolderName} /> : null}
       <V3DashboardOverview loading={loading} areas={v3Areas} recordCount={recordIds.size} lifeCover={lifeCoverText}
         peopleCount={viewer.mode === "linked" ? undefined : contactRows.length} recordedValue={recordedValue} valueBreakdown={valueBreakdown} valueHref={viewer.mode === "owner" && valuedRows.size ? "/estate-summary" : undefined}
         actionCount={viewer.mode === "linked" ? undefined : getActionCentreToDoCount(dashboardState.actions.items, actionContext, guidanceItems)}
@@ -1784,6 +1788,7 @@ const legalSummary = useMemo(() => {
           : null}
         readinessFooter={readiness && !loading && readinessMode === "hidden" ? <ReadinessHiddenLine percent={readiness.percent} onShow={() => void setReadinessHidden(false)} /> : null} />
       {viewer.mode === "owner" && !loading ? <SecurityNudge variant="owner" /> : null}
+      {viewer.mode === "owner" && !loading ? <FamilyPackCard items={familyPackItems(viewer)} /> : null}
       {viewer.mode === "owner" && !loading ? <EmergencyCard /> : null}
       {status ? (
         isPlanLimitStatus(status) ? (

@@ -9,7 +9,7 @@ const updates = read("lib/notifications/inboxUpdates.ts");
 const css = read("app/v3-screens.css");
 
 test("Inbox, Mail style: categories All / Needs you / Waiting / Updates; badge-like subtitle (owner, 11 Nov 2026)", () => {
-  assert.match(panel, /\[\["all", "All", "inbox"\], \["needs", "Needs you", "priority_high"\], \["waiting", "Waiting", "hourglass_top"\], \["update", "Updates", "notifications"\], \["archived", "Archived", "archive"\]\]/);
+  assert.match(panel, /\[\["all", "All", "inbox"\], \["needs", "Needs you", "priority_high"\], \["suggested", "Suggestions", "lightbulb"\], \["waiting", "Waiting", "hourglass_top"\], \["update", "Updates", "notifications"\], \["archived", "Archived", "archive"\]\]/);
   assert.match(panel, /\{needs\} \{needs === 1 \? "needs" : "need"\} you · \{newCount\} new/);
   assert.match(css, /\.lf-inbox-category\.is-needs\[aria-pressed="true"\]/);
 });
@@ -199,4 +199,11 @@ test("an invite refused for the plan limit says so; the Inbox opens the person t
   const steps = fs.readFileSync(path.join(process.cwd(), "lib/readiness/nextSteps.ts"), "utf8");
   assert.match(steps, /\/contacts\?contact=\$\{encodeURIComponent\(list\[0\]\.contactId\)\}/);
   assert.match(steps, /actionLabel: "Invite", href: peopleHref\(toInvite, label\)/);
+});
+
+test("suggestions (owner, 17 Dec 2026): own filter, light shade, and Needs you shows only must-dos", () => {
+  assert.match(panel, /kind === "suggested" \? Boolean\(entry\.suggested\) : kind === "needs" \? entry\.kind === "needs" && !entry\.suggested/);
+  assert.match(panel, /\$\{entry\.suggested \? " is-suggested" : ""\}/);
+  assert.match(css, /\.lf-inbox-row\.is-suggested \{ background: color-mix/);
+  assert.match(css, /\.lf-inbox-category\.is-suggested\[aria-pressed="true"\]/);
 });

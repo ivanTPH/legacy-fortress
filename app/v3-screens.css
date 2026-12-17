@@ -422,6 +422,7 @@
 .lf-inbox-category.is-needs[aria-pressed="true"] { background: var(--lf-inbox-needs); color: #FFFFFF; }
 .lf-inbox-category.is-waiting[aria-pressed="true"] { background: var(--lf-inbox-waiting); color: #FFFFFF; }
 .lf-inbox-category.is-update[aria-pressed="true"] { background: var(--lf-inbox-update); color: #FFFFFF; }
+.lf-inbox-category.is-suggested[aria-pressed="true"] { background: var(--lf-inbox-suggest, #9A6400); color: #FFFFFF; }
 .lf-inbox-dot.is-needs { --lf-inbox-dot: var(--lf-inbox-needs); }
 .lf-inbox-dot.is-waiting { --lf-inbox-dot: var(--lf-inbox-waiting); }
 .lf-inbox-tag.is-needs { color: var(--lf-inbox-needs); }
@@ -1323,3 +1324,12 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 .lf-inbox-text-button { min-height: 44px; padding: 0 8px; border: 0; background: transparent; color: var(--lf-link); font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
 .lf-inbox-icon-button:focus-visible, .lf-inbox-text-button:focus-visible { outline: 2px solid var(--lf-focus); outline-offset: 2px; }
 @media (hover: hover) { .lf-inbox-icon-button:hover, .lf-inbox-text-button:hover { background: var(--lf-surface-hover); border-radius: 999px; } }
+
+/* Suggestions (owner, 17 Dec 2026): a lightbulb, a light shade and their own filter, so they read as optional. */
+.lf-inbox { --lf-inbox-suggest: #9A6400; }
+:root[data-theme="dark"] .lf-inbox { --lf-inbox-suggest: #E8C27A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lf-inbox { --lf-inbox-suggest: #E8C27A; } }
+.lf-inbox-row.is-suggested { background: color-mix(in srgb, var(--lf-inbox-suggest) 7%, var(--lf-surface-card)); }
+.lf-inbox-row.is-suggested.is-picked { background: color-mix(in srgb, var(--lf-inbox-update) 9%, var(--lf-surface-card)); }
+.lf-inbox-row.is-suggested .lf-inbox-pic { color: var(--lf-inbox-suggest); }
+.lf-inbox-tag.is-suggested { color: var(--lf-inbox-suggest); }

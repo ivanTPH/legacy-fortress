@@ -9,7 +9,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 const NOW = new Date("2026-12-17T12:00:00Z");
 const row = (id, section_key, category_key, metadata_json = {}, extra = {}) => ({ id, kind: "asset", section_key, category_key, title: id, status: "active", metadata_json, updated_at: "2026-06-01T00:00:00Z", created_at: "2026-01-01T00:00:00Z", ...extra });
 
-test("estate summary: joint things count at your share, mortgages and debts come off, life cover sits beside", () => {
+test("estate summary: full values in the headline, your share for inheritance tax beside, mortgages and debts off", () => {
   const summary = buildEstateSummary([
     row("Home", "property", "property", { estimated_value: 400000, ownership_type: "joint", mortgage_balance: 100000, mortgage_lender: "Northbank", valuation_date: "2026-03-01" }),
     row("Savings", "finances", "bank", { current_balance: 20000, account_type: "savings" }),
@@ -22,11 +22,15 @@ test("estate summary: joint things count at your share, mortgages and debts come
     row("Shop", "business", "business-interests", {}),
     row("Gas", "finances", "direct-debits", { payment_amount: 80 }),
   ], { now: NOW });
-  // Own: 200,000 (half the house) + 20,000 + 3,000 (half the joint account) + 150,000 + 10,000 = 383,000
-  assert.equal(summary.totals.assets, 383000);
-  // Owe: 50,000 (half the mortgage) + 8,000
-  assert.equal(summary.totals.owed, 58000);
-  assert.equal(summary.totals.net, 325000);
+  // Headline, full values (owner, 17 Dec 2026): 400,000 + 20,000 + 6,000 + 150,000 + 10,000 = 586,000 owned;
+  // 100,000 mortgage + 8,000 loan owed.
+  assert.equal(summary.totals.assets, 586000);
+  assert.equal(summary.totals.owed, 108000);
+  assert.equal(summary.totals.net, 478000);
+  // Your share, for inheritance tax: half the house, half the joint account, half the mortgage.
+  assert.equal(summary.share.assets, 383000);
+  assert.equal(summary.share.owed, 58000);
+  assert.equal(summary.share.net, 325000);
   assert.equal(summary.totals.pensions, 150000);
   assert.equal(summary.totals.lifeCover, 250000);
   assert.equal(summary.hasJoint, true);
@@ -41,7 +45,8 @@ test("estate summary: a mortgage recorded as a debt isn't counted twice; a recor
     row("Flat", "property", "property", { estimated_value: 300000, ownership_type: "tenants_in_common", ownership_share_percentage: 25, mortgage_balance: 120000, mortgage_lender: "Northbank" }),
     row("Mortgage", "finances", "debts", { outstanding_balance: 120000, debt_type: "mortgage" }, { provider_name: "Northbank" }),
   ], { now: NOW });
-  assert.equal(summary.totals.assets, 75000);
+  assert.equal(summary.totals.assets, 300000);
+  assert.equal(summary.share.assets, 75000, "a recorded 25% share is used");
   assert.equal(summary.totals.owed, 120000, "the debt record wins over the property's own mortgage field");
   assert.equal(summary.lines.filter((line) => /mortgage/i.test(line.title)).length, 1);
 });
@@ -92,8 +97,9 @@ test("estate summary page: owner only, linked from Home, Finances and Settings",
   const page = read("app/(app)/estate-summary/page.tsx");
   assert.match(page, /viewer\.mode !== "owner"/);
   assert.match(page, /isn&apos;t a valuation, or financial or tax advice/);
+  assert.match(page, /Your share, for inheritance tax/);
   assert.doesNotMatch(page, /\.(insert|update|upsert|delete)\(/, "the page only reads");
   assert.match(read("app/(app)/components/dashboard/V3DashboardOverview.tsx"), /See the breakdown/);
   assert.match(read("app/(app)/finances/page.tsx"), /href="\/estate-summary"/);
-  assert.match(read("app/(app)/settings/page.tsx"), /href: "\/estate-summary"/);
+  assert.match(read("lib/vault/familyPack.ts"), /href: "\/estate-summary"/);
 });

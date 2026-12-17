@@ -83,6 +83,17 @@ export default function ExecutorLettersPage() {
       onClick={() => downloadWord([letter], letter.blank ? "Blank letter" : `Letter to ${letter.organisation}`)}><Icon name="description" size={18} />Word</button>
   );
 
+  // Letters about a death are for the owner (to preview) and for executors after a death, never for someone the owner
+  // is sharing with while alive (17 Dec 2026).
+  if (viewer.mode === "linked" && viewer.grantSource !== "estate_release") {
+    return (
+      <section className="lf-v3-area-page lf-letters">
+        <PageHeader title="Letters for the executor" description="These letters become available to an executor after a death." />
+        <p><Link href="/dashboard">Back to Home</Link></p>
+      </section>
+    );
+  }
+
   return (
     <section className={`lf-v3-area-page lf-letters${printKey ? " is-printing" : ""}`}>
       <PageHeader title="Letters for your executor" description="A ready-to-send letter for each bank, pension, insurer and lender in this Vault, with the account details filled in." />
