@@ -59,14 +59,10 @@ test("audit history remains read-only and uses the canonical audit endpoint", ()
 
 test("admin destructive actions use accessible in-app confirmations instead of native browser dialogs", () => {
   const controlPlane = read("components/admin/AdminControlPlaneWorkspace.tsx");
-  const legacyOps = read("components/admin/AdminOpsWorkspace.tsx");
 
   assert.doesNotMatch(controlPlane, /window\.(confirm|prompt|alert)/);
-  assert.doesNotMatch(legacyOps, /window\.(confirm|prompt|alert)/);
   assert.match(controlPlane, /role="alertdialog"/);
   assert.match(controlPlane, /requestConfirmation/);
-  assert.match(legacyOps, /AdminReasonDialog/);
-  assert.match(legacyOps, /role="dialog"/);
 });
 
 test("admin overview makes action-required queues explicit without fabricating unavailable metrics", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {

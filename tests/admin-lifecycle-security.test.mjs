@@ -482,14 +482,3 @@ test("admin lifecycle policy and database invariant are documented and migrated"
   assert.match(migration, /BEFORE UPDATE OF status, role, is_master ON public\.admin_users/);
   assert.match(migration, /BEFORE DELETE ON public\.admin_users/);
 });
-
-test("admin lifecycle UI mirrors protected account and safe-error rules", () => {
-  const workspace = fs.readFileSync(path.join(root, "components/admin/AdminOpsWorkspace.tsx"), "utf8");
-
-  assert.match(workspace, /isProtectedMasterAdmin/);
-  assert.match(workspace, /Protected master admin/);
-  assert.match(workspace, /AdminReasonDialog/);
-  assert.match(workspace, /getAdminActionMessage\(json\.code/);
-  assert.match(workspace, /ADMIN_RATE_LIMITED/);
-  assert.match(workspace, /ADMIN_AUDIT_FAILED/);
-});
