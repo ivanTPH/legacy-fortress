@@ -164,6 +164,7 @@ export default function FinancesOverviewPage() {
     <PageHeader title="Finances" description={loading ? "Loading records…" : <>{recordCount} record{recordCount === 1 ? "" : "s"} · {totalText}</>}
       action={viewer.mode !== "linked" ? <AddAssetLink href="/add?area=finances" label="Add to Finances" /> : undefined}>
       <nav className="lf-v52-finance-breadcrumb" aria-label="Breadcrumb"><Link href="/dashboard">Home</Link><Icon name="chevron_right" size={18} /><span aria-current="page">Finances</span></nav>
+      {viewer.mode === "owner" && !loading && recordCount ? <Link className="lf-v3-value-link" href="/estate-summary">See your estate summary</Link> : null}
     </PageHeader>
     {status ? <p role="alert">{status}</p> : null}
     {loading ? <p role="status" className="lf-visually-hidden">Loading finance summary…</p> : null}

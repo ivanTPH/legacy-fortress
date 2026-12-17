@@ -34,7 +34,9 @@ export type GuidanceRuleKey =
   // Housekeeping once set up (5 Nov 2026)
   | "annual_review" | "will_still_current" | "bank_details_current" | "partner_licence_ended" | "help_reply" | "renewal_due"
   // Dates from documents (5 Nov 2026)
-  | "will_after_marriage" | "id_document_expiry";
+  | "will_after_marriage" | "id_document_expiry"
+  // Estate summary and cards (17 Dec 2026)
+  | "values_out_of_date" | "card_expiry";
 
 export type GuidanceItem = {
   key: GuidanceRuleKey;
@@ -78,6 +80,10 @@ export const PROMPT_POLICY: Record<GuidanceRuleKey, PromptPolicy> = {
   will_still_current: { tier: "housekeeping", remindDays: 60, dismissDays: 1095, doneDays: 1095, dismissLabel: "It's still current" },
   // Yearly (owner decision 17 Nov 2026): "Yes, still correct" quiets it for a year; editing a bank account does too.
   bank_details_current: { tier: "housekeeping", remindDays: 30, dismissDays: 365, doneDays: 365, dismissLabel: "Yes, still correct" },
+  // Values over two years old (owner, 17 Dec 2026): a suggestion, never a demand; "Still about right" quiets it for a year.
+  values_out_of_date: { tier: "housekeeping", remindDays: 30, dismissDays: 365, doneDays: 365, dismissLabel: "They're still about right" },
+  // A card expiring this month or next: update the last four digits when the new one comes.
+  card_expiry: { tier: "housekeeping", remindDays: 14, dismissDays: 60, doneDays: 60, dismissLabel: "Already updated" },
   // "My Will allows for it" settles it (an ordinary answer), though it ranks high while open.
   will_after_marriage: { ...ORDINARY, dismissLabel: "My Will allows for it" },
   // Comes back each 90 days until the new one is added (adding it removes the prompt by itself).

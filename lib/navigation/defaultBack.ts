@@ -7,6 +7,7 @@ export const DEFAULT_BACK: Record<string, { path: string; label: string }> = {
   "/account/marketing-preference": { path: "/settings", label: "Settings" },
   "/account/recently-deleted": { path: "/settings", label: "Settings" },
   "/executor-letters": { path: "/settings", label: "Settings" },
+  "/estate-summary": { path: "/dashboard", label: "Home" },
   "/personal/pets": { path: "/vault/personal", label: "Possessions" },
   "/personal/beneficiaries": { path: "/vault/personal", label: "Possessions" },
   "/personal/contacts": { path: "/vault/personal", label: "Possessions" },

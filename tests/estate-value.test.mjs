@@ -22,7 +22,9 @@ test("totals show whole pounds", () => {
 
 test("Home and Finances use the estimated value and show life cover on its own line", () => {
   const home = fs.readFileSync("app/(app)/dashboard/page.tsx", "utf8");
-  assert.match(home, /getEstateValueMajor\(row\)/);
+  // Home uses the Estate summary's figures (17 Dec 2026), which are built on getEstateValueMajor.
+  assert.match(home, /buildEstateSummary\(\[\.\.\.valuedRows\.values\(\)\], \{ currency \}\)/);
+  assert.match(fs.readFileSync("lib/vault/estateSummary.ts", "utf8"), /getEstateValueMajor\(row\)/);
   const overview = fs.readFileSync("app/(app)/components/dashboard/V3DashboardOverview.tsx", "utf8");
   assert.match(overview, /Estimated value/);
   assert.match(overview, /Plus \{lifeCover\} life cover/);

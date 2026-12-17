@@ -15,6 +15,7 @@ const GROUPS = [
   ] },
   { title: "Preferences", items: [
     { href: "/account/my-vault", icon: "apps", label: "My Vault", description: "Choose which areas you see" },
+    { href: "/estate-summary", icon: "account_balance_wallet", label: "Estate summary", description: "What you own and owe, with Excel and CSV downloads" },
     { href: "/account/executor-pack", icon: "print", label: "Executor pack", description: "Print a summary of your Vault to keep with your Will" },
     { href: "/executor-letters", icon: "mail", label: "Letters for your executor", description: "A ready-to-send letter for each bank, pension and insurer" },
     { href: "/account/recently-deleted", icon: "delete", label: "Recently deleted", description: "Restore something you deleted in the last 30 days" },

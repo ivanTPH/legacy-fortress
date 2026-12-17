@@ -1,6 +1,7 @@
 "use client";
 
 import EmergencyCard from "../../../components/vault/EmergencyCard";
+import { buildEstateSummary } from "../../../lib/vault/estateSummary";
 
 import SecurityNudge from "../../../components/auth/SecurityNudge";
 import Link from "next/link";
@@ -18,8 +19,6 @@ import {
   buildFinanceSummary,
   buildBucketSummary,
   getDashboardAssetValueMajor,
-  getEstateValueMajor,
-  getLifeCoverMajor,
   getAssetsForBucket,
   getDashboardAssetBucket,
   getLegalDocuments,
@@ -1725,13 +1724,15 @@ const legalSummary = useMemo(() => {
     .map((row) => [row.id, row]));
   const valuedCurrencies = new Set([...valuedRows.values()].map((row) => row.currency_code || currency));
   // Estimated value leaves out life cover and takes off debts; life cover is shown on its own line (10 Nov 2026).
-  const lifeCoverMajor = [...valuedRows.values()].reduce((sum, row) => sum + getLifeCoverMajor(row), 0);
+  // The same figures as the Estate summary page (17 Dec 2026): your share of joint things, mortgages taken off.
+  const estate = buildEstateSummary([...valuedRows.values()], { currency });
+  const lifeCoverMajor = estate.totals.lifeCover;
   const recordedValue = valuedRows.size === 0 ? "Not recorded" : valuedCurrencies.size > 1 ? "Multiple currencies"
-    : formatCurrencyWhole([...valuedRows.values()].reduce((sum, row) => sum + getEstateValueMajor(row), 0), currency);
+    : formatCurrencyWhole(estate.totals.net, currency);
   const lifeCoverText = valuedCurrencies.size > 1 || lifeCoverMajor <= 0 ? null : formatCurrencyWhole(lifeCoverMajor, currency);
   // When anything is owed, the headline is a net figure and says so, with assets and owed underneath (27 Nov 2026).
-  const assetsMajor = [...valuedRows.values()].reduce((sum, row) => sum + Math.max(0, getEstateValueMajor(row)), 0);
-  const owedMajor = [...valuedRows.values()].reduce((sum, row) => sum + Math.max(0, -getEstateValueMajor(row)), 0);
+  const assetsMajor = estate.totals.assets;
+  const owedMajor = estate.totals.owed;
   const valueBreakdown = valuedCurrencies.size === 1 && owedMajor > 0 ? { assets: formatCurrencyWhole(assetsMajor, currency), owed: formatOwed(owedMajor, currency) } : null;
 
   if (actionCentreOnly) {
@@ -1773,7 +1774,7 @@ const legalSummary = useMemo(() => {
   return (
     <div className="lf-dashboard-shell">
       <V3DashboardOverview loading={loading} areas={v3Areas} recordCount={recordIds.size} lifeCover={lifeCoverText}
-        peopleCount={viewer.mode === "linked" ? undefined : contactRows.length} recordedValue={recordedValue} valueBreakdown={valueBreakdown}
+        peopleCount={viewer.mode === "linked" ? undefined : contactRows.length} recordedValue={recordedValue} valueBreakdown={valueBreakdown} valueHref={viewer.mode === "owner" && valuedRows.size ? "/estate-summary" : undefined}
         actionCount={viewer.mode === "linked" ? undefined : getActionCentreToDoCount(dashboardState.actions.items, actionContext, guidanceItems)}
         canAddRecords={viewer.mode !== "linked"}
         readiness={viewer.mode !== "owner" ? null
