@@ -128,16 +128,20 @@ export default function MemoriesPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  // Premium only (owner, 17 Dec 2026); the database enforces it too. null while loading.
+  const [premium, setPremium] = useState<boolean | null>(null);
 
   const load = useCallback(async () => {
     if (!me) return;
-    const [all, rec, contacts, storage, profile] = await Promise.all([
+    const [all, rec, contacts, storage, profile, plan] = await Promise.all([
       supabase.from("family_memories").select(MEMORY_SELECT).is("deleted_at", null).order("created_at", { ascending: false }).limit(500),
       owner ? supabase.from("family_memory_recipients").select("memory_id,contact_id").eq("owner_user_id", me).limit(2000) : Promise.resolve({ data: [], error: null }),
       owner ? supabase.from("contacts").select("id,full_name,relationship").eq("owner_user_id", me).order("full_name").limit(500) : Promise.resolve({ data: [], error: null }),
       owner ? supabase.rpc("lf_my_memory_storage") : Promise.resolve({ data: null, error: null }),
       owner ? supabase.from("user_profiles").select("display_name").eq("user_id", me).maybeSingle() : Promise.resolve({ data: null, error: null }),
+      owner ? supabase.from("billing_profiles").select("account_plan").eq("user_id", me).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]);
+    setPremium((plan.data as { account_plan?: string } | null)?.account_plan === "premium");
     if (all.error) { setError("Family memories couldn't be loaded just now. Please try again later."); setMine([]); return; }
     const rows = (all.data ?? []) as MemoryRow[];
     setMine(rows.filter((row) => row.owner_user_id === me));
@@ -243,11 +247,18 @@ export default function MemoriesPage() {
       {owner ? (
         <>
           <div className="lf-memory-toolbar">
-            {!draft ? <button type="button" className="lf-sg-primary" onClick={() => { setError(""); setMessage(""); setDraft(EMPTY_DRAFT(profileName)); }}><Icon name="add" size={20} />Add a memory</button> : null}
+            {!draft && premium ? <button type="button" className="lf-sg-primary" onClick={() => { setError(""); setMessage(""); setDraft(EMPTY_DRAFT(profileName)); }}><Icon name="add" size={20} />Add a memory</button> : null}
             <span className="lf-memory-space" aria-label="Space used">{formatBytes(used)} of {formatBytes(STORAGE_LIMIT_BYTES)} used</span>
           </div>
 
-          {draft ? (
+          {premium === false ? (
+            <div className="lf-memory-premium">
+              <Icon name="workspace_premium" size={22} />
+              <p>Family memories is part of Premium. With Premium you can leave letters, photos, short videos and voice recordings for the people you love.{mine?.length ? " The memories you've already made are kept and will still be given as you chose." : ""} <Link href="/account/billing">See Premium</Link></p>
+            </div>
+          ) : null}
+
+          {draft && premium ? (
             <form className="lf-memory-form" onSubmit={(event) => { event.preventDefault(); void save(true); }}>
               <fieldset className="lf-memory-kinds" disabled={Boolean(draft.id)}>
                 <legend>What would you like to leave?</legend>
@@ -304,7 +315,7 @@ export default function MemoriesPage() {
             </form>
           ) : null}
 
-          {mine === null ? <p role="status">Loading your memories…</p> : !mine.length && !draft ? (
+          {mine === null ? <p role="status">Loading your memories…</p> : !mine.length && !draft && premium ? (
             <div className="lf-memory-empty"><Icon name="favorite" size={22} /><p>Nothing here yet. A short letter, a favourite photo or a two-minute video can mean a great deal later. You can save a draft and come back to it.</p></div>
           ) : mine.length ? (
             <section className="lf-memory-group" aria-labelledby="memories-mine">
@@ -318,7 +329,7 @@ export default function MemoriesPage() {
                       <div className="lf-memory-meta">
                         <span className={`lf-memory-status is-${memory.status}`}>{memory.status === "draft" ? "Draft, only you can see it" : deliveryText(memory)}</span>
                         <span className="lf-memory-row-actions">
-                          <button type="button" className="lf-sg-text-button" onClick={() => { setError(""); setMessage(""); edit(memory); }}>Edit</button>
+                          {premium ? <button type="button" className="lf-sg-text-button" onClick={() => { setError(""); setMessage(""); edit(memory); }}>Edit</button> : null}
                           {confirmDelete === memory.id ? (
                             <>
                               <span>Delete for good? This can&apos;t be undone.</span>

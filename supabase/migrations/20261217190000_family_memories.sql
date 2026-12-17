@@ -12,6 +12,8 @@
 --   that account has passed the ID check (level 2, as for every other release).
 -- * Files live in a private bucket under users/<owner>/memories/<memory id>/. A memory can only point at a file in
 --   its owner's own folder for that memory, so a recipient can never be led to anyone else's file.
+-- * Premium only (owner, 17 Dec 2026): adding, changing, choosing people and uploading need Premium (paid or through a
+--   partner). Deleting always works, and memories already made are still delivered if the plan later ends.
 -- * 2 GB per owner. While a vault is locked for payment, nothing new can be added (the owner can still delete).
 -- * Admin and staff get nothing new here.
 
@@ -107,6 +109,14 @@ DROP TRIGGER IF EXISTS family_memory_recipients_free_access_ended ON public.fami
 CREATE TRIGGER family_memory_recipients_free_access_ended BEFORE INSERT OR UPDATE ON public.family_memory_recipients
   FOR EACH ROW EXECUTE FUNCTION lf_vault_access_private.enforce_free_access_ended();
 
+-- Premium (paid or through a partner).
+CREATE OR REPLACE FUNCTION lf_memories_private.owner_is_premium(p_owner uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (SELECT 1 FROM public.billing_profiles b WHERE b.user_id = p_owner AND b.account_plan = 'premium');
+$$;
+REVOKE ALL ON FUNCTION lf_memories_private.owner_is_premium(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION lf_memories_private.owner_is_premium(uuid) TO authenticated;
+
 -- True when the owner's death has been verified and the estate window is still open.
 CREATE OR REPLACE FUNCTION lf_memories_private.owner_released(p_owner uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -162,11 +172,13 @@ CREATE POLICY family_memories_recipient_select ON public.family_memories
   FOR SELECT TO authenticated USING (public.lf_memory_delivered_to_me(id));
 DROP POLICY IF EXISTS family_memories_owner_insert ON public.family_memories;
 CREATE POLICY family_memories_owner_insert ON public.family_memories
-  FOR INSERT TO authenticated WITH CHECK (owner_user_id = auth.uid() AND public.lf_vault_allows_owner_mutation(auth.uid()));
+  FOR INSERT TO authenticated WITH CHECK (owner_user_id = auth.uid() AND public.lf_vault_allows_owner_mutation(auth.uid())
+    AND lf_memories_private.owner_is_premium(auth.uid()));
 DROP POLICY IF EXISTS family_memories_owner_update ON public.family_memories;
 CREATE POLICY family_memories_owner_update ON public.family_memories
   FOR UPDATE TO authenticated USING (owner_user_id = auth.uid())
-  WITH CHECK (owner_user_id = auth.uid() AND public.lf_vault_allows_owner_mutation(auth.uid()));
+  WITH CHECK (owner_user_id = auth.uid() AND public.lf_vault_allows_owner_mutation(auth.uid())
+    AND lf_memories_private.owner_is_premium(auth.uid()));
 DROP POLICY IF EXISTS family_memories_owner_delete ON public.family_memories;
 CREATE POLICY family_memories_owner_delete ON public.family_memories
   FOR DELETE TO authenticated USING (owner_user_id = auth.uid());
@@ -176,7 +188,8 @@ CREATE POLICY family_memory_recipients_owner_select ON public.family_memory_reci
   FOR SELECT TO authenticated USING (owner_user_id = auth.uid());
 DROP POLICY IF EXISTS family_memory_recipients_owner_insert ON public.family_memory_recipients;
 CREATE POLICY family_memory_recipients_owner_insert ON public.family_memory_recipients
-  FOR INSERT TO authenticated WITH CHECK (owner_user_id = auth.uid() AND public.lf_vault_allows_owner_mutation(auth.uid()));
+  FOR INSERT TO authenticated WITH CHECK (owner_user_id = auth.uid() AND public.lf_vault_allows_owner_mutation(auth.uid())
+    AND lf_memories_private.owner_is_premium(auth.uid()));
 DROP POLICY IF EXISTS family_memory_recipients_owner_delete ON public.family_memory_recipients;
 CREATE POLICY family_memory_recipients_owner_delete ON public.family_memory_recipients
   FOR DELETE TO authenticated USING (owner_user_id = auth.uid());
@@ -225,12 +238,13 @@ $$;
 REVOKE ALL ON FUNCTION public.lf_memory_allows_storage_object(text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.lf_memory_allows_storage_object(text, text) TO authenticated;
 
--- Room to upload: under 2 GB, the vault open for changes and not locked for payment.
+-- Room to upload: Premium, under 2 GB, the vault open for changes and not locked for payment.
 CREATE OR REPLACE FUNCTION lf_memories_private.owner_can_upload()
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT auth.uid() IS NOT NULL
     AND public.lf_vault_allows_owner_mutation(auth.uid())
     AND NOT lf_vault_access_private.owner_vault_locked(auth.uid())
+    AND lf_memories_private.owner_is_premium(auth.uid())
     AND lf_memories_private.storage_used(auth.uid()) < 2147483648;
 $$;
 REVOKE ALL ON FUNCTION lf_memories_private.owner_can_upload() FROM PUBLIC, anon;

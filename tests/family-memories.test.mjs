@@ -62,3 +62,12 @@ test("memories screens: owner adds and deletes with a confirmation; recipients s
   assert.match(read("components/vault/MemoriesForYouCard.tsx"), /\.neq\("owner_user_id", userId\)/);
   assert.match(read("lib/vault/familyPack.ts"), /href: "\/memories"/);
 });
+
+test("memories are Premium only (owner, 17 Dec 2026): enforced in the database and explained on the page", () => {
+  assert.match(migration, /b\.account_plan = 'premium'/);
+  assert.equal((migration.match(/lf_memories_private\.owner_is_premium\(auth\.uid\(\)\)/g) ?? []).length, 4, "add, change, choose people, upload");
+  assert.doesNotMatch(migration.match(/family_memories_owner_delete[\s\S]*?;/)[0], /premium/, "deleting never needs Premium");
+  const page = read("app/(app)/memories/page.tsx");
+  assert.match(page, /Family memories is part of Premium/);
+  assert.match(page, /\{!draft && premium \? <button/);
+});
