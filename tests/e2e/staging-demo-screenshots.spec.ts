@@ -235,7 +235,7 @@ for (const kind of ["desk", "phone"] as const) {
     await signIn(page);
     await page.goto(`${BASE_URL}/actions`, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Inbox" }).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
-    for (const name of [/^All, \d+/, /^Needs you, \d+/, /^Waiting, \d+/, /^Updates, \d+/, /^Archived, \d+/]) await expect(page.getByRole("button", { name })).toBeVisible();
+    for (const name of [/^All, \d+/, /^Needs you, \d+/, /^Suggestions, \d+/, /^Waiting, \d+/, /^Updates, \d+/, /^Archived, \d+/]) await expect(page.getByRole("button", { name })).toBeVisible();
     await expect(page.locator(".lf-notification-control")).toHaveCount(0);
     await expect(page.locator(".lf-inbox-row").first()).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(1200);

@@ -287,8 +287,9 @@ function ActionQueuePanel({ items, onAction, context, guidanceItems, onGuidanceD
 //   touches the activity history behind it.
 // - A filled dot is new, an outline has been read. Orange: needs you. Grey: waiting. Blue: update. Each row also
 //   says which in words. Later brings an item back as new on the chosen date.
-type InboxCategory = "all" | "needs" | "waiting" | "update" | "archived";
-type InboxKind = Exclude<InboxCategory, "all" | "archived">;
+// Suggestions have their own filter (owner, 17 Dec 2026): "Needs you" means only things that must be done.
+type InboxCategory = "all" | "needs" | "suggested" | "waiting" | "update" | "archived";
+type InboxKind = Exclude<InboxCategory, "all" | "archived" | "suggested">;
 type InboxFinish = { label: "Done" | "Doesn’t apply"; run: () => void; message: string; undo?: () => void } | null;
 type InboxRemove = { run: () => void; message: string; undo?: () => void } | null;
 type InboxEntry = {
@@ -401,6 +402,7 @@ function ActionCentreInbox({ items, onAction, context, guidanceItems, onGuidance
     const wanted = new URLSearchParams(window.location.search).get("filter");
     if (wanted === "updates") queueMicrotask(() => setCategory("update"));
     if (wanted === "todo" || wanted === "actions") queueMicrotask(() => setCategory("needs"));
+    if (wanted === "suggestions") queueMicrotask(() => setCategory("suggested"));
   }, []);
 
   useEffect(() => {
@@ -506,9 +508,11 @@ function ActionCentreInbox({ items, onAction, context, guidanceItems, onGuidance
   const entries = useMemo(() => allEntries.filter((entry) => !later.isLater(entry.key) && !shelf.isArchived(entry.key)), [allEntries, later, shelf]);
   const archivedEntries = useMemo(() => allEntries.filter((entry) => shelf.isArchived(entry.key)), [allEntries, shelf]);
 
-  const count = (kind: InboxCategory) => kind === "archived" ? archivedEntries.length : entries.filter((entry) => kind === "all" || entry.kind === kind).length;
+  const inCategory = (entry: InboxEntry, kind: InboxCategory) => kind === "all"
+    || (kind === "suggested" ? Boolean(entry.suggested) : kind === "needs" ? entry.kind === "needs" && !entry.suggested : entry.kind === kind);
+  const count = (kind: InboxCategory) => kind === "archived" ? archivedEntries.length : entries.filter((entry) => inCategory(entry, kind)).length;
   const inArchive = category === "archived";
-  const shown = inArchive ? archivedEntries : entries.filter((entry) => category === "all" || entry.kind === category);
+  const shown = inArchive ? archivedEntries : entries.filter((entry) => inCategory(entry, category));
   // The same number as the Inbox badge: things that must be done, not suggestions (release C rule).
   const needs = entries.filter((entry) => entry.kind === "needs" && !entry.suggested).length;
   const newCount = entries.filter((entry) => entry.isNew).length;
@@ -621,7 +625,7 @@ function ActionCentreInbox({ items, onAction, context, guidanceItems, onGuidance
       </div>
       )}
       <div className="lf-inbox-categories" role="group" aria-label="Show" ref={categoriesRef}>
-        {([["all", "All", "inbox"], ["needs", "Needs you", "priority_high"], ["waiting", "Waiting", "hourglass_top"], ["update", "Updates", "notifications"], ["archived", "Archived", "archive"]] as const).map(([key, label, icon]) => (
+        {([["all", "All", "inbox"], ["needs", "Needs you", "priority_high"], ["suggested", "Suggestions", "lightbulb"], ["waiting", "Waiting", "hourglass_top"], ["update", "Updates", "notifications"], ["archived", "Archived", "archive"]] as const).map(([key, label, icon]) => (
           <button key={key} type="button" className={`lf-inbox-category is-${key}`} aria-pressed={category === key} aria-label={`${label}, ${count(key)}`} disabled={selecting} onClick={(event) => { setCategory(key); setPicked([]); setSwiped(null); }}>
             {/* Laptop: every filter is labelled. Phone: only the chosen one, to fit (UX review Stage 5). */}
             <Icon name={icon} size={20} /><span className={category === key ? "is-current" : "lf-inbox-category-label"}>{label}{category === key ? ` ${count(key)}` : ""}</span>
@@ -630,12 +634,12 @@ function ActionCentreInbox({ items, onAction, context, guidanceItems, onGuidance
       </div>
       {!entries.length && !inArchive && !updatesLoading ? <section style={clearStateStyle}><strong>You’re all caught up.</strong><span>Things to do and updates about your Vault will appear here.</span></section> : null}
       {inArchive && !shown.length ? <p className="lf-inbox-empty">Nothing archived. Archive moves something out of your Inbox without marking it done, and you can move it back here.</p> : null}
-      {!inArchive && entries.length && !shown.length && !updatesLoading ? <p className="lf-inbox-empty">{category === "update" ? "No updates yet. When someone accepts an invitation or something changes in your Vault, it will appear here." : category === "waiting" ? "Nothing waiting on anyone else." : "Nothing needs you right now."}</p> : null}
+      {!inArchive && entries.length && !shown.length && !updatesLoading ? <p className="lf-inbox-empty">{category === "update" ? "No updates yet. When someone accepts an invitation or something changes in your Vault, it will appear here." : category === "waiting" ? "Nothing waiting on anyone else." : category === "suggested" ? "No suggestions right now. Ideas to make your Vault more useful will appear here." : "Nothing needs you right now."}</p> : null}
       <div className="lf-inbox-list" role="list">
         {shown.map((entry) => {
           const isPicked = picked.includes(entry.key);
           const who = initials(entry.person);
-          return <div key={entry.key} role="listitem" className={`lf-inbox-row is-${entry.kind}${isPicked ? " is-picked" : ""}`}>
+          return <div key={entry.key} role="listitem" className={`lf-inbox-row is-${entry.kind}${entry.suggested ? " is-suggested" : ""}${isPicked ? " is-picked" : ""}`}>
             <SwipeRow
               open={swiped?.key === entry.key ? swiped.side : null}
               onOpenChange={(side) => setSwiped(side ? { key: entry.key, side } : null)}
@@ -660,7 +664,7 @@ function ActionCentreInbox({ items, onAction, context, guidanceItems, onGuidance
                 <span className="lf-inbox-row-copy">
                   <span className="lf-inbox-row-top"><strong className={entry.isNew ? "is-new" : undefined}>{entry.title}{entry.count > 1 ? <span className="lf-inbox-count">{entry.count}</span> : null}</strong>{entry.when ? <time dateTime={entry.when}>{inboxTime(entry.when)}</time> : null}</span>
                   <small>{entry.sub}</small>
-                  <span className={`lf-inbox-tag is-${entry.kind}`}>{entry.suggested ? "Suggested" : tag(entry.kind)}</span>
+                  <span className={`lf-inbox-tag is-${entry.suggested ? "suggested" : entry.kind}`}>{entry.suggested ? "Suggested" : tag(entry.kind)}</span>
                 </span>
               </button>
               {!selecting ? <span className="lf-inbox-hover" aria-hidden="false">

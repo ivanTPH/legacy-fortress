@@ -38,7 +38,7 @@ test("executor letters page: details typed in are not saved; reachable from Sett
   const page = read("app/(app)/executor-letters/page.tsx");
   assert.doesNotMatch(page, /\.(insert|update|upsert)\(/, "the letters page never writes");
   assert.match(page, /\.is\("deleted_at", null\)/);
-  assert.match(read("app/(app)/settings/page.tsx"), /href: "\/executor-letters"/);
+  assert.match(read("lib/vault/familyPack.ts"), /href: "\/executor-letters"/);
   assert.match(read("app/(app)/account/executor-pack/page.tsx"), /href="\/executor-letters"/);
   assert.match(read("app/(app)/legal/page.tsx"), /href="\/executor-letters"/);
 });

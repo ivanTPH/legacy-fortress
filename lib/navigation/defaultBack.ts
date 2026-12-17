@@ -3,11 +3,12 @@
  * no menu place at all (back link check, owner 16 Dec 2026). A ?from= link still wins.
  */
 export const DEFAULT_BACK: Record<string, { path: string; label: string }> = {
-  "/account/executor-pack": { path: "/settings", label: "Settings" },
+  "/account/executor-pack": { path: "/family-pack", label: "Your family pack" },
   "/account/marketing-preference": { path: "/settings", label: "Settings" },
   "/account/recently-deleted": { path: "/settings", label: "Settings" },
-  "/executor-letters": { path: "/settings", label: "Settings" },
-  "/estate-summary": { path: "/dashboard", label: "Home" },
+  "/executor-letters": { path: "/family-pack", label: "Your family pack" },
+  "/estate-summary": { path: "/family-pack", label: "Your family pack" },
+  "/family-pack": { path: "/dashboard", label: "Home" },
   "/personal/pets": { path: "/vault/personal", label: "Possessions" },
   "/personal/beneficiaries": { path: "/vault/personal", label: "Possessions" },
   "/personal/contacts": { path: "/vault/personal", label: "Possessions" },

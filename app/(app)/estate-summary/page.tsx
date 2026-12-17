@@ -69,10 +69,11 @@ export default function EstateSummaryPage() {
       ["Estate summary", ""],
       ["Prepared on", new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })],
       ["Currency", summary.currency],
-      ["What you own (your share)", Math.round(summary.totals.assets)],
-      ["What you owe (your share)", -Math.round(summary.totals.owed)],
+      ["What you own", Math.round(summary.totals.assets)],
+      ["What you owe", -Math.round(summary.totals.owed)],
       ["Estimated net value", Math.round(summary.totals.net)],
       ["Of which pensions", Math.round(summary.totals.pensions)],
+      ...(summary.hasJoint ? [["Your share, for inheritance tax (joint things at your share)", Math.round(summary.share.net)]] : []),
       ["Life cover, paid out separately (not in the total)", Math.round(summary.totals.lifeCover)],
       ["", ""],
       ["This is an estimate from the values in your Vault. It isn't a valuation, or financial or tax advice.", ""],
@@ -97,9 +98,16 @@ export default function EstateSummaryPage() {
           <ul className="lf-estate-notes">
             {summary.totals.pensions > 0 ? <li>Includes {money(summary.totals.pensions)} in pensions.</li> : null}
             {summary.totals.lifeCover > 0 ? <li>Plus {money(summary.totals.lifeCover)} of life cover, paid out separately and not in the total.</li> : null}
-            {summary.hasJoint ? <li>Things you own jointly count at your share: half, unless you&apos;ve recorded a different share.</li> : null}
+
             {summary.otherCurrencyCount ? <li>{summary.otherCurrencyCount} {summary.otherCurrencyCount === 1 ? "record is" : "records are"} in another currency and not in the total.</li> : null}
           </ul>
+
+          {summary.hasJoint ? (
+            <div className="lf-estate-share">
+              <div><span>Your share, for inheritance tax</span><strong>{money(summary.share.net)}</strong></div>
+              <p>Things you own jointly usually pass straight to the other owner. For inheritance tax only your share counts: half, unless you&apos;ve recorded a different share. Anything left to a husband, wife or civil partner is normally free of inheritance tax.</p>
+            </div>
+          ) : null}
 
           <div className="lf-estate-toolbar">
             <button type="button" className="lf-sg-secondary" onClick={() => download("xlsx")} disabled={!summary.lines.length && !summary.notValued.length}><Icon name="table_view" size={18} />Download as Excel</button>
@@ -127,8 +135,8 @@ export default function EstateSummaryPage() {
                           </small>
                         </span>
                         <span className="lf-estate-value">
-                          <strong className={line.area === "owed" ? "lf-amount-owed" : undefined}>{line.area === "owed" ? "\u2212" : ""}{money(line.share < 1 ? Math.abs(line.counted) : line.fullValue, line.currency)}</strong>
-                          {line.share < 1 ? <small>your {Math.round(line.share * 100)}% of {money(line.fullValue, line.currency)}</small> : null}
+                          <strong className={line.area === "owed" ? "lf-amount-owed" : undefined}>{line.area === "owed" ? "\u2212" : ""}{money(line.fullValue, line.currency)}</strong>
+                          {line.share < 1 ? <small>your share {money(Math.abs(line.shareCounted), line.currency)} ({Math.round(line.share * 100)}%)</small> : null}
                           {line.otherCurrency ? <small>not in the total</small> : null}
                         </span>
                       </Link>
