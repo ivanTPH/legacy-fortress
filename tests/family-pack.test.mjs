@@ -6,7 +6,7 @@ import { familyPackItems, FAMILY_PACK_OWNER } from "../lib/vault/familyPack.ts";
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("family pack: the owner sees everything; an executor after a death sees the letters; nobody else sees letters", () => {
-  assert.deepEqual(familyPackItems({ mode: "owner" }).map((item) => item.key), ["estate-summary", "executor-pack", "executor-letters", "my-records"]);
+  assert.deepEqual(familyPackItems({ mode: "owner" }).map((item) => item.key), ["estate-summary", "executor-pack", "executor-letters", "memories", "my-records"]);
   assert.deepEqual(familyPackItems({ mode: "linked", grantSource: "estate_release" }).map((item) => item.key), ["executor-letters"]);
   assert.deepEqual(familyPackItems({ mode: "linked", grantSource: "owner_grant" }), []);
   assert.deepEqual(familyPackItems({ mode: "linked", grantSource: "legal_authority" }), []);

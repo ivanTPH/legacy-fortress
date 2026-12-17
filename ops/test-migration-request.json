@@ -1,10 +1,10 @@
 {
-  "approvedBy": "Ivan (owner), 12 Dec 2026 18:21: \"Approve\" – payment stopped (lock, pause) and after-death retention 1d749e04…e92d5db7",
+  "approvedBy": "Ivan (owner), 17 Dec 2026 19:38: \"Approve\" – family memories (Premium only, delivered after a verified death) 9c55cd6a…6e0fb0f1c01",
   "mode": "apply",
-  "attempt": 48,
+  "attempt": 49,
   "files": [
-    { "file": "20261212190000_lapsed_access_and_estate_retention.sql",
-      "sha256": "1d749e046e2c6af563ea531dfe6110e506f627b2571d329b717e9889e92d5db7"
+    { "file": "20261217190000_family_memories.sql",
+      "sha256": "9c55cd6a39761cb94f720f21012f23cf6970b0692d2a9f46624966e0fb0f1c01"
     }
   ]
 }

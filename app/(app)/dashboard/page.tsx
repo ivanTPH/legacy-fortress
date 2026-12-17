@@ -2,6 +2,7 @@
 
 import EmergencyCard from "../../../components/vault/EmergencyCard";
 import FamilyPackCard from "../../../components/vault/FamilyPackCard";
+import MemoriesForYouCard from "../../../components/vault/MemoriesForYouCard";
 import { familyPackItems } from "../../../lib/vault/familyPack";
 import { buildEstateSummary } from "../../../lib/vault/estateSummary";
 
@@ -1775,6 +1776,8 @@ const legalSummary = useMemo(() => {
 
   return (
     <div className="lf-dashboard-shell">
+      {/* Memories delivered to this person after someone's death (17 Dec 2026): only shows when there are some. */}
+      {viewer.mode === "owner" && viewer.sessionUserId ? <MemoriesForYouCard userId={viewer.sessionUserId} /> : null}
       {/* An executor after a death starts here (owner, 17 Dec 2026). */}
       {viewer.mode === "linked" && viewer.grantSource === "estate_release" ? <FamilyPackCard items={familyPackItems(viewer)} forExecutor holderName={viewer.accountHolderName} /> : null}
       <V3DashboardOverview loading={loading} areas={v3Areas} recordCount={recordIds.size} lifeCover={lifeCoverText}

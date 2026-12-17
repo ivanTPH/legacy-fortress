@@ -526,7 +526,7 @@ test("desktop: layout check on all three logins (Chrome and Safari engine)", asy
     "/admin/probate", "/admin/verification", "/admin/authorities", "/admin/organisations", `/admin/organisations/${organisationId}`, "/admin/licences", "/admin/partner-branding", "/admin/audit", "/admin/system-health", "/admin/admin-users", "/admin/roles", "/admin/settings"];
   const partnerPaths = ["/enterprise", "/enterprise?tab=users", "/enterprise?tab=invitations", "/enterprise?tab=registration-links", "/enterprise?tab=campaigns", "/enterprise?tab=reports", `/enterprise/organisations/${organisationId}`];
   const vaultPaths = ["/dashboard", "/finances", "/property", "/legal", "/legal/power-of-attorney", "/funeral-wishes", "/business", "/personal", "/cars-transport", "/people-access?view=people", "/people-access?view=shared", "/people-access?view=after",
-    "/notifications", "/profile", "/settings", "/account/security", "/account/billing", "/account/recently-deleted", "/account/executor-pack", "/executor-letters", "/estate-summary", "/family-pack", "/account/terms", "/identity/verify", "/help"];
+    "/notifications", "/profile", "/settings", "/account/security", "/account/billing", "/account/recently-deleted", "/account/executor-pack", "/executor-letters", "/estate-summary", "/family-pack", "/memories", "/account/terms", "/identity/verify", "/help"];
   for (const engine of engines) {
     for (const viewport of engine.widths) {
       await review(engine, viewport, users[0].email, "/admin", adminPaths, "admin");
