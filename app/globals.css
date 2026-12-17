@@ -8865,3 +8865,35 @@ details.lf-wishes-guidance[open] > summary { margin-bottom: 6px; }
 html[data-lf-lock] .lf-shell { visibility: hidden; }
 .lf-entry-opening { display: grid; justify-items: center; gap: 12px; padding: 32px 0; text-align: center; color: var(--lf-text-secondary); }
 .lf-entry-opening .lf-icon { color: #8C4A32; }
+
+/* Estate summary (owner, 17 Dec 2026). */
+.lf-estate-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; margin: 0 0 10px; }
+.lf-estate-totals > div { display: grid; gap: 4px; padding: 16px; border: 1px solid var(--lf-border-control); border-radius: var(--lf-radius-card); background: var(--lf-surface-card); }
+.lf-estate-totals > div.is-net { background: #2B1714; border-color: #2B1714; color: #FFFFFF; }
+.lf-estate-totals > div.is-net span { color: rgba(255, 255, 255, 0.8); }
+.lf-estate-totals span { font-size: 14px; color: var(--lf-text-secondary); }
+.lf-estate-totals strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+.lf-estate-notes { margin: 0 0 14px; padding-left: 18px; color: var(--lf-text-secondary); font-size: 14px; line-height: 1.5; }
+.lf-estate-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.lf-estate-toolbar a { text-decoration: none; }
+.lf-estate-area { margin: 0 0 16px; border: 1px solid var(--lf-border-control); border-radius: var(--lf-radius-card); background: var(--lf-surface-card); overflow: hidden; }
+.lf-estate-area > header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--lf-border-control); }
+.lf-estate-area > header h2 { margin: 0; font-size: 17px; }
+.lf-estate-area > header span { font-weight: 600; font-variant-numeric: tabular-nums; }
+.lf-estate-area ul { margin: 0; padding: 0; list-style: none; }
+.lf-estate-area li + li { border-top: 1px solid var(--lf-border-control); }
+.lf-estate-area li a { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; min-height: 56px; color: var(--lf-text); text-decoration: none; }
+.lf-estate-area li a:hover { background: #F6EFEA; }
+.lf-estate-area li a:focus-visible { outline: 2px solid #8C4A32; outline-offset: -2px; }
+.lf-estate-what { display: grid; gap: 2px; min-width: 0; }
+.lf-estate-what strong { overflow-wrap: anywhere; }
+.lf-estate-what small, .lf-estate-value small { color: var(--lf-text-secondary); font-size: 13px; }
+.lf-estate-what .is-stale { color: #8A5A00; }
+.lf-estate-value { display: grid; justify-items: end; gap: 2px; text-align: right; flex: none; font-variant-numeric: tabular-nums; }
+.lf-estate-hint { margin: 0; padding: 10px 16px 0; color: var(--lf-text-secondary); font-size: 14px; }
+.lf-estate-empty { display: flex; gap: 10px; align-items: flex-start; padding: 16px; border-radius: var(--lf-radius-card); background: var(--lf-surface-subtle); }
+.lf-estate-empty .lf-icon { flex: none; color: #8C4A32; }
+.lf-estate-empty p { margin: 0; line-height: 1.5; }
+.lf-estate-small { margin: 18px 0 0; color: var(--lf-text-secondary); font-size: 13px; line-height: 1.5; }
+.lf-estate-error { color: #9B2C1E; }
+.lf-v3-value-link { display: inline-block; margin-top: 4px; font-size: 13px; color: inherit; }

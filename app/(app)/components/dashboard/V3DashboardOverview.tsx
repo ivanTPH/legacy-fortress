@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import type { ReactNode } from "react";
 import { Card, PageHeader } from "../../../../components/ui/V3Primitives";
 import { AddAssetLink } from "../../../../components/ui/LFDesignSystem";
@@ -21,6 +23,8 @@ type Props = {
   recordCount: number;
   peopleCount?: number;
   recordedValue: string;
+  /** The Estate summary, for the owner once anything has a value (17 Dec 2026). */
+  valueHref?: string;
   /** Life cover, shown beside the estimated value rather than in it. */
   lifeCover?: string | null;
   /** "£737,300 assets · −£185,000 owed" when anything is owed: the headline is then a net figure (27 Nov 2026). */
@@ -33,7 +37,7 @@ type Props = {
   readinessFooter?: ReactNode;
 };
 
-export default function V3DashboardOverview({ loading, areas, recordCount, peopleCount, recordedValue, lifeCover, valueBreakdown, actionCount, canAddRecords = true, readiness, readinessFooter }: Props) {
+export default function V3DashboardOverview({ loading, areas, recordCount, peopleCount, recordedValue, lifeCover, valueBreakdown, valueHref, actionCount, canAddRecords = true, readiness, readinessFooter }: Props) {
   const count = (value: number) => loading ? "…" : value;
 
   return <div className="lf-v3-screen-overview is-dashboard">
@@ -43,13 +47,13 @@ export default function V3DashboardOverview({ loading, areas, recordCount, peopl
       action={canAddRecords ? <AddAssetLink href="/add" label="Add to my Vault" /> : undefined}
     /></div>
     <Card className="lf-v3-stats-strip" aria-label="Vault summary">
-      <div><span>{!loading && valueBreakdown ? "Estimated net value" : "Estimated value"}</span><strong>{loading ? "…" : recordedValue}</strong>{!loading && valueBreakdown ? <small className="lf-v3-value-breakdown">{valueBreakdown.assets} assets · <span className="lf-amount-owed">{valueBreakdown.owed}</span></small> : null}{!loading && lifeCover ? <small className="lf-v3-life-cover">Plus {lifeCover} life cover</small> : null}</div>
+      <div><span>{!loading && valueBreakdown ? "Estimated net value" : "Estimated value"}</span><strong>{loading ? "…" : recordedValue}</strong>{!loading && valueBreakdown ? <small className="lf-v3-value-breakdown">{valueBreakdown.assets} assets · <span className="lf-amount-owed">{valueBreakdown.owed}</span></small> : null}{!loading && lifeCover ? <small className="lf-v3-life-cover">Plus {lifeCover} life cover</small> : null}{!loading && valueHref ? <Link className="lf-v3-value-link" href={valueHref}>See the breakdown</Link> : null}</div>
       <div><span>Records</span><strong>{count(recordCount)}</strong></div>
       {peopleCount !== undefined ? <div><span>People</span><strong>{count(peopleCount)}</strong></div> : null}
       {actionCount !== undefined ? <div><span>Inbox</span><strong>{count(actionCount)}</strong></div> : null}
     </Card>
     <Card className="lf-v3-mobile-value" aria-label="Estimated value">
-      <span>{!loading && valueBreakdown ? "Estimated net value" : "Estimated value"}</span><strong>{loading ? "…" : recordedValue}</strong>{!loading && valueBreakdown ? <small className="lf-v3-value-breakdown">{valueBreakdown.assets} assets · <span className="lf-amount-owed is-on-dark">{valueBreakdown.owed}</span></small> : null}{!loading && lifeCover ? <small className="lf-v3-life-cover">Plus {lifeCover} life cover</small> : null}
+      <span>{!loading && valueBreakdown ? "Estimated net value" : "Estimated value"}</span><strong>{loading ? "…" : recordedValue}</strong>{!loading && valueBreakdown ? <small className="lf-v3-value-breakdown">{valueBreakdown.assets} assets · <span className="lf-amount-owed is-on-dark">{valueBreakdown.owed}</span></small> : null}{!loading && lifeCover ? <small className="lf-v3-life-cover">Plus {lifeCover} life cover</small> : null}{!loading && valueHref ? <Link className="lf-v3-value-link" href={valueHref}>See the breakdown</Link> : null}
     </Card>
     {readiness}
     {/* Prompts live only in the Inbox (owner, 10 Nov 2026): on Home they repeated it and confused what it is for. */}

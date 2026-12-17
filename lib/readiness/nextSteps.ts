@@ -3,6 +3,8 @@ import { getAssetsForBucket, type DashboardAssetRow } from "../dashboard/summary
 import { buildGuidanceItems, PROMPT_POLICY, type GuidanceEvidence, type GuidanceItem } from "./guidance.ts";
 import type { VaultPreferences } from "../vaultPreferences.ts";
 import { expiryOf, identityDocumentLabel, identityDocumentStatuses } from "../records/identityDocuments.ts";
+import { buildEstateSummary } from "../vault/estateSummary.ts";
+import { cardTypeLabel, cleanExpiry, resolveCardType } from "../vault/cards.ts";
 
 /**
  * Next steps (owner decision 4 Nov 2026): ONE rule for the Inbox (formerly To do and the bell) and the summary email.
@@ -331,7 +333,52 @@ function housekeepingSteps(facts: VaultFacts, now: Date): NextStep[] {
       actionLabel: "Add the new one", href: "/legal/identity-documents?add=1", dismissLabel: "I don't need to renew it",
     }));
   }
+  // Values over two years old (owner, 17 Dec 2026). Worded as a question: the owner knows best whether they've changed.
+  const stale = buildEstateSummary(rows, { now }).lines.filter((line) => line.stale && line.area !== "life_cover" && !line.id.endsWith(":mortgage"));
+  if (stale.length) steps.push(step({
+    key: "values_out_of_date", category: "Your Vault", priority: "low",
+    title: stale.length === 1
+      ? `The value of ${stale[0].title} was last updated over two years ago. Is it still about right?`
+      : `${stale.length} values in your Vault were last updated over two years ago. Worth a quick look?`,
+    emailTitle: "Some values in your Vault may be out of date",
+    description: "Houses, savings and pensions change in value. A rough update keeps your estate summary close to the real picture.",
+    actionLabel: "See my estate summary", href: "/estate-summary", dismissLabel: "They're still about right",
+  }));
+  // Cards expiring this month or next (17 Dec 2026): only the month and year are kept, never the card number.
+  const expiring = cardsExpiring(rows, now);
+  if (expiring.length) {
+    const first = expiring[0];
+    const more = expiring.length > 1 ? ` (and ${expiring.length - 1} more)` : "";
+    steps.push(step({
+      key: "card_expiry", category: "Finances", priority: "low",
+      title: `${first.label} expires at the end of ${first.month}${more}. When the new one arrives, update the last four digits?`,
+      emailTitle: "A card in your Vault is due to expire",
+      description: "A replacement card usually has a new number. Keeping the last four digits current helps your family match it to statements.",
+      actionLabel: "Open the card", href: first.href, dismissLabel: "Already updated",
+    }));
+  }
   return steps;
+}
+
+/** Cards whose expiry (MM/YY) is this month or next, soonest first. */
+export function cardsExpiring(rows: VaultFactRow[], now = new Date()) {
+  const thisMonth = now.getUTCFullYear() * 12 + now.getUTCMonth();
+  const due: Array<{ id: string; label: string; month: string; index: number; href: string }> = [];
+  for (const row of rows) {
+    const meta = (row.metadata_json ?? row.metadata ?? {}) as Record<string, unknown>;
+    if (text(row.category_key) !== "cards") continue;
+    const expiry = cleanExpiry(meta.card_expiry);
+    if (!expiry) continue;
+    const [mm, yy] = expiry.split("/").map(Number);
+    const index = (2000 + yy) * 12 + (mm - 1);
+    if (index < thisMonth || index > thisMonth + 1) continue;
+    const kind = cardTypeLabel(resolveCardType({ category_key: row.category_key, metadata: meta }));
+    const name = String(row.title ?? "").trim();
+    const label = name ? `Your ${name} card`.replace(/ card card$/i, " card") : kind ? `Your ${kind.toLowerCase()}` : "A card";
+    const month = new Date(Date.UTC(2000 + yy, mm - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+    due.push({ id: row.id, label, month, index, href: `/finances/cards?${row.kind === "record" ? "record" : "asset"}=${encodeURIComponent(row.id)}` });
+  }
+  return due.sort((a, b) => a.index - b.index);
 }
 
 const RENEWAL_AHEAD_DAYS = { insurance: 30, tenancy: 60 } as const;
