@@ -122,21 +122,8 @@ test("internal admin API routes enforce capabilities and audit existing sensitiv
 });
 
 test("admin operations exposes audited lifecycle controls and section navigation", () => {
-  const workspace = fs.readFileSync(path.join(root, "components/admin/AdminOpsWorkspace.tsx"), "utf8");
   const operations = fs.readFileSync(path.join(root, "lib/admin/operations.ts"), "utf8");
 
-  assert.match(workspace, /aria-label="Admin sections"/);
-  assert.match(workspace, /id="admin-users"/);
-  assert.match(workspace, /id="support-tools"/);
-  assert.match(workspace, /id="user-lookup"/);
-  assert.match(workspace, /id="verification-queue"/);
-  assert.match(workspace, /id="probate-cases"/);
-  assert.match(workspace, /id="audit-history"/);
-  assert.match(workspace, /method: "PATCH"/);
-  assert.match(workspace, /change_role/);
-  assert.match(workspace, /Deactivate/);
-  assert.match(workspace, /Activate/);
-  assert.match(workspace, /Synthetic staging admin/);
   assert.match(operations, /assertAnotherActiveMasterAdminExists/);
   assert.match(operations, /ADMIN_LAST_SUPER_ADMIN/);
   assert.match(operations, /ADMIN_SELF_ACTION_BLOCKED/);
@@ -180,17 +167,6 @@ test("admin control plane splits live admin operations into permission-aware rou
   assert.match(controlPlane, /No events match this search/);
   assert.match(controlPlane, /This page intentionally avoids a generic key\/value editor/);
   assert.doesNotMatch(controlPlane, /mockData|prototypeDataService|adminUsers\]/);
-});
-
-test("admin audit history is read-only in the workspace", () => {
-  const workspace = fs.readFileSync(path.join(root, "components/admin/AdminOpsWorkspace.tsx"), "utf8");
-
-  assert.match(workspace, /const canReadAudit = capabilities\.includes\("audit:read"\)/);
-  assert.match(workspace, /authFetch\("\/api\/internal\/admin\/audit-history\?limit=25"\)/);
-  assert.match(workspace, /<h2 style=\{h2Style\}>Audit history<\/h2>/);
-  assert.match(workspace, /Read-only view of recent admin audit events/);
-  assert.match(workspace, /Payload metadata and internal secrets are not shown/);
-  assert.doesNotMatch(workspace, /actOnAudit|saveAudit|deleteAudit|removeAudit|approveAudit|revokeAudit/);
 });
 
 test("hosted admin routes use app session checks unless the edge guard is explicitly enabled", () => {

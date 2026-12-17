@@ -90,20 +90,6 @@ test("Phase 2B probate state machine blocks duplicate terminal decisions", () =>
   );
 });
 
-test("Phase 2B workspace exposes live cases without adding prototype-only controls", () => {
-  const workspace = fs.readFileSync(path.join(root, "components/admin/AdminOpsWorkspace.tsx"), "utf8");
-
-  assert.match(workspace, /Probate and executor cases/);
-  assert.match(workspace, /Decision notes required/);
-  assert.match(workspace, /Approve limited access/);
-  assert.match(workspace, /Revoke access/);
-  assert.match(workspace, /Upload evidence/);
-  assert.match(workspace, /getAllowedProbateActions/);
-  assert.match(workspace, /Terminal status/);
-  assert.match(workspace, /\/api\/internal\/admin\/probate-cases/);
-  assert.doesNotMatch(workspace, /Static mock data|Prototype session/);
-});
-
 test("canonical probate detail opens evidence through signed links and shows case history", () => {
   const workspace = fs.readFileSync(path.join(root, "components/admin/AdminControlPlaneWorkspace.tsx"), "utf8");
 

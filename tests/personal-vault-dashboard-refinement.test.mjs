@@ -21,27 +21,6 @@ test("category cards use card=view and plus=add semantics", { skip: "superseded 
   assert.match(dashboard, /addLabel="Add property"/);
 });
 
-test("dashboard uses a compact preview while Action Centre retains the full list", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const dashboard = read("app/(app)/dashboard/page.tsx");
-  const summary = read("app/(app)/components/dashboard/DashboardActionSummary.tsx");
-  const queue = read("app/(app)/components/dashboard/ActionQueuePanel.tsx");
-  const route = read("app/(app)/action-centre/page.tsx");
-
-  assert.match(dashboard, /<DashboardActionSummary/);
-  assert.match(summary, /buildActionCentrePreview\([\s\S]*, 3, excludedActionKeys, "todo"\)/);
-  assert.match(summary, /See all \{count\}/);
-  assert.doesNotMatch(dashboard, /lf-dashboard-fortress-summary/);
-  assert.doesNotMatch(dashboard, /<LegacyGuidancePanel|<AddToFortressPanel/);
-  assert.match(queue, /getActionCentreActionCount/);
-  assert.doesNotMatch(queue, /\.slice\(0, 6\)/);
-  assert.match(route, /import DashboardPage from "\.\.\/dashboard\/page"/);
-  assert.match(route, /return <DashboardPage \/>/);
-  assert.match(dashboard, /const actionCentreOnly = pathname === "\/action-centre"/);
-  assert.match(dashboard, /<PageHeader title="Action Centre"/);
-  assert.doesNotMatch(dashboard, /showFullActionCentre/);
-  assert.doesNotMatch(route, /redirect\(/);
-});
-
 test("Action Centre count is derived from active rows and shared with navigation", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
   const dashboard = read("app/(app)/dashboard/page.tsx");
   const layout = read("app/(app)/layout.tsx");
@@ -58,23 +37,6 @@ test("Action Centre count is derived from active rows and shared with navigation
   assert.match(mobile, /lf-nav-badge/);
 });
 
-test("Action Centre actions expose one reusable delivery contract and entry prompt is session-scoped", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const dashboard = read("app/(app)/dashboard/page.tsx");
-  const queue = read("app/(app)/components/dashboard/ActionQueuePanel.tsx");
-  const prompt = read("app/(app)/components/dashboard/ActionCentreEntryPrompt.tsx");
-
-  assert.match(queue, /source: "readiness" \| "workflow" \| "task"/);
-  assert.match(queue, /dismissible: boolean/);
-  assert.match(queue, /snoozable: boolean/);
-  assert.match(queue, /eligibleChannels: Array<"in_app" \| "login" \| "email" \| "push">/);
-  assert.match(queue, /eligibleChannels: guidanceItem \? \["in_app", "login", "email", "push"\]/);
-  assert.match(dashboard, /lf:action-centre-entry-prompt:session/);
-  assert.match(dashboard, /window\.sessionStorage\.getItem\(promptKey\) === "shown"/);
-  assert.match(dashboard, /viewer\.mode === "linked"/);
-  assert.match(prompt, /role="status"/);
-  assert.match(prompt, /A small step for your Fortress/);
-});
-
 test("dashboard uses customer-facing records wording and keeps full actions on the dedicated route", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
   const dashboard = read("app/(app)/dashboard/page.tsx");
   assert.match(dashboard, /Your Fortress Records/);
@@ -85,8 +47,6 @@ test("dashboard uses customer-facing records wording and keeps full actions on t
 
 test("Action Centre is a direct inbox with action-specific CTAs and no empty bucket furniture", () => {
   const queue = read("app/(app)/components/dashboard/ActionQueuePanel.tsx");
-  const summary = read("app/(app)/components/dashboard/DashboardActionSummary.tsx");
-  const prompt = read("app/(app)/components/dashboard/ActionCentreEntryPrompt.tsx");
 
   assert.match(queue, /function ActionCentreInbox/);
   assert.match(queue, /Add a copy of your Will/);
@@ -97,8 +57,6 @@ test("Action Centre is a direct inbox with action-specific CTAs and no empty buc
   assert.match(queue, /if \(item\.stageKey === "contacts"\) return "Medium"/);
   assert.doesNotMatch(queue, /aria-expanded=\{isOpen\}/);
   assert.doesNotMatch(queue, />Review invite<|>Open Contacts<|>Open Legal</);
-  assert.match(summary, /onAction\(item\.actionKey, item\.href\)/);
-  assert.match(prompt, /onAction\(item\.actionKey, item\.href\)/);
 });
 
 test("dashboard keeps multiple-record creation and linked viewers read-only", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {

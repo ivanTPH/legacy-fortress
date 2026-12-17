@@ -6,22 +6,6 @@ import test from "node:test";
 const root = process.cwd();
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
-test("Action Centre uses an inbox row and progressive detail drawer", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const queue = read("app/(app)/components/dashboard/ActionQueuePanel.tsx");
-  const summary = read("app/(app)/components/dashboard/DashboardActionSummary.tsx");
-
-  assert.match(queue, /function ActionCentreInbox/);
-  assert.match(queue, /lf-action-centre-row-summary/);
-  assert.match(queue, /role="dialog"/);
-  assert.match(queue, /What you can do next/);
-  assert.match(queue, /lf:action-centre-read/);
-  assert.match(queue, /Remind me later/);
-  const inbox = queue.slice(queue.indexOf("function ActionCentreInbox"), queue.indexOf("export default memo"));
-  assert.doesNotMatch(inbox, /priorityPill|activeBlockerCount|Recommended actions/);
-  assert.match(summary, /See all \{count\}/);
-  assert.doesNotMatch(summary, /actionable items/);
-});
-
 test("Action Centre rows keep specific customer actions and direct destinations", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
   const queue = read("app/(app)/components/dashboard/ActionQueuePanel.tsx");
 

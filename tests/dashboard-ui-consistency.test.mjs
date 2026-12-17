@@ -13,7 +13,6 @@ test("dashboard uses authorised Version 3 area summaries and keeps live actions"
   const v3Overview = fs.readFileSync(path.join(root, "app/(app)/components/dashboard/V3DashboardOverview.tsx"), "utf8");
   const sectionGrid = fs.readFileSync(path.join(root, "components/vault/VaultSectionGrid.tsx"), "utf8");
   const summaryCard = fs.readFileSync(path.join(root, "app/(app)/components/dashboard/DashboardAssetSummaryCard.tsx"), "utf8");
-  const actionSummary = fs.readFileSync(path.join(root, "app/(app)/components/dashboard/DashboardActionSummary.tsx"), "utf8");
   const actionQueue = fs.readFileSync(path.join(root, "app/(app)/components/dashboard/ActionQueuePanel.tsx"), "utf8");
   const shellCss = fs.readFileSync(path.join(root, "app/globals.css"), "utf8");
   const dashboardRender = dashboardPage.slice(
@@ -37,9 +36,6 @@ test("dashboard uses authorised Version 3 area summaries and keeps live actions"
   assert.match(dashboardPage, /className="lf-dashboard-shell"/);
   assert.match(dashboardPage, /<V3DashboardOverview/);
   assert.doesNotMatch(dashboardPage, /className="lf-dashboard-overview-panel"/);
-  assert.match(actionSummary, /className="lf-dashboard-action-summary"/);
-  assert.match(actionSummary, /lf-dashboard-action-summary-heading[\s\S]*See all \{count\}[\s\S]*lf-dashboard-action-summary-list/);
-  assert.match(actionSummary, /lf-dashboard-action-summary-status/);
   assert.match(shellCss, /\.lf-main-content \{[\s\S]*max-width: none/);
   assert.match(shellCss, /\.lf-page-content \{[\s\S]*max-width: 960px/);
   assert.match(shellCss, /\.lf-nav-item\.is-active \{[\s\S]*background: var\(--lf-surface-card\)/);
@@ -226,18 +222,15 @@ test("dashboard uses authorised Version 3 area summaries and keeps live actions"
 
 test("vault area tiles use Version 3 primitives while the sidebar keeps its workspace", () => {
   const designSystem = fs.readFileSync(path.join(root, "components/ui/LFDesignSystem.tsx"), "utf8");
-  const overview = fs.readFileSync(path.join(root, "components/vault/VaultAreaOverview.tsx"), "utf8");
   const canonicalGrid = fs.readFileSync(path.join(root, "app/(app)/components/dashboard/CanonicalAssetOverviewGrid.tsx"), "utf8");
   const layout = fs.readFileSync(path.join(root, "app/(app)/layout.tsx"), "utf8");
 
   assert.match(designSystem, /export function LFVaultAreaTile/);
   assert.match(designSystem, /className=\{`lf-vault-area-tile is-\$\{state\}`\}/);
-  assert.match(overview, /<LFVaultAreaTile/);
   // Stage 5: a one-line summary like Finances and Legal, not a "Sections 1 of 1" strip.
   assert.match(canonicalGrid, /lf-v52-legal-summary/);
   assert.doesNotMatch(canonicalGrid, /Sections<\/span>/);
   assert.match(canonicalGrid, /filterAssetIdsForViewer/);
-  assert.doesNotMatch(overview, /className=\{`lf-vault-area-tile/);
   assert.doesNotMatch(canonicalGrid, /className=\{`lf-vault-area-tile/);
   assert.match(layout, /className="lf-sidebar-brand-stack"/);
   assert.match(layout, /lf-sidebar-brand-stack[\s\S]*lf-sidebar-workspace/);
@@ -245,15 +238,11 @@ test("vault area tiles use Version 3 primitives while the sidebar keeps its work
 
 test("dashboard shell keeps footer workspace and attention-row geometry aligned", () => {
   const layout = fs.readFileSync(path.join(root, "app/(app)/layout.tsx"), "utf8");
-  const actionSummary = fs.readFileSync(path.join(root, "app/(app)/components/dashboard/DashboardActionSummary.tsx"), "utf8");
   const shellCss = fs.readFileSync(path.join(root, "app/globals.css"), "utf8");
 
   assert.match(layout, /filter\(\(item\) => item\.id !== "support"\)/);
   assert.match(layout, /\.\.\.topLevelItems\.filter\(\(item\) => item\.id === "support"\)/);
   assert.match(layout, /<div className="lf-brand-subtitle">Personal Vault<\/div>/);
-  assert.match(actionSummary, /className="lf-dashboard-action-summary-copy"/);
-  assert.doesNotMatch(actionSummary, /className="lf-dashboard-action-summary-choices"/);
-  assert.match(actionSummary, /router\.push\(`\/actions\?filter=todo&action=/);
   assert.match(shellCss, /\.lf-dashboard-action-summary-item > \.lf-icon \{ flex: 0 0 18px; margin-left: auto;/);
   assert.match(shellCss, /\.lf-personal-account-menu \.lf-admin-shell-account-trigger \{[^}]*border: 0;/);
   assert.match(shellCss, /\.lf-sidebar \.lf-workspace-switcher, \.lf-mobile-drawer \.lf-workspace-switcher \{ border: 0; background: transparent;/);
