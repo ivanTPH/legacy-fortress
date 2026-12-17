@@ -9,6 +9,7 @@ export const DEFAULT_BACK: Record<string, { path: string; label: string }> = {
   "/executor-letters": { path: "/family-pack", label: "Your family pack" },
   "/estate-summary": { path: "/family-pack", label: "Your family pack" },
   "/family-pack": { path: "/dashboard", label: "Home" },
+  "/memories": { path: "/family-pack", label: "Your family pack" },
   "/personal/pets": { path: "/vault/personal", label: "Possessions" },
   "/personal/beneficiaries": { path: "/vault/personal", label: "Possessions" },
   "/personal/contacts": { path: "/vault/personal", label: "Possessions" },

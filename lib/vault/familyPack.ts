@@ -12,6 +12,7 @@ export const FAMILY_PACK_OWNER: FamilyPackItem[] = [
   { key: "estate-summary", href: "/estate-summary", icon: "account_balance_wallet", title: "Estate summary", detail: "What you own and owe, with Excel and CSV downloads" },
   { key: "executor-pack", href: "/account/executor-pack", icon: "print", title: "Executor pack", detail: "A printed summary to keep with your Will" },
   { key: "executor-letters", href: "/executor-letters", icon: "mail", title: "Letters for your executor", detail: "A ready-to-send letter for each bank, pension and insurer" },
+  { key: "memories", href: "/memories", icon: "favorite", title: "Family memories", detail: "Letters, photos, short videos and voice recordings, given after your death" },
   { key: "my-records", href: "/settings/my-records", icon: "picture_as_pdf", title: "All my records", detail: "A complete copy of your Vault as a PDF" },
 ];
 
