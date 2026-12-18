@@ -36,3 +36,20 @@ test("the Gifts area follows Personal access for linked contacts (never wider)",
   assert.equal(mapPathnameToSectionKey("/personal/gifts"), "personal");
   assert.equal(mapPathnameToSectionKey("/giftsx"), null);
 });
+
+test("the sidebar lists the 8 areas in the same order as Home", () => {
+  const manifest = read("config/routeManifest.tsx");
+  const labels = [...manifest.matchAll(/^    label: "([^"]+)",$/gm)].map((match) => match[1]);
+  const order = ["Finances", "Legal", "Property", "Business", "Digital", "Possessions", "Wishes & care", "Gifts & legacies"];
+  assert.deepEqual(labels.filter((label) => order.includes(label)), order);
+  assert.doesNotMatch(manifest, /label: "Funeral & wishes"/);
+});
+
+test("design review pass 2: even grids, one heading style, no duplicate empty-state buttons", () => {
+  const css = read("app/v3-screens.css");
+  assert.match(css, /\.lf-v52-section-grid\[data-count="2"\] \{ grid-template-columns: repeat\(2/);
+  assert.match(css, /\.lf-dashboard-shell > \.lf-family-pack-card, \.lf-dashboard-shell > \.lf-emergency \{ margin: 0; \}/);
+  assert.match(read("app/(app)/finances/page.tsx"), /addTile=\{viewer\.mode === "linked" \? null/);
+  assert.doesNotMatch(read("components/wishes/WishesRecordsWorkspace.tsx"), /<p>\{props\.emptyText\}<\/p>\{readOnly/);
+  assert.doesNotMatch(read("components/sections/SectionWorkspace.tsx"), /Nothing added yet\.<\/p>\{canCreateRecords/);
+});

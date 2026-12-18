@@ -180,7 +180,7 @@ export default function FinancesOverviewPage() {
         : section.key === "cards" && cardsOwed > 0 ? formatOwed(cardsOwed, currency) : null,
       addHref: viewer.mode === "linked" ? undefined : `${section.href}?add=1`,
       updatedAt: section.summary.addedAt,
-    }))} />
+    }))} addTile={viewer.mode === "linked" ? null : { href: "/add", label: "Add to my Vault" }} />
     {!loading && viewer.mode === "linked" && !recordCount ? <p>No finance records are assigned to you.</p> : null}
     <WhoToContact area="finances" />
     </section>;

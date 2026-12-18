@@ -1448,3 +1448,18 @@ span.lf-icon.lf-icon { flex: 0 0 auto; }
 :where(textarea:not([class])) { padding: 10px 12px; }
 /* Inside the shared wrapper the wrapper draws the chevron, so no second one. */
 .lf-v4-select-wrap select { background-image: none; }
+
+/* Design review pass 2 (owner, 18 Dec 2026), from laptop screenshots of the real pages:
+   - two areas sit side by side at half width, not in two thirds of a three-column row (Business, Gifts);
+   - Home cards are spaced only by the page gap (the family pack and emergency cards had their own margins too,
+     so the gap before "In an emergency" was twice the others);
+   - the card headings (family pack, emergency, who to contact) use one size and weight, like the other card titles. */
+@media (min-width: 768px) {
+  .lf-v52-section-grid[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.lf-dashboard-shell > .lf-family-pack-card, .lf-dashboard-shell > .lf-emergency { margin: 0; }
+.lf-family-pack-head h2, .lf-emergency-head h2, .lf-who-contact-head h2 { font-size: 17px; font-weight: 650; line-height: 1.3; }
+/* Help and Settings line up with the menu above: same padding, icon box, gap and text colour (owner, 18 Dec 2026). */
+.lf-sidebar-foot .lf-account-link { display: flex; gap: 12px; min-height: 38px; padding: 6px 10px; color: var(--lf-ink); }
+.lf-sidebar-foot .lf-account-link .lf-nav-icon { display: inline-grid; place-items: center; width: 24px; height: 24px; }
+.lf-sidebar-foot .lf-account-nav { gap: 2px; }
