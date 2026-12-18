@@ -28,7 +28,7 @@ export default function VaultSectionGrid({ sections, addTile }: { sections: Vaul
       const hasRecords = section.count !== null && section.count > 0;
       const hasMoney = hasRecords && Boolean(section.value || section.owed);
       const updated = hasRecords && section.updatedAt ? `Updated ${formatSectionDate(section.updatedAt)}` : null;
-      return <article key={section.key} className="lf-v52-section-tile">
+      return <article key={section.key} className="lf-v52-section-tile" data-long={section.title.length > 16 || undefined}>
         <Link href={section.href} className="lf-v52-section-link" aria-label={`${section.title}, ${section.count === null ? section.description ?? "Open section" : section.count ? `${section.count} record${section.count === 1 ? "" : "s"}` : "No records yet"}`}>
           <IconTile icon={section.icon} size={36} />
           <strong>{section.title}</strong>

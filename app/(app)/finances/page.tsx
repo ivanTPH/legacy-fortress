@@ -163,7 +163,7 @@ export default function FinancesOverviewPage() {
   return <section className="lf-v3-area-page lf-v52-finance-page">
     <PageHeader title="Finances" description={loading ? "Loading records…" : <>{recordCount} record{recordCount === 1 ? "" : "s"} · {totalText}</>}
       action={viewer.mode !== "linked" ? <AddAssetLink href="/add?area=finances" label="Add to Finances" /> : undefined}>
-      <nav className="lf-v52-finance-breadcrumb" aria-label="Breadcrumb"><Link href="/dashboard">Home</Link><Icon name="chevron_right" size={18} /><span aria-current="page">Finances</span></nav>
+      {/* No breadcrumb (design review, 18 Dec 2026): an area page opens like Legal and Possessions; the sidebar shows where you are. */}
       {viewer.mode === "owner" && !loading && recordCount ? <Link className="lf-v3-value-link" href="/estate-summary">See your estate summary</Link> : null}
     </PageHeader>
     {status ? <p role="alert">{status}</p> : null}

@@ -8,6 +8,8 @@ export default function CarsTransportPage() {
       sectionKey="cars_transport"
       categoryKey="records"
       title="Cars & Transport"
+      backHref="/vault/personal"
+      backLabel="Possessions"
       subtitle="Track vehicles, ownership details, finance, insurance, and key transport documentation."
       addLabel="Add transport record"
       noun={["vehicle", "vehicles"]}

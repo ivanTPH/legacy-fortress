@@ -1470,3 +1470,10 @@ span.lf-icon.lf-icon { flex: 0 0 auto; }
 /* Settings → Help reads like the rows above: icon, label, chevron at the far right. */
 .lf-v52-settings-support { justify-content: flex-start; }
 .lf-v52-settings-support > :last-child { margin-left: auto; }
+
+/* Design review pass 4 (owner, 18 Dec 2026): a long tile name ("Loans & mortgages") stays on one line in the
+   four-across grid, a little smaller, rather than wrapping. */
+@media (min-width: 1280px) {
+  .lf-v52-section-grid[data-count="4"] .lf-v52-section-tile[data-long] .lf-v52-section-link strong,
+  .lf-v52-section-grid[data-count="8"] .lf-v52-section-tile[data-long] .lf-v52-section-link strong { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
