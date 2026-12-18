@@ -11,7 +11,7 @@ export const DEFAULT_BACK: Record<string, { path: string; label: string }> = {
   "/family-pack": { path: "/dashboard", label: "Home" },
   "/guides": { path: "/support", label: "Help" },
   "/memories": { path: "/family-pack", label: "Your family pack" },
-  "/personal/pets": { path: "/vault/personal", label: "Possessions" },
+  "/personal/pets": { path: "/funeral-wishes", label: "Funeral & wishes" },
   "/personal/beneficiaries": { path: "/vault/personal", label: "Possessions" },
   "/personal/contacts": { path: "/vault/personal", label: "Possessions" },
   "/personal/social-media": { path: "/vault/personal", label: "Possessions" },

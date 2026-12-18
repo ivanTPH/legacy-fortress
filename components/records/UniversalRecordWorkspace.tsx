@@ -4434,7 +4434,7 @@ export default function UniversalRecordWorkspace({
                     <span style={labelStyle}>Category</span>
                     <select style={inputStyle} value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
                       <option value="all">All categories</option>
-                      {personalPossessionCategories.map((item) => (
+                      {personalPossessionCategories.filter((item) => item.value !== "pets").map((item) => (
                         <option key={item.value} value={item.value}>{item.label}</option>
                       ))}
                     </select>
@@ -4674,7 +4674,7 @@ export default function UniversalRecordWorkspace({
                 value={form.possession_category}
                 onChange={(event) => setForm((prev) => ({ ...prev, possession_category: event.target.value, possession_subtype: "" }))}
               >
-                {personalPossessionCategories.map((item) => (
+                {personalPossessionCategories.filter((item) => item.value !== "pets").map((item) => (
                   <option key={item.value} value={item.value}>
                     {item.label}
                   </option>

@@ -1,3 +1,4 @@
+import { normalizeLegacyFinanceCategory } from "./financeCategory.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchCanonicalAssets } from "../assets/fetchCanonicalAssets";
 import type { DashboardAssetRow } from "./summary";
@@ -91,10 +92,3 @@ export function mapLegacyFinanceRecordsToDashboardRows(rows: FinanceRecordRow[])
   }));
 }
 
-function normalizeLegacyFinanceCategory(value: unknown) {
-  const normalized = String(value ?? "").trim().toLowerCase().replace(/[_\s]+/g, "-");
-  if (normalized === "investment") return "investments";
-  if (normalized === "pension") return "pensions";
-  if (normalized === "debt" || normalized === "loans-liabilities") return "debts";
-  return normalized || "finances";
-}

@@ -16,6 +16,7 @@ import {
   type EstateLine,
 } from "../../../lib/vault/estateSummary";
 import { buildCsv, buildXlsx, downloadFile, XLSX_MIME } from "../../../lib/vault/spreadsheet";
+import { loadEstateRows } from "../../../lib/vault/estateRows";
 import { buildIhtCheck, NIL_RATE_BAND, PENSIONS_COUNT_FROM } from "../../../lib/vault/ihtCheck";
 import type { DashboardAssetRow } from "../../../lib/dashboard/summary";
 
@@ -24,7 +25,6 @@ import type { DashboardAssetRow } from "../../../lib/dashboard/summary";
  * things and mortgages taken off. Owner only, read from their own rows; Excel and CSV are made on this device.
  * An estimate for planning: not a valuation, and not financial or tax advice.
  */
-const SELECT = "id,section_key,category_key,status,archived_at,deleted_at,created_at,updated_at,title,provider_name,provider_key,value_minor,currency_code,metadata_json";
 
 function valuedOnText(line: EstateLine) {
   if (!line.valuedOn) return null;
@@ -43,10 +43,10 @@ export default function EstateSummaryPage() {
     const owner = viewer.sessionUserId;
     if (viewer.mode !== "owner" || !owner) return;
     let active = true;
-    void supabase.from("assets").select(SELECT).eq("owner_user_id", owner).is("deleted_at", null).limit(3000).then(({ data, error: loadError }) => {
+    void loadEstateRows(supabase, owner).then(({ rows: loaded, error: loadError }) => {
       if (!active) return;
       if (loadError) { setError("We couldn't load your records just now. Please try again."); setRows([]); return; }
-      setRows(((data ?? []) as unknown) as Array<DashboardAssetRow & { id: string }>);
+      setRows(loaded);
     });
     return () => { active = false; };
   }, [viewer.mode, viewer.sessionUserId]);

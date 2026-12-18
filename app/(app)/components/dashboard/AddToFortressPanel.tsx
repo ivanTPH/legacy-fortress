@@ -13,7 +13,7 @@ type AddArea = { key: string; title: string; description: string; icon: string; 
 
 const ADD_AREAS: AddArea[] = [
   { key: "finances", title: "Finances", description: "Bank accounts, pensions, investments, insurance, debts", icon: "account_balance_wallet", choices: FINANCE_RECORD_CHOICES },
-  { key: "legal", title: "Legal", description: "Wills, powers of attorney, trusts, funeral wishes", icon: "gavel", choices: [
+  { key: "legal", title: "Legal", description: "Wills, powers of attorney, trusts", icon: "gavel", choices: [
     { label: "Will", description: "Record that it exists and add the document when ready.", href: "/legal/wills?add=1", icon: "history_edu" },
     { label: "Capacity arrangement", description: "Record a power of attorney or related arrangement.", href: "/legal/power-of-attorney?add=1", icon: "shield_person" },
     { label: "Important document", description: "Add a document to the appropriate workspace.", href: "/property/documents?add=1", icon: "description" },
@@ -29,10 +29,16 @@ const ADD_AREAS: AddArea[] = [
   { key: "digital", title: "Digital", description: "Email, social media, subscriptions, devices", icon: "devices", choices: [
     { label: "Digital account", description: "Email, cloud or online services. Do not store passwords.", href: "/vault/digital/records?add=1&digitalType=__other", icon: "devices" },
   ] },
-  { key: "possessions", title: "Possessions", description: "Vehicles, pets, jewellery, art, other items", icon: "inventory_2", choices: [
+  // Funeral & wishes has its own area, as on Home (owner, 18 Dec 2026): pets live here now, not in Possessions.
+  { key: "funeral-wishes", title: "Funeral & wishes", description: "Funeral wishes and plan, personal wishes, charity gifts, pets", icon: "local_florist", choices: [
+    { label: "Funeral wishes", description: "Burial or cremation, music, readings and who to invite.", href: "/legal/funeral-wishes?add=1", icon: "local_florist" },
+    { label: "Funeral plan", description: "The provider, plan number and what it covers.", href: "/funeral-wishes/funeral-plan?add=1", icon: "receipt_long" },
+    { label: "Personal wish", description: "Guidance or instructions for the people you leave behind.", href: "/personal/wishes?add=1", icon: "edit_note" },
+    { label: "Gift to charity", description: "A charity you'd like to remember.", href: "/personal/charity-gifts?add=1", icon: "volunteer_activism" },
     { label: "Pet", description: "Who looks after them, their vet, and how they like to be cared for.", href: "/personal/pets?add=1", icon: "pets" },
+  ] },
+  { key: "possessions", title: "Possessions", description: "Vehicles, jewellery, art and other items", icon: "inventory_2", choices: [
     { label: "Meaningful possession", description: "Jewellery, watches, collections, art or heirlooms.", href: "/vault/personal/records?add=1&possessionCategory=other", icon: "inventory_2" },
-    { label: "Wish or instruction", description: "Personal guidance, funeral wishes or pet-care notes.", href: "/personal/wishes?add=1", icon: "edit_note" },
   ] },
 ];
 
