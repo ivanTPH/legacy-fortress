@@ -1,18 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { renderFreePlanNotice, NOTICE_DAYS } from "../lib/billing/freePlanNotice.ts";
+import { NOTICE_DAYS } from "../lib/billing/freePlanNotice.ts";
 
 const sql = readFileSync("supabase/migrations/20261208190000_free_plan_notice_period.sql", "utf8");
 
-test("free plan notice: 30 days, content-free email, plain dates (8 Dec 2026)", () => {
+test("the free-plan-ends notice is retired; the 30-day notice remains for stopped payments (18 Dec 2026)", async () => {
   assert.equal(NOTICE_DAYS, 30);
-  const message = renderFreePlanNotice("https://test.mylegacyfortress.com/", "2027-01-07T18:00:00.000Z");
-  assert.match(message.text, /until 7 January 2027/);
-  assert.match(message.text, /https:\/\/test\.mylegacyfortress\.com\/account\/billing/);
-  assert.match(message.text, /stays safe/);
-  const withoutPrices = (message.text + message.html).replaceAll("£4.95", "").replaceAll("£49.50", "");
-  assert.doesNotMatch(withoutPrices, /record|£/i, "no names, records or values (only the plan prices)");
+  const notice = await import("../lib/billing/freePlanNotice.ts");
+  assert.equal(notice.startFreePlanNotice, undefined);
+  assert.equal(notice.renderFreePlanNotice, undefined);
+  const route = readFileSync("app/api/internal/admin/plan-notice/route.ts", "utf8");
+  assert.match(route, /there is no notice to send\.", 410\)/);
+  assert.doesNotMatch(route, /freePlanNotice/);
 });
 
 test("read-only after the notice: database enforced, owner-only, deletes and help requests allowed", () => {

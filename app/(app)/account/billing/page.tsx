@@ -85,12 +85,15 @@ function BillingPageContent() {
             {partnerPremium ? null : <button type="button" className="lf-sg-secondary" disabled={Boolean(busy) || !status?.canManage} onClick={() => void manage()}>{busy === "manage" ? "Opening…" : "Manage subscription"}</button>}
             {partnerPremium ? null : <p className="lf-billing-muted">Change card, switch between monthly and yearly, see invoices or cancel.</p>}
           </> : <>
-            <div className="lf-billing-plan"><strong>Free – helping someone else</strong></div>
+            <div className="lf-billing-plan"><strong>Free</strong></div>
             <ul className="lf-billing-list">
-              <li>See and help with the records someone has shared with you, as their executor, attorney or trusted person</li>
+              {status?.freeAllowance === 0
+                ? <li>Your vault starts with Premium: {PRICE_LABELS.month}, or {PRICE_LABELS.year} – starting with 14 days free</li>
+                : <li>Your own vault: {status?.freeAllowance ?? 10} records and invitations in total, up to 2 of each kind of record. Executors and attorneys don’t count</li>}
+              <li>See and help with the records someone has shared with you, as their executor, attorney or trusted person – always free</li>
               <li>ID checks, two-step sign-in and an audit trail</li>
-              <li>Your own vault needs a subscription: {PRICE_LABELS.month}, or {PRICE_LABELS.year} – starting with 14 days free</li>
-              <li>Anything you saved before stays yours to see; adding more needs a subscription</li>
+              {status?.freeAllowance === 0 ? null : <li>Premium has no limit: {PRICE_LABELS.month}, or {PRICE_LABELS.year} – starting with 14 days free</li>}
+              <li>Anything you saved stays yours to see</li>
             </ul>
           </>}
         </div>
