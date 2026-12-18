@@ -1240,13 +1240,27 @@ export async function loadVerificationQueue(client: AnySupabaseClient) {
   );
   const priorityByActionKey = new Map(blockingItems.map((item) => [item.actionKey, item.priority]));
 
-  const identityQueueRes = await client
-    .from("identity_verification_requests")
-    .select("id,user_id,verification_purpose,status,requested_identity_level,achieved_identity_level,provider_key,manual_review_required,submitted_at,verified_at,created_at,updated_at,assigned_reviewer_user_id,last_reason_code")
-    .in("status", ["started", "document_required", "document_processing", "camera_required", "comparison_processing", "review_required", "failed", "expired", "verified"])
-    // Newest first and bounded: the queue must not grow with every request ever made.
-    .order("created_at", { ascending: false })
-    .limit(200);
+  // Owner report (18 Dec 2026): an email said "1 ID check waiting" but the list showed nothing. The list loaded only
+  // the newest 200 checks of any kind, and release checks on TEST make many, so an older waiting check fell off.
+  // Checks that need someone (review or a retry) are now always loaded, however old; the newest 200 fill the rest.
+  const IDENTITY_SELECT = "id,user_id,verification_purpose,status,requested_identity_level,achieved_identity_level,provider_key,manual_review_required,submitted_at,verified_at,created_at,updated_at,assigned_reviewer_user_id,last_reason_code";
+  const [identityWaitingRes, identityRecentRes] = await Promise.all([
+    client.from("identity_verification_requests").select(IDENTITY_SELECT)
+      .in("status", ["review_required", "failed", "expired"])
+      .order("created_at", { ascending: false })
+      .limit(1000),
+    client.from("identity_verification_requests").select(IDENTITY_SELECT)
+      .in("status", ["started", "document_required", "document_processing", "camera_required", "comparison_processing", "review_required", "failed", "expired", "verified"])
+      // Newest first and bounded: the queue must not grow with every request ever made.
+      .order("created_at", { ascending: false })
+      .limit(200),
+  ]);
+  const identityQueueRes = identityWaitingRes.error ? identityRecentRes : identityRecentRes.error ? identityWaitingRes : {
+    error: null,
+    data: [...new Map([...((identityWaitingRes.data ?? []) as Array<Record<string, unknown>>), ...((identityRecentRes.data ?? []) as Array<Record<string, unknown>>)]
+      .map((row) => [String(row.id ?? ""), row])).values()]
+      .sort((left, right) => String(right.created_at ?? "").localeCompare(String(left.created_at ?? ""))),
+  };
   if (!identityQueueRes.error) {
     const identityRows = (identityQueueRes.data ?? []) as Array<Record<string, unknown>>;
     const identityRequestIds = identityRows.map((row) => String(row.id ?? "")).filter(Boolean);

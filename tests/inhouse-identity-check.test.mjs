@@ -73,7 +73,9 @@ test("every identity event the service writes is allowed by the database", () =>
 
 test("the identity queue stays bounded and looks rows up in small batches", () => {
   const ops = read("lib/admin/operations.ts");
-  const queue = ops.slice(ops.indexOf('.from("identity_verification_requests")\n    .select("id,user_id,verification_purpose'));
+  // Since 18 Dec 2026: waiting checks always load (up to 1,000), plus the newest 200 of everything else.
+  const queue = ops.slice(ops.indexOf('const IDENTITY_SELECT = "id,user_id,verification_purpose'));
+  assert.match(queue, /\.limit\(1000\)/);
   assert.match(queue, /\.limit\(200\)/);
   assert.match(queue, /index \+= 50/);
   assert.doesNotMatch(queue.slice(0, 3000), /\.in\("request_id", identityRequestIds\)/);
