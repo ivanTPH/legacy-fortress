@@ -513,7 +513,10 @@ test("desktop: layout check on all three logins (Chrome and Safari engine)", asy
       await page.goto(`${BASE_URL}${path}`, { waitUntil: "domcontentloaded" }).catch(() => null);
       await page.getByText(/^(Checking admin access|Checking organisation access|Loading commercial register|Loading…)$/).first().waitFor({ state: "hidden", timeout: 20_000 }).catch(() => null);
       await page.locator(".lf-workspace-outline").first().waitFor({ state: "hidden", timeout: 20_000 }).catch(() => null);
-      await page.waitForTimeout(2000);
+      // Wait for the real page, not the loading shell (18 Dec 2026: the laptop pictures showed only the grey loading boxes).
+      await page.locator(".lf-shell-loading, [aria-label='Checking session']").first().waitFor({ state: "hidden", timeout: 30_000 }).catch(() => null);
+      await page.locator("main h1, main h2").first().waitFor({ state: "visible", timeout: 20_000 }).catch(() => null);
+      await page.waitForTimeout(2500);
       await check(path);
       for (const tabName of tabs[path] ?? []) {
         const tab = page.getByRole("tab", { name: tabName }).or(page.getByRole("link", { name: tabName })).first();
@@ -528,7 +531,7 @@ test("desktop: layout check on all three logins (Chrome and Safari engine)", asy
   const adminPaths = ["/admin", "/admin/inbox", "/admin/reports", "/admin/requests", "/admin/users", `/admin/users/${encodeURIComponent(users[2].id)}`, "/admin/offers", "/admin/invitations", "/admin/access", "/admin/support",
     "/admin/probate", "/admin/verification", "/admin/authorities", "/admin/organisations", `/admin/organisations/${organisationId}`, "/admin/licences", "/admin/partner-branding", "/admin/audit", "/admin/system-health", "/admin/admin-users", "/admin/roles", "/admin/settings"];
   const partnerPaths = ["/enterprise", "/enterprise?tab=users", "/enterprise?tab=invitations", "/enterprise?tab=registration-links", "/enterprise?tab=campaigns", "/enterprise?tab=reports", `/enterprise/organisations/${organisationId}`];
-  const vaultPaths = ["/dashboard", "/finances", "/property", "/legal", "/legal/power-of-attorney", "/funeral-wishes", "/business", "/personal", "/cars-transport", "/people-access?view=people", "/people-access?view=shared", "/people-access?view=after",
+  const vaultPaths = ["/dashboard", "/finances", "/property", "/legal", "/legal/power-of-attorney", "/funeral-wishes", "/gifts", "/personal/gifts", "/business", "/personal", "/cars-transport", "/people-access?view=people", "/people-access?view=shared", "/people-access?view=after",
     "/notifications", "/profile", "/settings", "/account/security", "/account/billing", "/account/recently-deleted", "/account/executor-pack", "/executor-letters", "/estate-summary", "/family-pack", "/memories", "/account/terms", "/identity/verify", "/help"];
   for (const engine of engines) {
     for (const viewport of engine.widths) {
