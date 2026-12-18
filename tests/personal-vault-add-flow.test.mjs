@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -5,7 +6,7 @@ import path from "node:path";
 
 const root = process.cwd();
 const addPanel = fs.readFileSync(path.join(root, "app/(app)/components/dashboard/AddToFortressPanel.tsx"), "utf8");
-const dashboard = fs.readFileSync(path.join(root, "app/(app)/dashboard/page.tsx"), "utf8");
+const dashboard = screenSource("app/(app)/dashboard/page.tsx");
 const addPage = fs.readFileSync(path.join(root, "app/(app)/add-to-fortress/page.tsx"), "utf8");
 const contacts = fs.readFileSync(path.join(root, "components/contacts/ContactsNetworkWorkspace.tsx"), "utf8");
 

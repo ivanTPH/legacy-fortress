@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -35,7 +36,7 @@ test("social media: offer a selfie or a photo from the library when there is no 
   assert.match(prompt, /Choose from photos/);
   assert.match(prompt, /Not now/);
   assert.match(prompt, /json && !json\.avatarUrl \? "ask" : "hidden"/);
-  assert.match(read("components/records/UniversalRecordWorkspace.tsx"), /<AddPhotoPrompt show=\{viewer\.mode !== "linked" && \(isSocialMedia \|\| isCanonicalDigital\)/);
+  assert.match(screenSource("components/records/UniversalRecordWorkspace.tsx"), /<AddPhotoPrompt show=\{viewer\.mode !== "linked" && \(isSocialMedia \|\| isCanonicalDigital\)/);
 });
 
 test("photos show on People and Vault access, initials otherwise", () => {

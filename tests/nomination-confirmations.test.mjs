@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -49,7 +50,7 @@ test("free plan: 6 means every record; people, to-dos, help and restores are not
 });
 
 test("possessions: a photo of the item is asked for, previewed, and used as its icon and on its page", () => {
-  const ui = read("components/records/UniversalRecordWorkspace.tsx");
+  const ui = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(ui, /label="Photo of the item"/);
   assert.match(ui, /showPreviews/);
   assert.match(ui, /isPossessions && previewUrl && !thumbFailed \?[\s\S]{0,200}lf-possession-thumb/);

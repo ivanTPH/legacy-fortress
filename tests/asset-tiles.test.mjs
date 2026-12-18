@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -26,21 +27,21 @@ test("order and stars are kept in the owner's preferences, ids only", () => {
 });
 
 test("tile markup: owner-only tools, delete asks first, detail header shows the bank's name", () => {
-  const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
+  const source = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(source, /const canArrange = viewer\.mode !== "linked" && row\.status === "active"/);
   assert.match(source, /onClick=\{\(\) => \{ setTileMenuFor\(null\); void deleteRecord\(row\.id\); \}\}/);
   assert.match(source, /<h1>\{isBankCategory \? \(String\(selectedRecord\.provider_name/);
 });
 
 test("tile menu: Edit opens on the list, Add document opens the file picker; empty star is quiet", () => {
-  const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
+  const source = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(source, /onClick=\{\(\) => \{ setTileMenuFor\(null\); startEdit\(row\); \}\}><Icon name="edit"/);
   assert.match(source, /className="lf-asset-tile-menu-file"><Icon name="note_add" size=\{20\} \/> Add document<input type="file"/);
   assert.match(readFileSync("app/globals.css", "utf8"), /\.lf-asset-tile-star \{ color: var\(--lf-text-secondary\) !important; opacity: \.55; \}/);
 });
 
 test("banks header: round + on phones, summary card with total, saved message fades", () => {
-  const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
+  const source = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(source, /bank: \["account", "accounts"\]/);
   assert.match(source, /className=\{`lf-v52-category-add\$\{useTiles \? " lf-round-add" : ""\}`\}/);
   assert.match(source, /window\.setTimeout\(\(\) => setStatus\(""\), 4000\)/);
@@ -51,7 +52,7 @@ test("a bottom tab closes the open menu (Home did nothing when already on Home)"
 });
 
 test("bank account page: one page, sections open in place, saving returns to the top of the summary", () => {
-  const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
+  const source = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(source, /<BankNumbers accountNumber=/);
   for (const key of ["documents", "cards", "payments", "people", "history"]) assert.match(source, new RegExp(`bankSection\\("${key}"`), key);
   assert.match(source, /aria-expanded=\{bankOpen === key\}/);
@@ -62,7 +63,7 @@ test("bank account page: one page, sections open in place, saving returns to the
 });
 
 test("cards and the one-page summary apply to every asset type (9 Dec 2026)", () => {
-  const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
+  const source = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(source, /const useTiles = !isTrustedContacts;/);
   assert.match(source, /part === "people" && peopleRequested && bankOpen === null/);
   assert.match(source, /const bankView = useTiles && detailMode \? "summary" : null/);
@@ -71,7 +72,7 @@ test("cards and the one-page summary apply to every asset type (9 Dec 2026)", ()
 });
 
 test("the People section stays open after Save, then add a person tidies the address", () => {
-  assert.match(readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8"), /useEffect\(\(\) => \{ if \(addPersonRequested\) setBankOpen\("people"\); \}, \[addPersonRequested\]\);/);
+  assert.match(screenSource("components/records/UniversalRecordWorkspace.tsx"), /useEffect\(\(\) => \{ if \(addPersonRequested\) setBankOpen\("people"\); \}, \[addPersonRequested\]\);/);
 });
 
 test("documents and linked people use the ⋯ button, not a More actions link", () => {
@@ -80,7 +81,7 @@ test("documents and linked people use the ⋯ button, not a More actions link", 
 });
 
 test("cross-links stay visible in the new cards and summary (owner, 9 Dec 2026)", () => {
-  const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
+  const source = screenSource("components/records/UniversalRecordWorkspace.tsx");
   // Loan card and loan page say which property it is secured on, linking back to it.
   assert.match(source, /categoryKey === "debts" \? `on \$\{linked\}`/);
   assert.match(source, /categoryKey === "debts" \? <SecuredOnRow metadata=/);
@@ -94,7 +95,7 @@ test("cross-links stay visible in the new cards and summary (owner, 9 Dec 2026)"
 });
 
 test("inside a record, adding uses the round black + (owner, 11 Dec 2026)", () => {
-  const source = readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
+  const source = screenSource("components/records/UniversalRecordWorkspace.tsx");
   const ui = readFileSync("components/ui/LFDesignSystem.tsx", "utf8");
   assert.match(ui, /if \(round\) return <label className="lf-section-round-add" title="Add document">/);
   assert.match(source, /<AddDocumentControl round accept=/);

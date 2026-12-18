@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -7,7 +8,7 @@ import { buildGuidanceItems } from "../lib/readiness/guidance.ts";
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
 test("To do and prompts count Wills with the Legal page's own rule, across new and older records", () => {
-  const page = read("app/(app)/dashboard/page.tsx");
+  const page = screenSource("app/(app)/dashboard/page.tsx");
   assert.match(page, /\[\.\.\.assetRows, \.\.\.recordSearchRows\]/);
   assert.match(page, /assetMatchesLegalCategory\(row, "wills"\)/);
   assert.match(page, /assetMatchesLegalCategory\(row, "power-of-attorney"\)/);

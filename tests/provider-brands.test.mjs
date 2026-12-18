@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -47,7 +48,7 @@ test("brand changes: a short note for providers that changed name, shown small o
   assert.match(brandChangeNote("Halifax Reward current account"), /now Lloyds/);
   assert.match(brandChangeNote("Prudential pension"), /M&G/);
   assert.equal(brandChangeNote("Barclays"), null);
-  const record = readFileSync(new URL("../components/records/UniversalRecordWorkspace.tsx", import.meta.url), "utf8");
+  const record = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(record, /lf-v52-record-brand-change/);
   const pack = readFileSync(new URL("../app/(app)/account/executor-pack/page.tsx", import.meta.url), "utf8");
   assert.match(pack, /lf-pack-brand-note/);
@@ -79,7 +80,7 @@ test("digital accounts: social media, subscriptions, email, cloud and wallets sh
   const keys = DIGITAL_BRANDS.map((b) => b.key);
   assert.equal(new Set(keys).size, keys.length, "no duplicate keys");
   for (const brand of DIGITAL_BRANDS) assert.ok(existsSync(new URL(`../public${brand.logo}`, import.meta.url)), brand.logo);
-  const record = readFileSync(new URL("../components/records/UniversalRecordWorkspace.tsx", import.meta.url), "utf8");
+  const record = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(record, /DIGITAL_BRAND_CATEGORIES = new Set\(\["digital", "social-media", "subscriptions"\]\)/);
   assert.match(record, /findDigitalBrand\(/);
 });
@@ -98,7 +99,7 @@ test("everyday services: bills, loyalty and business tools match only on clear n
   const { findServiceBrand } = await import("../lib/assets/digitalBrands.mjs");
   assert.equal(findServiceBrand("Sales ledger"), null, "business records never match digital names");
   assert.equal(findServiceBrand("British Gas account")?.key, "british-gas");
-  const record = readFileSync(new URL("../components/records/UniversalRecordWorkspace.tsx", import.meta.url), "utf8");
+  const record = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(record, /SERVICE_BRAND_CATEGORIES = new Set\(\["property", "business", "records"\]\)/);
   const keys = EVERYDAY_BRANDS.map((b) => b.key);
   assert.equal(new Set(keys).size, keys.length, "no duplicate keys across lists");

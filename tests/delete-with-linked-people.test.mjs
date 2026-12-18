@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -13,7 +14,7 @@ test("records with people linked can be deleted; owner re-roles or keeps each pe
   assert.match(migration, /SECURITY INVOKER/);
   assert.doesNotMatch(migration, /SECURITY DEFINER|GRANT |CREATE POLICY|DROP POLICY|DISABLE ROW LEVEL/);
   assert.match(migration, /provenance can't be edited by hand/);
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /const decisions = await linkedPeopleDeleteDialog\(/);
   assert.match(workspace, /saveRecordLinkedPerson\(supabase, \{ ownerUserId: user\.id, recordType: decision\.targetRecordType, recordId: decision\.targetRecordId, existingPersonId: decision\.personId/);
   const dialog = read("components/ui/linkedPeopleDeleteDialog.tsx");
@@ -44,7 +45,7 @@ test("short role list with Family or friend; no executors on loans/cards/payment
   const config = read("lib/linkedPeople/recordLinkedPeople.ts");
   assert.match(config, /roles: \["Joint borrower", "Guarantor", "Other"\]/);
   assert.match(config, /roles: \["Additional cardholder", "Joint account holder", "Other"\]/);
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /showsNamedPeople \? namedPeople\[row\.id\] \|\| "" : row\.summary/);
   assert.match(workspace, /return `\$\{isWill \? "Executors" : "Attorneys"\}: /);
   assert.match(read("components/records/LinkedPeopleSection.tsx"), /onPeopleChanged\(links\.map/);

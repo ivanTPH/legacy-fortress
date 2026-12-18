@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,7 +11,7 @@ function read(relativePath) {
 }
 
 test("trusts use the document-form family without financial summaries", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   const legalCategories = read("lib/legalCategories.ts");
 
   assert.match(workspace, /type AssetFormFamily = "document" \| "financial" \| "asset"/);
@@ -22,7 +23,7 @@ test("trusts use the document-form family without financial summaries", { skip: 
 });
 
 test("trusts expose bounded document and jurisdiction dropdowns with safe other persistence", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   [
     "Trust deed",
@@ -55,7 +56,7 @@ test("trusts expose bounded document and jurisdiction dropdowns with safe other 
 });
 
 test("trust first row is name type upload and removes duplicate generic fields", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   const css = read("app/globals.css");
 
   assert.match(workspace, /<div className="lf-trust-title-upload-row">[\s\S]*Document name \(required\)[\s\S]*Document type \(required\)[\s\S]*<InlineDocumentUploadField/);
@@ -71,7 +72,7 @@ test("trust first row is name type upload and removes duplicate generic fields",
 });
 
 test("trust upload is restricted to document-led file types and uses shared upload UI", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /TRUST_DOCUMENT_UPLOAD_ACCEPT/);
   assert.match(workspace, /TRUST_DOCUMENT_UPLOAD_MIME_TYPES/);
@@ -82,7 +83,7 @@ test("trust upload is restricted to document-led file types and uses shared uplo
 });
 
 test("trust related people are repeatable and role-bounded", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   const legalCategories = read("lib/legalCategories.ts");
 
   ["Trustee", "Settlor", "Beneficiary", "Protector", "Solicitor", "Adviser", "Accountant", "Other"].forEach((label) => {

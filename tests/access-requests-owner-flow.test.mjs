@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -8,7 +9,7 @@ const root = process.cwd();
 test("access requests separate owner permissions from invited-person evidence escalation", () => {
   const workspace = fs.readFileSync(path.join(root, "components/access-requests/AccessRequestsWorkspace.tsx"), "utf8");
   const css = fs.readFileSync(path.join(root, "app/globals.css"), "utf8");
-  const dashboardPage = fs.readFileSync(path.join(root, "app/(app)/dashboard/page.tsx"), "utf8");
+  const dashboardPage = screenSource("app/(app)/dashboard/page.tsx");
   const deathCertificatePage = fs.readFileSync(path.join(root, "app/(app)/legal/death-certificate/page.tsx"), "utf8");
 
   assert.match(workspace, /Access Requests/);

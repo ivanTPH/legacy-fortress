@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import fs from "node:fs";
 import assert from "node:assert/strict";
@@ -82,7 +83,7 @@ test("executors and attorneys are decided in the Inbox, using the record page's 
 test("the Inbox badge and 'N need you' use one rule: must-do items, not suggestions or Later", async () => {
   const { readFileSync } = await import("node:fs");
   const panel = readFileSync(new URL("../app/(app)/components/dashboard/ActionQueuePanel.tsx", import.meta.url), "utf8");
-  const page = readFileSync(new URL("../app/(app)/dashboard/page.tsx", import.meta.url), "utf8");
+  const page = screenSource("app/(app)/dashboard/page.tsx");
   assert.match(panel, /const needs = entries\.filter\(\(entry\) => entry\.kind === "needs" && !entry\.suggested\)/);
   assert.match(panel, /publishNeedsYouCountForCurrentUser\(needs\)/);
   assert.match(panel, /later\.has\(`action:\$\{row\.actionKey\}`\)/);
@@ -101,7 +102,7 @@ test("the executors panel never sits on Loading for ever", () => {
 test("a routine sign-in refresh doesn't close what's open in the Inbox", () => {
   const layout = read("app/(app)/layout.tsx");
   assert.match(layout, /setViewerAccess\(\(current\) => sameViewerAccess\(current, nextViewer\) \? current : nextViewer\)/);
-  const page = read("app/(app)/dashboard/page.tsx");
+  const page = screenSource("app/(app)/dashboard/page.tsx");
   assert.match(page, /\{loading && !loadedOnce \? <div className="lf-todo-loading"/);
 });
 
@@ -150,7 +151,7 @@ test("delete (bin): updates and own reminders only, with Undo; suggestions can't
   // Still only removable entries are deleted; the rest get a plain reason instead of a dead button (19 Nov 2026).
   assert.match(panel, /const removable = pickedEntries\.filter\(\(entry\) => entry\.remove\)/);
   assert.match(panel, /}, 6500\)\);/, "a reminder is only deleted after the Undo window");
-  const page = read("app/(app)/dashboard/page.tsx");
+  const page = screenSource("app/(app)/dashboard/page.tsx");
   const del = page.slice(page.indexOf("const deleteDashboardTask"), page.indexOf("const handleAction"));
   assert.match(del, /viewer\.mode !== "owner"/);
   assert.match(del, /\.eq\("owner_user_id", ownerId\)/);
@@ -181,7 +182,7 @@ test("waiting invitations are handled in place with shared actions (owner, 16 No
 });
 
 test("deleting a record asks once and returns to the list (owner report 17 Nov 2026)", () => {
-  const source = fs.readFileSync(path.join(process.cwd(), "components/records/UniversalRecordWorkspace.tsx"), "utf8");
+  const source = screenSource("components/records/UniversalRecordWorkspace.tsx");
   const body = source.slice(source.indexOf("async function deleteRecord("), source.indexOf("async function uploadAttachment("));
   assert.match(body, /Recently deleted for 30 days/, "deleting says where to restore it (owner approved 30 days, 18 Nov 2026)");
   assert.match(body, /binRecord\(supabase, user\.id, recordId\)/);

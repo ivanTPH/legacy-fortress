@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -7,7 +8,7 @@ const root = process.cwd();
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 test("Personal Vault presents one action system and persistent creation destinations", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const dashboard = read("app/(app)/dashboard/page.tsx");
+  const dashboard = screenSource("app/(app)/dashboard/page.tsx");
   const manifest = read("config/routeManifest.tsx");
   const actionQueue = read("app/(app)/components/dashboard/ActionQueuePanel.tsx");
   const addPage = read("app/(app)/add-to-fortress/page.tsx");
@@ -24,7 +25,7 @@ test("Personal Vault presents one action system and persistent creation destinat
 });
 
 test("category summaries separate opening a category from adding another record", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const dashboard = read("app/(app)/dashboard/page.tsx");
+  const dashboard = screenSource("app/(app)/dashboard/page.tsx");
   const summaryCard = read("app/(app)/components/dashboard/DashboardAssetSummaryCard.tsx");
 
   assert.match(summaryCard, /addHref\?: string/);
@@ -37,7 +38,7 @@ test("category summaries separate opening a category from adding another record"
 });
 
 test("multiple records remain a count-based snapshot rather than a single-record slot", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const dashboard = read("app/(app)/dashboard/page.tsx");
+  const dashboard = screenSource("app/(app)/dashboard/page.tsx");
   const createAsset = read("lib/assets/createAsset.ts");
 
   assert.match(dashboard, /value=\{String\(propertyRecordCount\)\}/);

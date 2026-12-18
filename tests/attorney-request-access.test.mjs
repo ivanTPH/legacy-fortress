@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -42,7 +43,7 @@ test("every record a linked person opens is logged; only the owner (and the revi
   const sql = read("supabase/migrations/20261202140000_attorney_request_access.sql");
   assert.match(sql, /CREATE POLICY linked_record_views_owner_select ON public\.linked_record_views\s+FOR SELECT TO authenticated USING \(owner_user_id = auth\.uid\(\)\)/);
   assert.match(sql, /g\.linked_user_id = auth\.uid\(\) AND g\.activation_status = 'active'\s+AND COALESCE\(g\.permissions_override -> \(p_kind \|\| '_ids'\), '\[\]'::jsonb\) \? p_record_id::text/);
-  assert.match(read("components/records/UniversalRecordWorkspace.tsx"), /supabase\.rpc\("lf_log_linked_view"/);
+  assert.match(screenSource("components/records/UniversalRecordWorkspace.tsx"), /supabase\.rpc\("lf_log_linked_view"/);
   assert.match(read("components/people-access/VaultAccessWorkspace.tsx"), /What \{name\} has opened/);
   assert.match(read("lib/admin/legalAuthorities.ts"), /from\("linked_record_views"\)\.select\("owner_user_id,viewer_user_id,viewed_at"\)/);
 });

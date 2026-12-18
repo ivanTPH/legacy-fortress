@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -14,7 +15,7 @@ test("back links (accountant feedback, 15 Dec 2026): no menu item is its own par
   assert.match(layout, /possessions: \{ path: "\/vault\/personal", label: "Possessions" \}/, "only known places are accepted");
   assert.match(layout, /if \(cameFrom\) \{ router\.push\(cameFrom\.path\); return; \}/);
   assert.match(read("components/wishes/WishesRecordsWorkspace.tsx"), /\?record=\$\{encodeURIComponent\(row\.id\)\}\$\{fromSuffix\}/);
-  assert.match(read("app/(app)/dashboard/page.tsx"), /title: "Funeral & wishes", icon: "local_florist", href: "\/funeral-wishes"/);
+  assert.match(screenSource("app/(app)/dashboard/page.tsx"), /title: "Funeral & wishes", icon: "local_florist", href: "\/funeral-wishes"/);
 });
 
 test("Admin › Account requests: review to see, manage to change, a reason for every step, audited", () => {

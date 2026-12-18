@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -20,7 +21,7 @@ test("direct debits: payee icons, where to add a missing payee, monthly cost", (
 });
 
 test("direct debits: amounts are outgoings, never counted in value; paid-from lists only the owner's accounts", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /const payee = form\.payment_payee\.trim\(\);[\s\S]{0,600}valueMajor: "0"/);
   assert.match(workspace, /row\.category_key === "bank"\)\.map/);
   assert.match(workspace, /isLegacyCreditCard\(row as/);
@@ -50,12 +51,12 @@ test("executor pack lists payments with what should happen, never the reference"
 });
 
 test("a payment's page shows what it costs, not a 'value', and names people linked to this payment", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /isDirectDebits \? \(\n\s+\/\/ A payment is an outgoing/);
   assert.match(read("lib/linkedPeople/recordLinkedPeople.ts"), /"People linked to this payment"/);
   assert.match(read("app/v3-screens.css"), /\.lf-v52-payment-hint a \{/);
 });
 
 test("the direct debits page header shows the monthly cost, not £0.00", () => {
-  assert.match(read("components/records/UniversalRecordWorkspace.tsx"), /isDirectDebits \? directDebitMonthlyHeader\(records\)/);
+  assert.match(screenSource("components/records/UniversalRecordWorkspace.tsx"), /isDirectDebits \? directDebitMonthlyHeader\(records\)/);
 });

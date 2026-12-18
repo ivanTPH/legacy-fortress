@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -85,7 +86,7 @@ test("explicit Vault and Admin destinations remain independent during sign-in", 
 });
 
 test("Dashboard session redirects retain the Vault return path", () => {
-  const page = fs.readFileSync(new URL("../app/(app)/dashboard/page.tsx", import.meta.url), "utf8");
+  const page = screenSource("app/(app)/dashboard/page.tsx");
   assert.doesNotMatch(page, /router\.replace\(["']\/sign-in["']\)/);
   assert.match(page, /router\.replace\(buildProtectedSignInRedirect\("\/dashboard"\)\)/);
 });

@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -13,7 +14,7 @@ test("social media profiles ask for the profile link and username, not a value o
   }
   assert.match(fields, /if \(field\.showWhen\.notEquals !== undefined\) return current !== field\.showWhen\.notEquals;/);
   assert.match(read("lib/assets/createAsset.ts"), /if \(!jurisdiction && assetType !== "social_media"\)/);
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /social_profile_url: isSocialProfile \? form\.social_profile_url\.trim\(\) \|\| null : null/);
   assert.match(workspace, /const hasRecordedValue = !isSocialProfileRow/);
   assert.match(workspace, /digitalTypeLabel\(canonicalDigitalAsset\?\.digital_asset_type\) \|\| "Digital record"/);

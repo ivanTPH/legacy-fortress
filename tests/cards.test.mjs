@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -13,7 +14,7 @@ test("cards: never a full card number; last four digits and expiry only", () => 
   assert.equal(cleanLast4("4111111111111111"), "", "a long number is not kept");
   assert.equal(cleanExpiry("03/2028"), "03/28");
   assert.equal(cleanExpiry("13/28"), "");
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /some\(looksLikeFullCardNumber\)/);
   assert.match(workspace, /card_last4: cleanLast4\(form\.card_last4\) \|\| null/);
   assert.doesNotMatch(workspace, /card_cvv|card_pin|card_number:/);
@@ -33,7 +34,7 @@ test("cards: credit cards saved in Debts show in Cards and leave Debts; debit ca
   assert.equal(isLegacyCreditCard(legacy), true);
   assert.equal(resolveCardType(legacy), "credit_card");
   assert.equal(isLegacyCreditCard({ category_key: "debts", metadata: { debt_type: "mortgage" } }), false);
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /\.in\("category_key", readsLegacyCards \? \[categoryKey, "debts"\] : \[categoryKey\]\)/);
   assert.match(workspace, /filter\(\(option: \{ value: string \}\) => option\.value !== "credit_card"\)/);
   assert.match(workspace, /form\.card_type === "debit_card" && !form\.card_bank_id/);
@@ -56,7 +57,7 @@ test("executor pack: cards say what they are and what to do, never the membershi
 });
 
 test("cards in 'Paid from' say which card, so they are not mistaken for the account", () => {
-  assert.match(read("components/records/UniversalRecordWorkspace.tsx"), /\$\{last4 \? ` ending \$\{last4\}` : ""\}\)`/);
+  assert.match(screenSource("components/records/UniversalRecordWorkspace.tsx"), /\$\{last4 \? ` ending \$\{last4\}` : ""\}\)`/);
 });
 
 test("a card's people panel says 'this card', not 'this investment'", () => {

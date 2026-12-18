@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -112,7 +113,7 @@ test("a statement asks before adding, the owner checks the details, and the stat
   assert.match(findings, /This looks like a new bank account/);
   assert.match(findings, /Do you want to add it to your Vault\?/);
   assert.match(findings, /stageBankPrefill\(account\.prefill, state\.documentId\)/);
-  const workspace = fs.readFileSync(new URL("../components/records/UniversalRecordWorkspace.tsx", import.meta.url), "utf8");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /Check these details are correct/);
   assert.match(workspace, /Confirm and add to Vault/);
   assert.match(workspace, /moveDocumentToAsset\(supabase, \{ documentId: statementPrefill\.documentId, ownerUserId: user\.id, targetAssetId: recordId \}\)/);

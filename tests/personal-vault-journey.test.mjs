@@ -1,8 +1,9 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const dashboard = await readFile(new URL("../app/(app)/dashboard/page.tsx", import.meta.url), "utf8");
+const dashboard = screenSource("app/(app)/dashboard/page.tsx");
 const actionQueue = await readFile(new URL("../app/(app)/components/dashboard/ActionQueuePanel.tsx", import.meta.url), "utf8");
 const preferences = await readFile(new URL("../lib/vaultPreferences.ts", import.meta.url), "utf8");
 

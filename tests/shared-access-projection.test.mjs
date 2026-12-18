@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
@@ -18,7 +19,7 @@ test("scope projection keeps all eligible finance records, including pensions", 
 test("shared access uses one canonical explicit-id editor from both directions", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
   const contacts = fs.readFileSync(path.join(root, "components/contacts/ContactsNetworkWorkspace.tsx"), "utf8");
   const sharing = fs.readFileSync(path.join(root, "components/access/AccessSharingWorkspace.tsx"), "utf8");
-  const recordWorkspace = fs.readFileSync(path.join(root, "components/records/UniversalRecordWorkspace.tsx"), "utf8");
+  const recordWorkspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(contacts, /loadPeopleScopeResourcesForOwner/);
   assert.match(contacts, /Select all current/);
   assert.match(contacts, /New records are not shared automatically/);

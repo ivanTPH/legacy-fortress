@@ -1,8 +1,9 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const workspaceSource = readFileSync(new URL("../components/records/UniversalRecordWorkspace.tsx", import.meta.url), "utf8");
+const workspaceSource = screenSource("components/records/UniversalRecordWorkspace.tsx");
 const integritySource = readFileSync(new URL("../lib/assets/categoryTypeIntegrity.mjs", import.meta.url), "utf8");
 
 test("investment and pension type fields use dropdowns, not free text", () => {

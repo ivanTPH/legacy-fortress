@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -23,7 +24,7 @@ test("wills define executor linked-contact labels and default role", () => {
 });
 
 test("legal document forms support multiple linked contact rows", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /legal_contacts: LegalContactFormRow\[\]/);
   assert.match(workspace, /function addLegalContactRow\(\)/);
@@ -37,7 +38,7 @@ test("legal document forms support multiple linked contact rows", { skip: "super
 });
 
 test("legal save path persists every non-empty linked contact through canonical contact links", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /normalizeLegalContactRows/);
   assert.match(workspace, /if \(!name && !email && !phone\) return null/);
@@ -52,7 +53,7 @@ test("legal save path persists every non-empty linked contact through canonical 
 });
 
 test("wills use a tailored form instead of generic document fields", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /const isWillsWorkspace = sectionKey === "legal" && categoryKey === "wills"/);
   assert.match(workspace, /Add your will documents and contacts here/);
@@ -83,7 +84,7 @@ test("wills upload control uses one compact upload affordance", () => {
 });
 
 test("wills document uploads fall back to legacy record attachments when no asset context exists", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /function createLegacyRecordAttachment/);
   assert.match(workspace, /users\/\$\{userId\}\/records\/\$\{recordId\}\/\$\{folder\}/);

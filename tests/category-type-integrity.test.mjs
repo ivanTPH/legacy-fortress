@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -244,7 +245,7 @@ test("ISAs live under Investments; Banks no longer offers Cash ISA for new accou
 });
 
 test("mortgages can add the property they're on, and phone fields don't zoom (28 Nov 2026)", () => {
-  const workspace = readFileSync(new URL("../components/records/UniversalRecordWorkspace.tsx", import.meta.url), "utf8");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /value: NEW_PROPERTY, label: "Add a new property"/);
   assert.match(workspace, /categorySlug: "property",[\s\S]{0,400}property_address: address/);
   assert.match(workspace, /\(financeDraft\.metadata as Record<string, unknown>\)\.debt_property_id = ref/);

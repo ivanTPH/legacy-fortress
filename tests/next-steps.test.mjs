@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import fs from "node:fs";
 import assert from "node:assert/strict";
@@ -89,7 +90,7 @@ test("email wording never names anyone, and each line appears once", () => {
 
 test("one rule everywhere: the Inbox and the email both build from buildNextSteps (the bell was folded into the Inbox)", () => {
   const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
-  assert.match(read("app/(app)/dashboard/page.tsx"), /buildNextSteps\(vaultFacts, preferences\)/);
+  assert.match(screenSource("app/(app)/dashboard/page.tsx"), /buildNextSteps\(vaultFacts, preferences\)/);
   assert.ok(!fs.existsSync(new URL("../components/notifications/NotificationBell.tsx", import.meta.url)));
   assert.match(read("lib/summaryEmail/service.ts"), /emailLines\(buildNextSteps\(facts/);
   assert.match(read("app/api/next-steps/route.ts"), /loadVaultFacts\(access\.admin, access\.user\.id\)/);
