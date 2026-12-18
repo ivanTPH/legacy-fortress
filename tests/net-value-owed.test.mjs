@@ -33,7 +33,7 @@ test("Finances, record lists and record pages show owed amounts as owed", () => 
   const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /const isOwedRow = /);
   assert.match(workspace, /isOwedRow \? "Amount owed" : "Value"/);
-  assert.match(read("components/vault/VaultSectionGrid.tsx"), /className="lf-amount-owed"/);
+  assert.match(read("components/vault/VaultSectionGrid.tsx"), /className="lf-v52-section-owed lf-amount-owed"/);
 });
 
 test("executor pack prints debts as owed", () => {

@@ -23,8 +23,21 @@ test("pets live under Funeral & wishes, not Possessions", () => {
 });
 
 test("Home areas fill whole rows; family pack and emergency boxes are the same height", () => {
-  assert.match(read("components/vault/VaultSectionGrid.tsx"), /data-count=\{sections\.length\}/);
+  const grid = read("components/vault/VaultSectionGrid.tsx");
+  assert.match(grid, /const withAdd = Boolean\(addTile\) && sections\.length % 2 === 1;/, "an Add tile completes an odd row");
+  assert.match(grid, /data-count=\{sections\.length \+ \(withAdd \? 1 : 0\)\}/);
+  assert.match(grid, /<strong>\{section\.value\}<\/strong> held/, "the figure first, on its own line");
+  assert.match(grid, /\[hasMoney \? countLabel\(section\) : null, updated\]\.filter\(Boolean\)\.join\(" · "\)/, "then one quiet line");
+  assert.match(read("app/(app)/components/dashboard/V3DashboardOverview.tsx"), /addTile=\{canAddRecords \? \{ href: "\/add", label: "Add to my Vault" \} : null\}/);
   const css = read("app/v3-screens.css");
-  assert.match(css, /\.lf-v52-section-grid\[data-count="7"\] > :nth-child\(-n \+ 4\) \{ grid-column: span 3; \}/);
-  assert.match(css, /\.lf-family-pack-card li > a, \.lf-emergency li > a \{ flex: 1 1 auto;/);
+  assert.match(css, /\.lf-v52-section-grid\[data-count="8"\] \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); \}/);
+  assert.doesNotMatch(css, /data-count="7"\] > :last-child \{ grid-column: 1 \/ -1; \}/, "no stretched lone tile");
+  assert.match(css, /\.lf-family-pack-card li a > span\.lf-icon, \.lf-emergency li a > span\.lf-icon \{ display: inline-block; flex: none; \}/, "icons don't squeeze the text");
+  assert.match(css, /\.lf-family-pack-card li:nth-child\(n \+ 4\):nth-last-child\(-n \+ 2\) \{ grid-column: span 3; \}/, "5 items: 3 + 2, rows filled");
+});
+
+test("Admin ID checks: a waiting check always shows, however old (owner report 18 Dec 2026)", () => {
+  const ops = read("lib/admin/operations.ts");
+  assert.match(ops, /\.in\("status", \["review_required", "failed", "expired"\]\)\n\s+\.order\("created_at", \{ ascending: false \}\)\n\s+\.limit\(1000\)/);
+  assert.match(ops, /new Map\(\[\.\.\.\(\(identityWaitingRes\.data/);
 });

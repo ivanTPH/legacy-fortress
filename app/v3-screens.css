@@ -1368,23 +1368,35 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 @media (max-width: 640px) { .lf-guides-body { padding-left: 16px; } }
 @media (prefers-reduced-motion: reduce) { .lf-guides-head { transition: none; } }
 
-/* Home areas fill whole rows (owner, 18 Dec 2026): with 7 areas a 3-across grid left one tile on its own.
-   Wide screens: 7 = 4 + 3, 4 = 4 across, 5 = 3 + 2, 8 = 4 + 4, by spanning a 12-column grid.
-   Two-across screens: an odd last tile takes the full row. */
-@media (min-width: 1400px) {
-  .lf-v52-section-grid[data-count="4"], .lf-v52-section-grid[data-count="5"], .lf-v52-section-grid[data-count="7"], .lf-v52-section-grid[data-count="8"] { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-  .lf-v52-section-grid[data-count="4"] > *, .lf-v52-section-grid[data-count="8"] > *, .lf-v52-section-grid[data-count="7"] > :nth-child(-n + 4) { grid-column: span 3; }
-  .lf-v52-section-grid[data-count="7"] > :nth-child(n + 5), .lf-v52-section-grid[data-count="5"] > :nth-child(-n + 3) { grid-column: span 4; }
-  .lf-v52-section-grid[data-count="5"] > :nth-child(n + 4) { grid-column: span 6; }
+/* Home areas fill whole rows (owner, 18 Dec 2026). With the "Add to my Vault" tile there are 8: 4 + 4 on a wide
+   screen, 2 across below that, so no tile sits on its own and nothing is stretched across the page. */
+@media (min-width: 1280px) {
+  .lf-v52-section-grid[data-count="4"], .lf-v52-section-grid[data-count="8"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-@media (min-width: 1200px) and (max-width: 1399px) {
-  .lf-v52-section-grid[data-count="4"] > :last-child, .lf-v52-section-grid[data-count="7"] > :last-child { grid-column: 1 / -1; }
+@media (min-width: 768px) and (max-width: 1279px) {
+  .lf-v52-section-grid[data-count="4"], .lf-v52-section-grid[data-count="6"], .lf-v52-section-grid[data-count="8"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (min-width: 360px) and (max-width: 1199px) {
-  .lf-v52-section-grid[data-count="3"] > :last-child, .lf-v52-section-grid[data-count="5"] > :last-child, .lf-v52-section-grid[data-count="7"] > :last-child { grid-column: 1 / -1; }
-}
+/* Tile text: the figure first, then one quiet line (owner, 18 Dec 2026: "cluttered"). */
+.lf-v52-section-money { display: flex; flex-wrap: wrap; column-gap: 14px; row-gap: 2px; }
+.lf-v52-section-held, .lf-v52-section-owed { white-space: nowrap; color: var(--lf-text-secondary); }
+.lf-v52-section-held strong { color: var(--lf-text); }
+.lf-v52-section-owed strong { color: inherit; }
+.lf-v52-section-tile.is-add { background: transparent; border: 1px dashed var(--lf-border-dashed, #D9CFC8); }
+.lf-v52-section-tile.is-add .lf-v52-section-meta { border-top-style: dashed; }
+.lf-v52-section-add-icon { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--lf-border, #E7DED6); background: var(--lf-surface-card, #fff); }
 
-/* Family pack and In an emergency: every box the same height (owner, 18 Dec 2026). */
-.lf-family-pack-card ul, .lf-emergency ul { align-items: stretch; }
+/* Family pack and In an emergency: every box the same height, in whole rows (owner, 18 Dec 2026).
+   The icons are spans too, so they must not stretch like the text beside them. */
+.lf-family-pack-card ul, .lf-emergency ul { align-items: stretch; grid-template-columns: minmax(0, 1fr); }
 .lf-family-pack-card li, .lf-emergency li { display: flex; }
 .lf-family-pack-card li > a, .lf-emergency li > a { flex: 1 1 auto; min-height: 64px; }
+.lf-family-pack-card li a > span.lf-icon, .lf-emergency li a > span.lf-icon { display: inline-block; flex: none; }
+@media (min-width: 600px) { .lf-emergency ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Five family pack items: 3 + 2 on a laptop (each row filled), 5 across on a wide screen. */
+@media (min-width: 768px) and (max-width: 1439px) {
+  .lf-family-pack-card ul { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .lf-family-pack-card li { grid-column: span 2; }
+  .lf-family-pack-card li:nth-child(n + 4):nth-last-child(-n + 2) { grid-column: span 3; }
+}
+@media (min-width: 1280px) { .lf-emergency ul { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1440px) { .lf-family-pack-card ul { grid-template-columns: repeat(5, minmax(0, 1fr)); } }

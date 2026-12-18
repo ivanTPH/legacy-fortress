@@ -62,7 +62,7 @@ export default function V3DashboardOverview({ loading, areas, recordCount, peopl
         key: area.href, title: area.title, icon: area.icon, href: area.href,
         count: loading ? null : area.count, value: area.value, owed: area.owed, updatedAt: area.updatedAt,
         description: "Loading records…", addHref: canAddRecords ? `/add?area=${area.title.toLowerCase()}` : undefined,
-      }))} />
+      }))} addTile={canAddRecords ? { href: "/add", label: "Add to my Vault" } : null} />
     </section>
     {readinessFooter}
   </div>;
