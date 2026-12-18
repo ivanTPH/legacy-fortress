@@ -59,3 +59,12 @@ test("design review pass 3: page titles share one left edge; Settings Help reads
   assert.match(css, /\.lf-v52-settings-page, \.lf-pa-page \{ margin-inline: 0; \}/);
   assert.match(css, /\.lf-v52-settings-support > :last-child \{ margin-left: auto; \}/);
 });
+
+test("design review pass 4: area pages open the same way; Employment counts; long tile names stay on one line", () => {
+  assert.doesNotMatch(read("app/(app)/finances/page.tsx"), /lf-v52-finance-breadcrumb/);
+  assert.match(read("components/records/UniversalRecordWorkspace.tsx"), /categoryParentHref === "\/dashboard" \? null : <Link/);
+  assert.match(read("app/(app)/cars-transport/page.tsx"), /backHref="\/vault\/personal"/);
+  assert.match(read("app/(app)/business/page.tsx"), /count: employmentCount/);
+  assert.match(read("components/vault/VaultSectionGrid.tsx"), /data-long=\{section\.title\.length > 16/);
+  assert.match(read("lib/vault/familyPack.ts"), /title: "Memories"/);
+});

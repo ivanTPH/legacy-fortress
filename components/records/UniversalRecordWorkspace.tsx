@@ -4191,7 +4191,8 @@ export default function UniversalRecordWorkspace({
   return (
     <section id={sectionId} className="lf-v52-record-workspace" style={{ display: "grid", gap: 14 }}>
       {!selectedWorkspaceRecordId ? <div className="lf-v52-category-heading">
-        <Link href={categoryParentHref} className="lf-v52-record-page-back"><Icon name="chevron_left" size={20} /> {sectionKey === "finances" ? "Finances" : sectionKey === "legal" ? "Legal" : sectionKey === "personal" ? "Possessions" : "Home"}</Link>
+        {/* An area that opens straight on its list (Property) has no back link, like every other area page (18 Dec 2026). */}
+        {categoryParentHref === "/dashboard" ? null : <Link href={categoryParentHref} className="lf-v52-record-page-back"><Icon name="chevron_left" size={20} /> {sectionKey === "finances" ? "Finances" : sectionKey === "legal" ? "Legal" : sectionKey === "personal" ? "Possessions" : "Home"}</Link>}
         <div className="lf-v52-category-title-row"><h1 ref={existingRecordsHeadingRef} tabIndex={-1}>{title.replace(/^Legal · /, "").replace(/^Finances · Bank accounts$/, "Banks").replace(/^Property · Assets$/, "Property")}</h1>
           {canCreateRecords ? <button ref={addRecordButtonRef} type="button" className={`lf-v52-category-add${useTiles ? " lf-round-add" : ""}`} onClick={startCreate} aria-label={addLabel} aria-expanded={isCreatingRecord} aria-controls={createFormRegionId}><Icon name="add" size={20} /> <span className={useTiles ? "lf-add-label-wide" : undefined}>{isWillsWorkspace ? "Add a Will" : addLabel}</span></button> : null}
         </div>
