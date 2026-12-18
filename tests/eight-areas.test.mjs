@@ -53,3 +53,9 @@ test("design review pass 2: even grids, one heading style, no duplicate empty-st
   assert.doesNotMatch(read("components/wishes/WishesRecordsWorkspace.tsx"), /<p>\{props\.emptyText\}<\/p>\{readOnly/);
   assert.doesNotMatch(read("components/sections/SectionWorkspace.tsx"), /Nothing added yet\.<\/p>\{canCreateRecords/);
 });
+
+test("design review pass 3: page titles share one left edge; Settings Help reads like a row", () => {
+  const css = read("app/v3-screens.css");
+  assert.match(css, /\.lf-v52-settings-page, \.lf-pa-page \{ margin-inline: 0; \}/);
+  assert.match(css, /\.lf-v52-settings-support > :last-child \{ margin-left: auto; \}/);
+});

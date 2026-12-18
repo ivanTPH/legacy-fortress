@@ -1463,3 +1463,10 @@ span.lf-icon.lf-icon { flex: 0 0 auto; }
 .lf-sidebar-foot .lf-account-link { display: flex; gap: 12px; min-height: 38px; padding: 6px 10px; color: var(--lf-ink); }
 .lf-sidebar-foot .lf-account-link .lf-nav-icon { display: inline-grid; place-items: center; width: 24px; height: 24px; }
 .lf-sidebar-foot .lf-account-nav { gap: 2px; }
+
+/* Design review pass 3 (owner, 18 Dec 2026): every page title starts at the same left edge. Settings and People were
+   centred narrow columns, so their titles jumped right of every other page; they keep their width but sit on the left. */
+.lf-v52-settings-page, .lf-pa-page { margin-inline: 0; }
+/* Settings → Help reads like the rows above: icon, label, chevron at the far right. */
+.lf-v52-settings-support { justify-content: flex-start; }
+.lf-v52-settings-support > :last-child { margin-left: auto; }
