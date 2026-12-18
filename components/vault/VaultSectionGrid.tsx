@@ -17,7 +17,8 @@ export type VaultSectionTile = {
 };
 
 export default function VaultSectionGrid({ sections }: { sections: VaultSectionTile[] }) {
-  return <div className="lf-v52-section-grid" aria-label="Vault sections">
+  // data-count lets the layout fill whole rows, so a lone tile never sits on its own (owner, 18 Dec 2026).
+  return <div className="lf-v52-section-grid" data-count={sections.length} aria-label="Vault sections">
     {sections.map((section) => <article key={section.key} className="lf-v52-section-tile">
       <Link href={section.href} className="lf-v52-section-link" aria-label={`${section.title}, ${section.count === null ? section.description ?? "Open section" : section.count ? `${section.count} record${section.count === 1 ? "" : "s"}` : "No records yet"}`}>
         <IconTile icon={section.icon} size={36} />

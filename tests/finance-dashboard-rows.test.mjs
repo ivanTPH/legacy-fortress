@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const financeRowsSource = readFileSync(new URL("../lib/dashboard/financeRows.ts", import.meta.url), "utf8");
+// The category names moved to their own file (18 Dec 2026) so the summary email can use them too.
+const financeRowsSource = readFileSync(new URL("../lib/dashboard/financeRows.ts", import.meta.url), "utf8") + readFileSync(new URL("../lib/dashboard/financeCategory.ts", import.meta.url), "utf8");
 const dashboardSource = screenSource("app/(app)/dashboard/page.tsx");
 const financesSource = readFileSync(new URL("../app/(app)/finances/page.tsx", import.meta.url), "utf8");
 

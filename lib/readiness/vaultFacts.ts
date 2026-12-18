@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { VaultFacts, VaultFactRow } from "./nextSteps.ts";
+import { normalizeLegacyFinanceCategory } from "../dashboard/financeCategory.ts";
 
 /**
  * Loads what the next-steps rule needs about one person's Vault (4 Nov 2026). Used by the app (through
@@ -26,7 +27,8 @@ export async function loadVaultFacts(client: SupabaseClient, ownerUserId: string
   const assetRows = rows<AssetRow>(assets);
   const vaultRows: VaultFactRow[] = [
     ...assetRows.map((row) => ({ ...row, kind: "asset" as const, status: row.status === "archived" ? "archived" as const : "active" as const })),
-    ...rows<RecordRow>(records).map((row) => ({ ...row, kind: "record" as const, deleted_at: null, metadata_json: row.metadata, status: row.status === "archived" ? "archived" as const : "active" as const })),
+    // Older finance records use older category names; name them as Home does so the estate figures match (18 Dec 2026).
+    ...rows<RecordRow>(records).map((row) => ({ ...row, category_key: row.section_key === "finances" ? normalizeLegacyFinanceCategory(row.category_key) : row.category_key, kind: "record" as const, deleted_at: null, metadata_json: row.metadata, status: row.status === "archived" ? "archived" as const : "active" as const })),
   ];
   const willAssetIds = new Set(assetRows.filter((row) => /will/i.test(`${row.category_key ?? ""} ${row.title ?? ""}`)).map((row) => row.id));
   const willDocumentCount = rows<{ asset_id: string | null; file_name: string | null; display_title: string | null; document_type: string | null }>(documents)

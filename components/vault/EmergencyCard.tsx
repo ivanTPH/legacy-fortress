@@ -9,10 +9,10 @@ import Icon from "../ui/Icon";
  * only links to the owner's own areas; nothing new is stored.
  */
 const LINKS = [
-  { href: "/identity-documents", icon: "badge", title: "Passport and ID", detail: "Copies of your passport, driving licence and other ID" },
-  { href: "/finances/bank", icon: "credit_card_off", title: "Lost or stolen cards", detail: "Your banks, account details and who to call" },
-  { href: "/finances/insurance", icon: "health_and_safety", title: "Insurance", detail: "Travel, home and car policies, and claim numbers" },
-  { href: "/contacts?view=people&group=family", icon: "contact_emergency", title: "Emergency contacts", detail: "Family and the people to call first" },
+  { href: "/identity-documents", icon: "badge", title: "Passport and ID", detail: "Copies of your passport and licence" },
+  { href: "/finances/bank", icon: "credit_card_off", title: "Lost or stolen cards", detail: "Your banks and who to call" },
+  { href: "/finances/insurance", icon: "health_and_safety", title: "Insurance", detail: "Policies and claim numbers" },
+  { href: "/contacts?view=people&group=family", icon: "contact_emergency", title: "Emergency contacts", detail: "The people to call first" },
 ] as const;
 
 export default function EmergencyCard() {

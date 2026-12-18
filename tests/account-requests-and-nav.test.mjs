@@ -5,12 +5,13 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("back links (accountant feedback, 15 Dec 2026): no menu item is its own parent; Pets goes back to Possessions", () => {
+test("back links (accountant feedback, 15 Dec 2026): no menu item is its own parent; Pets goes back to Funeral & wishes (18 Dec 2026)", () => {
   const manifest = read("config/routeManifest.tsx");
   for (const match of manifest.matchAll(/path: "([^"]+)",[\s\S]*?children: \[([\s\S]*?)\n    \]/g)) {
     for (const child of match[2].matchAll(/path: "([^"]+)"/g)) assert.notEqual(child[1], match[1], `${match[1]} lists itself as a child`);
   }
-  assert.match(read("app/(app)/vault/personal/page.tsx"), /href: "\/personal\/pets\?from=possessions"/);
+  assert.doesNotMatch(read("app/(app)/vault/personal/page.tsx"), /\/personal\/pets/, "pets moved to Funeral & wishes");
+  assert.match(read("lib/navigation/defaultBack.ts"), /"\/personal\/pets": \{ path: "\/funeral-wishes", label: "Funeral & wishes" \}/);
   const layout = read("app/(app)/layout.tsx");
   assert.match(layout, /possessions: \{ path: "\/vault\/personal", label: "Possessions" \}/, "only known places are accepted");
   assert.match(layout, /if \(cameFrom\) \{ router\.push\(cameFrom\.path\); return; \}/);
@@ -39,7 +40,7 @@ import { existsSync } from "node:fs";
 test("back links: pages reached from Settings or Possessions go back there, and every target is a real page", () => {
   assert.equal(DEFAULT_BACK["/executor-letters"].path, "/family-pack");
   assert.equal(DEFAULT_BACK["/account/executor-pack"].path, "/family-pack");
-  assert.equal(DEFAULT_BACK["/personal/pets"].path, "/vault/personal");
+  assert.equal(DEFAULT_BACK["/personal/pets"].path, "/funeral-wishes"); // pets moved to Funeral & wishes, 18 Dec 2026
   assert.equal(DEFAULT_BACK["/vault/legal"].path, "/legal");
   for (const [page, back] of Object.entries(DEFAULT_BACK)) {
     assert.ok(existsSync(new URL(`../app/(app)${page}/page.tsx`, import.meta.url)), `page ${page}`);
