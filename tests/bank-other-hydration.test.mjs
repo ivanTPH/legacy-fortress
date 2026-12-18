@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -8,7 +9,7 @@ import {
   normalizeCanonicalBankMetadata,
 } from "../lib/assets/bankAsset.ts";
 
-const workspaceSource = readFileSync(new URL("../components/records/UniversalRecordWorkspace.tsx", import.meta.url), "utf8");
+const workspaceSource = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
 test("saved bank nickname stays distinct from provider while read-only identifiers stay masked", () => {
   const account = normalizeBankAssetRow({

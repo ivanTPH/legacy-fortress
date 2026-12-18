@@ -1,9 +1,10 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import fs from "node:fs";
 import assert from "node:assert/strict";
 
 test("Next steps live only in To do, not on Home (owner, 10 Nov 2026: on Home they repeated the To do button)", () => {
-  const home = fs.readFileSync("app/(app)/dashboard/page.tsx", "utf8");
+  const home = screenSource("app/(app)/dashboard/page.tsx");
   assert.doesNotMatch(home, /nextSteps=/);
   const overview = fs.readFileSync("app/(app)/components/dashboard/V3DashboardOverview.tsx", "utf8");
   assert.doesNotMatch(overview, /Your next steps|lf-v3-next-steps/);

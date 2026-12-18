@@ -1,9 +1,10 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
-const dashboard = read("app/(app)/dashboard/page.tsx");
+const dashboard = screenSource("app/(app)/dashboard/page.tsx");
 const finances = read("app/(app)/finances/page.tsx");
 const card = read("app/(app)/components/dashboard/DashboardAssetSummaryCard.tsx");
 const chooser = read("lib/vault/addRecordTypes.ts");
@@ -44,5 +45,5 @@ test("session prompt action is excluded from dashboard preview without changing 
 test("bank account number is enrichment, not a creation prerequisite", () => {
   const fields = read("lib/assets/fieldDictionary.ts");
   assert.match(fields, /key: "account_number"[\s\S]*required: false/);
-  assert.match(read("components/records/UniversalRecordWorkspace.tsx"), /validateAssetFormValues\(BANK_FORM_CONFIG/);
+  assert.match(screenSource("components/records/UniversalRecordWorkspace.tsx"), /validateAssetFormValues\(BANK_FORM_CONFIG/);
 });

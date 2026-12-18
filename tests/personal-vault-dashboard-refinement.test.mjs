@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -8,7 +9,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 test("category cards use card=view and plus=add semantics", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
   const card = read("app/(app)/components/dashboard/DashboardAssetSummaryCard.tsx");
-  const dashboard = read("app/(app)/dashboard/page.tsx");
+  const dashboard = screenSource("app/(app)/dashboard/page.tsx");
 
   assert.match(card, /role="group"/);
   assert.match(card, /aria-label=\{`Open \$\{title\}`\}/);
@@ -22,7 +23,7 @@ test("category cards use card=view and plus=add semantics", { skip: "superseded 
 });
 
 test("Action Centre count is derived from active rows and shared with navigation", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const dashboard = read("app/(app)/dashboard/page.tsx");
+  const dashboard = screenSource("app/(app)/dashboard/page.tsx");
   const layout = read("app/(app)/layout.tsx");
   const sidebar = read("app/(app)/components/navigation/SidebarPrimary.tsx");
   const mobile = read("app/(app)/components/navigation/MobileNavTree.tsx");
@@ -38,7 +39,7 @@ test("Action Centre count is derived from active rows and shared with navigation
 });
 
 test("dashboard uses customer-facing records wording and keeps full actions on the dedicated route", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const dashboard = read("app/(app)/dashboard/page.tsx");
+  const dashboard = screenSource("app/(app)/dashboard/page.tsx");
   assert.match(dashboard, /Your Fortress Records/);
   assert.doesNotMatch(dashboard, /Your Fortress at a glance/);
   assert.match(dashboard, /if \(actionCentreOnly\) \{/);
@@ -60,7 +61,7 @@ test("Action Centre is a direct inbox with action-specific CTAs and no empty buc
 });
 
 test("dashboard keeps multiple-record creation and linked viewers read-only", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const dashboard = read("app/(app)/dashboard/page.tsx");
+  const dashboard = screenSource("app/(app)/dashboard/page.tsx");
   const createAsset = read("lib/assets/createAsset.ts");
   const card = read("app/(app)/components/dashboard/DashboardAssetSummaryCard.tsx");
 

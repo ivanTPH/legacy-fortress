@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -8,7 +9,7 @@ test("Property opens the list; rows show address and use with a light tint; soci
   const page = read("app/(app)/property/page.tsx");
   assert.match(page, /<UniversalRecordWorkspace/);
   assert.doesNotMatch(page, /CanonicalAssetOverviewGrid/);
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /propertyListLine\(canonicalPropertyAsset, row\.title\)/);
   assert.match(workspace, /data-occupancy=\{isCanonicalProperty \? occupancyTone/);
   assert.match(workspace, /optionLabelFrom\(PROPERTY_TYPE_OPTIONS/);
@@ -19,12 +20,12 @@ test("Property opens the list; rows show address and use with a light tint; soci
 });
 
 test("a failed delete is shown, not hidden behind the edit form (28 Nov 2026)", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /stopSaveForValidation\(`It wasn't deleted: \$\{result\.error\.message\}/);
 });
 
 test("a direct debit can be paid to a company not in the vault, with its account details (29 Nov 2026)", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /value: NEW_PAYEE, label: "A company or person not in my Vault"/);
   assert.match(workspace, /options\.to\.filter\(\(item\) => item\.value !== form\.payment_from_id\)/);
   assert.match(workspace, /label="Name on the account \(optional\)"/);
@@ -34,7 +35,7 @@ test("a direct debit can be paid to a company not in the vault, with its account
 });
 
 test("direct debits only pay payable things; open apps offer a refresh after a release (29 Nov 2026)", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /if \(\["legal", "property", "business", "possessions"\]\.includes\(section\)\) return false;/);
   assert.match(workspace, /!== "social_media"/);
   assert.match(workspace, /assets\.filter\(\(row\) => isPayable\(row\)\)/);

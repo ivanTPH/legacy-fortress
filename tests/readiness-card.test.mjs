@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -24,7 +25,7 @@ test("readiness card: slim line on Home, placeholder while loading, hidden line 
   assert.match(card, /Hide this/);
   assert.match(card, /export function ReadinessPlaceholder/);
   assert.match(card, /export function ReadinessHiddenLine/);
-  const page = read("app/(app)/dashboard/page.tsx");
+  const page = screenSource("app/(app)/dashboard/page.tsx");
   assert.match(page, /loading \|\| \(!readiness && !vaultFactsSettled\) \? <ReadinessPlaceholder \/>/);
   assert.match(page, /readinessMode === "shown" \? <ReadinessCard/);
   assert.match(page, /readinessFooter=\{readiness && !loading && readinessMode === "hidden"/);

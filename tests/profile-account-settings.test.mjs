@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -33,7 +34,7 @@ test("billing overview shows plan status as plain words, never raw codes", () =>
 
 test("billing page shows the real plan and hands payment to Stripe", () => {
   const billingPage = fs.readFileSync(path.join(root, "app/(app)/account/billing/page.tsx"), "utf8");
-  const dashboardPage = fs.readFileSync(path.join(root, "app/(app)/dashboard/page.tsx"), "utf8");
+  const dashboardPage = screenSource("app/(app)/dashboard/page.tsx");
   const portalRoute = fs.readFileSync(path.join(root, "app/api/billing/portal/route.ts"), "utf8");
 
   assert.match(billingPage, /reason === "plan-limit"/);

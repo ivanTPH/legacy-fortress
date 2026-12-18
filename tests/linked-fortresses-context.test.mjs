@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -52,7 +53,7 @@ test("linked Fortress surfaces preserve relationship and access separation", () 
 
 test("linked record navigation and dashboard copy do not offer owner creation controls", () => {
   const access = fs.readFileSync(path.join(root, "lib/access-control/viewerAccess.ts"), "utf8");
-  const dashboard = fs.readFileSync(path.join(root, "app/(app)/dashboard/page.tsx"), "utf8");
+  const dashboard = screenSource("app/(app)/dashboard/page.tsx");
   assert.match(access, /assignedSectionKeys\.length === 0 && section !== "dashboard"/);
   assert.match(access, /loadAssetSectionKeys\(client, selectedGrant\.owner_user_id, assignedAssetIds\)/);
   assert.match(dashboard, /area\.visible && \(viewer\.mode !== "linked" \|\| area\.count > 0\)/);

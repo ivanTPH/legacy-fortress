@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -7,7 +8,7 @@ const root = process.cwd();
 
 test("shared topbar owns the main page title and removes the owner padlock icon", () => {
   const layout = fs.readFileSync(path.join(root, "app/(app)/layout.tsx"), "utf8");
-  const dashboard = fs.readFileSync(path.join(root, "app/(app)/dashboard/page.tsx"), "utf8");
+  const dashboard = screenSource("app/(app)/dashboard/page.tsx");
   const contacts = fs.readFileSync(path.join(root, "components/contacts/ContactsNetworkWorkspace.tsx"), "utf8");
 
   assert.match(layout, /normalizedPathname === "\/dashboard"\s*\?\s*"Home"/);

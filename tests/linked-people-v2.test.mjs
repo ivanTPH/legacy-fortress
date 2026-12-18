@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -36,17 +37,17 @@ test("Legal record attachments get suggestions through the same owner-checked en
   assert.match(route, /from\("attachments"\)[\s\S]*\.eq\("owner_user_id", user\.id\)/);
   assert.match(route, /from\("records"\)[\s\S]*\.eq\("owner_user_id", user\.id\)/);
   assert.match(route, /record_type: "record", attachment_id: documentId/);
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /startDocumentExtraction\(\(insertResult\.data as \{ id\?: string \} \| null\)\?\.id, recordId, "attachment"\)/);
 });
 
 test("new-record forms use the People section instead of inline contact fields (V5.2 rule 48)", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /\{!isTrustedContacts && !canShowLinkedPeople \? \(/);
 });
 
 test("provider logos match whole words, so 'extraction' is not X", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /Whole words only: a one-letter term such as "x" must not match "extraction"\./);
   const matches = (normalized, term) => normalized === term || new RegExp(`(^|[^a-z0-9])${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`).test(normalized);
   assert.equal(matches("synthetic will (extraction test)", "x"), false);
@@ -61,7 +62,7 @@ test("a suggestion is matched again against today's People and an exact match is
 });
 
 test("only a new Will or Power of Attorney goes from Save straight to choosing people", () => {
-  const workspace = fs.readFileSync("components/records/UniversalRecordWorkspace.tsx", "utf8");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /const savesThenChoosesPeople = !editingId && canShowLinkedPeople && canCreateRecords && \(categoryKey === "wills" \|\| categoryKey === "power-of-attorney"\);/);
   assert.match(workspace, /onClick=\{\(\) => void saveRecord\(savesThenChoosesPeople\)\}/);
   assert.match(workspace, /Save, then add a person/, "other records keep people optional behind their own button");

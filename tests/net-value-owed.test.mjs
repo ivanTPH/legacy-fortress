@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -19,7 +20,7 @@ test("Home says 'Estimated net value' with assets and owed when anything is owed
   const overview = read("app/(app)/components/dashboard/V3DashboardOverview.tsx");
   assert.match(overview, /valueBreakdown \? "Estimated net value" : "Estimated value"/);
   assert.match(overview, /\{valueBreakdown\.assets\} assets · <span className="lf-amount-owed/);
-  const page = read("app/(app)/dashboard/page.tsx");
+  const page = screenSource("app/(app)/dashboard/page.tsx");
   assert.match(page, /owed: formatOwed\(owedMajor, currency\)/);
   assert.match(page, /owed: financialSummary\.owedText/);
   assert.match(read("lib/dashboard/summary.ts"), /owedMajor > 0 \? `\$\{formatCurrencyWhole\(heldMajor, currency\)\} held`/);
@@ -29,7 +30,7 @@ test("Finances, record lists and record pages show owed amounts as owed", () => 
   const finances = read("app/(app)/finances/page.tsx");
   assert.match(finances, /held · <span className="lf-amount-owed">\{formatOwed\(owed, currency\)\}<\/span>/);
   assert.match(finances, /owed: section\.key === "debts" && section\.summary\.totalMajor \? formatOwed/);
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /const isOwedRow = /);
   assert.match(workspace, /isOwedRow \? "Amount owed" : "Value"/);
   assert.match(read("components/vault/VaultSectionGrid.tsx"), /className="lf-amount-owed"/);
@@ -47,7 +48,7 @@ test("executor pack prints debts as owed", () => {
 
 test("owed leftovers: section card colour wins, Loans header and column say owed", () => {
   assert.match(read("app/v3-screens.css"), /\.lf-v52-section-count strong\.lf-amount-owed/);
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /categoryKey === "debts" \? "Amount owed" : "Value"/);
   assert.match(workspace, /categoryKey === "debts" \? \(totals\.active \? <> · <span className="lf-amount-owed">/);
 });

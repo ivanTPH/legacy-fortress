@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -24,7 +25,7 @@ test("personal and trust people handoff preserve shared contact identity in cont
 });
 
 test("record-linked people hydrate from canonical contacts instead of local merge logic", () => {
-  const workspace = fs.readFileSync(path.join(root, "components/records/UniversalRecordWorkspace.tsx"), "utf8");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /contactRepository/);
   assert.match(workspace, /hydratePeopleProjectionRows/);

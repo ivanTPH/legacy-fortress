@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -96,7 +97,7 @@ test("identity documents share the canonical legal asset read path", () => {
 });
 
 test("canonical legal document writes use the same legal asset category as reads", () => {
-  const workspace = fs.readFileSync(path.join(root, "components/records/UniversalRecordWorkspace.tsx"), "utf8");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   const createAsset = fs.readFileSync(path.join(root, "lib/assets/createAsset.ts"), "utf8");
   const fetchCanonicalAssets = fs.readFileSync(path.join(root, "lib/assets/fetchCanonicalAssets.ts"), "utf8");
 

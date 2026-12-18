@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -67,7 +68,7 @@ test("in an emergency: on Home for the owner only, links to their own areas, sto
   const card = read("components/vault/EmergencyCard.tsx");
   for (const href of ["/identity-documents", "/finances/bank", "/finances/insurance", "/contacts?view=people&group=family"]) assert.ok(card.includes(`"${href}"`), href);
   assert.doesNotMatch(card, /supabase|fetch\(/);
-  assert.match(read("app/(app)/dashboard/page.tsx"), /viewer\.mode === "owner" && !loading \? <EmergencyCard \/>/);
+  assert.match(screenSource("app/(app)/dashboard/page.tsx"), /viewer\.mode === "owner" && !loading \? <EmergencyCard \/>/);
 });
 
 import { crc32, buildWordDocument, wordDocumentXml, wordFileName } from "../lib/vault/wordDocument.ts";

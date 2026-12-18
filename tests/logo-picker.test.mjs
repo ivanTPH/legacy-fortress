@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,7 +13,7 @@ test("logo picker: linking dropdowns show each provider's logo, and work from th
   assert.match(picker, /aria-activedescendant/);
   for (const key of ["ArrowDown", "ArrowUp", "Home", "End", "Enter", "Escape"]) assert.match(picker, new RegExp(`case "${key}"`), key);
   assert.match(picker, /<BrandMark name=\{option\.label\} logoPath=\{option\.logo/);
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   for (const label of ["Paid from", "Bank account"]) {
     assert.match(workspace, new RegExp(`<FieldLogoPicker label="${label}"`), label);
   }
@@ -25,5 +26,5 @@ test("logo picker: linking dropdowns show each provider's logo, and work from th
 });
 
 test("cards page header shows money owed and balances, never a misleading £0.00", () => {
-  assert.match(read("components/records/UniversalRecordWorkspace.tsx"), /isCards \? cardsHeader\(records\)/);
+  assert.match(screenSource("components/records/UniversalRecordWorkspace.tsx"), /isCards \? cardsHeader\(records\)/);
 });

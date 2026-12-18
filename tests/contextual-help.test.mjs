@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -42,7 +43,7 @@ test("contextual help popover stays reusable, accessible, and mobile safe", () =
 });
 
 test("dashboard introduces contextual help without changing core navigation", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const dashboardPage = fs.readFileSync(path.join(root, "app/(app)/dashboard/page.tsx"), "utf8");
+  const dashboardPage = screenSource("app/(app)/dashboard/page.tsx");
   const actionQueue = fs.readFileSync(path.join(root, "app/(app)/components/dashboard/ActionQueuePanel.tsx"), "utf8");
 
   assert.match(dashboardPage, /import InfoTip from "\.\.\/\.\.\/\.\.\/components\/ui\/InfoTip"/);

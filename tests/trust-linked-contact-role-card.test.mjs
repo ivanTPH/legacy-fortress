@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,7 +11,7 @@ function read(relativePath) {
 }
 
 test("Trust linked people render as a table on the visible record card instead of inline text", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   const css = read("app/globals.css");
 
   assert.match(workspace, /const linkedContactsTable =/);
@@ -27,7 +28,7 @@ test("Trust linked people render as a table on the visible record card instead o
 });
 
 test("expanded Trust linked contacts use a compact table with labelled status columns and edit mode", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   const css = read("app/globals.css");
 
   ["Name", "Role", "Invite status", "Vault access", "Actions"].forEach((label) => {
@@ -47,7 +48,7 @@ test("expanded Trust linked contacts use a compact table with labelled status co
 });
 
 test("Trust linked contact edits preserve invitation status and validate telephone/email", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /savePeopleContact\(supabase, \{[\s\S]*existingContactId: contact\.contact_id/);
   assert.match(workspace, /Invitation status has been preserved/);
@@ -59,7 +60,7 @@ test("Trust linked contact edits preserve invitation status and validate telepho
 });
 
 test("Trust linked contact visible actions are functional and do not expose manual status editing", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /buildContactsWorkspaceHref\(item\.contact_id\)/);
   assert.match(workspace, /removeLinkedContactFromRecord\(item\)/);

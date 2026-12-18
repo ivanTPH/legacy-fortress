@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,7 +11,7 @@ function read(relativePath) {
 }
 
 test("trusts keep the add form closed by default while preserving existing records", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /const \[formVisible, setFormVisible\] = useState\(false\)/);
   assert.match(workspace, /const shouldShowExistingRecords = !loading && \(hasAnyRecords \|\| isTrustsWorkspace \|\| canCreateRecords\) && !isCreatingRecord/);
@@ -19,7 +20,7 @@ test("trusts keep the add form closed by default while preserving existing recor
 });
 
 test("trust add button controls one accessible form region", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /function startCreate\(\) {\s*if \(formVisible\) return;/);
   assert.match(workspace, /ref={addRecordButtonRef}/);
@@ -32,7 +33,7 @@ test("trust add button controls one accessible form region", () => {
 });
 
 test("trust cancel closes cleanly and protects unsaved data", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /Discard this unsaved trust record\?/);
   assert.match(workspace, /hasUnsavedFormChanges\(\) && !window\.confirm\(getDiscardPrompt\(\)\)/);
@@ -41,7 +42,7 @@ test("trust cancel closes cleanly and protects unsaved data", { skip: "supersede
 });
 
 test("trust save success and validation failure keep focus in the right place", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /resetFormState\({ focusExistingRecords: true }\)/);
   assert.match(workspace, /existingRecordsHeadingRef\.current\?\.focus\(\)/);

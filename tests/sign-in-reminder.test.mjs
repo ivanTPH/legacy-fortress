@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -25,5 +26,5 @@ test("sign-in reminder: own accepted contacts only, one a day, recorded, to thei
 });
 
 test("page headers show a money total only when there is one (no '£0.00' on Social media)", () => {
-  assert.match(read("components/records/UniversalRecordWorkspace.tsx"), /assetFormFamily !== "document" && totals\.active \? ` · \$\{formatCurrency\(totals\.active, "GBP"\)\}`/);
+  assert.match(screenSource("components/records/UniversalRecordWorkspace.tsx"), /assetFormFamily !== "document" && totals\.active \? ` · \$\{formatCurrency\(totals\.active, "GBP"\)\}`/);
 });

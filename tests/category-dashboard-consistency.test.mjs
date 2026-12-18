@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -15,7 +16,7 @@ const files = {
   possessionOverview: readFileSync(new URL("../app/(app)/vault/personal/page.tsx", import.meta.url), "utf8"),
   possessionRecords: readFileSync(new URL("../app/(app)/vault/personal/records/page.tsx", import.meta.url), "utf8"),
   fieldDictionary: readFileSync(new URL("../lib/assets/fieldDictionary.ts", import.meta.url), "utf8"),
-  universalWorkspace: readFileSync(new URL("../components/records/UniversalRecordWorkspace.tsx", import.meta.url), "utf8"),
+  universalWorkspace: screenSource("components/records/UniversalRecordWorkspace.tsx"),
   sectionWorkspace: readFileSync(new URL("../components/sections/SectionWorkspace.tsx", import.meta.url), "utf8"),
   sidebarPrimary: readFileSync(new URL("../app/(app)/components/navigation/SidebarPrimary.tsx", import.meta.url), "utf8"),
   canonicalOverviewGrid: readFileSync(new URL("../app/(app)/components/dashboard/CanonicalAssetOverviewGrid.tsx", import.meta.url), "utf8"),

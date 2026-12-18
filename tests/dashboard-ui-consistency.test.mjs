@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -9,7 +10,7 @@ import { getAssetCategoryFormConfig } from "../lib/assets/fieldDictionary.ts";
 const root = process.cwd();
 
 test("dashboard uses authorised Version 3 area summaries and keeps live actions", () => {
-  const dashboardPage = fs.readFileSync(path.join(root, "app/(app)/dashboard/page.tsx"), "utf8");
+  const dashboardPage = screenSource("app/(app)/dashboard/page.tsx");
   const v3Overview = fs.readFileSync(path.join(root, "app/(app)/components/dashboard/V3DashboardOverview.tsx"), "utf8");
   const sectionGrid = fs.readFileSync(path.join(root, "components/vault/VaultSectionGrid.tsx"), "utf8");
   const summaryCard = fs.readFileSync(path.join(root, "app/(app)/components/dashboard/DashboardAssetSummaryCard.tsx"), "utf8");
@@ -252,7 +253,7 @@ test("contacts keeps legacy invitation management only for add-person setup whil
   const contactsWorkspace = fs.readFileSync(path.join(root, "components/contacts/ContactsNetworkWorkspace.tsx"), "utf8");
   const invitationManager = fs.readFileSync(path.join(root, "app/(app)/components/dashboard/ContactInvitationManager.tsx"), "utf8");
   const contactGrouping = fs.readFileSync(path.join(root, "lib/contacts/contactGrouping.ts"), "utf8");
-  const dashboardPage = fs.readFileSync(path.join(root, "app/(app)/dashboard/page.tsx"), "utf8");
+  const dashboardPage = screenSource("app/(app)/dashboard/page.tsx");
 
   assert.match(contactsWorkspace, /<ContactInvitationManager[\s\S]*mode="full"[\s\S]*initialRole=\{presetRoleFromLink\(searchParams\.get\("role"\)\) \?\? getAddContactPreset\(addContactGroupKey\)\.role\}/);
   assert.match(contactsWorkspace, /function PersonManagementPanel/);
@@ -378,7 +379,7 @@ test("shared attachment gallery preserves accessible actions in compact document
 test("hosted UAT customer category cards and bank records keep canonical shared UX", () => {
   const css = fs.readFileSync(path.join(root, "app/globals.css"), "utf8");
   const summaryCard = fs.readFileSync(path.join(root, "app/(app)/components/dashboard/DashboardAssetSummaryCard.tsx"), "utf8");
-  const universalWorkspace = fs.readFileSync(path.join(root, "components/records/UniversalRecordWorkspace.tsx"), "utf8");
+  const universalWorkspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   const legalPage = fs.readFileSync(path.join(root, "app/(app)/legal/page.tsx"), "utf8");
   const financesPage = fs.readFileSync(path.join(root, "app/(app)/finances/page.tsx"), "utf8");
   const overviewGrid = fs.readFileSync(path.join(root, "app/(app)/components/dashboard/CanonicalAssetOverviewGrid.tsx"), "utf8");
@@ -456,7 +457,7 @@ test("dashboard profile chip signs the avatar through the authenticated server r
 });
 
 test("document-oriented records avoid forced monetary structure and task linking is optional", () => {
-  const workspace = fs.readFileSync(path.join(root, "components/records/UniversalRecordWorkspace.tsx"), "utf8");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   const fieldDictionary = fs.readFileSync(path.join(root, "lib/assets/fieldDictionary.ts"), "utf8");
   const createAsset = fs.readFileSync(path.join(root, "lib/assets/createAsset.ts"), "utf8");
 

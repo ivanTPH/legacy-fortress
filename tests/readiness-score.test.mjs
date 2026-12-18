@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -39,7 +40,7 @@ test("doesn't apply comes off the total; something recorded always counts", () =
 });
 
 test("the score is the owner's only: Home shows it only in the owner's own Vault", () => {
-  const page = fs.readFileSync("app/(app)/dashboard/page.tsx", "utf8");
+  const page = screenSource("app/(app)/dashboard/page.tsx");
   assert.match(page, /vaultFacts && viewer\.mode === "owner" \? computeReadiness/);
   assert.doesNotMatch(fs.readFileSync("lib/readiness/score.ts", "utf8"), /from\(|fetch\(/, "computed in the browser from the owner's own facts; nothing stored or sent");
 });

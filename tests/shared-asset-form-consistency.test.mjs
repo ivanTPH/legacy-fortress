@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,7 +11,7 @@ function read(relativePath) {
 }
 
 test("asset forms use shared multi-document pending upload state", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /pendingDocumentFiles, setPendingDocumentFiles\] = useState<File\[\]>\(\[\]\)/);
   assert.match(workspace, /function stageDocumentFiles\(\s*files: File\[\] \| FileList,/);
@@ -21,7 +22,7 @@ test("asset forms use shared multi-document pending upload state", () => {
 });
 
 test("shared asset form actions use reveal notes, cancel, save ordering", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /!\s*showNarrativeNotes && !usesStructuredWorkspaceForm/);
   assert.match(workspace, /Add notes/);
@@ -31,7 +32,7 @@ test("shared asset form actions use reveal notes, cancel, save ordering", () => 
 });
 
 test("manual finance branches use controlled selects for bounded type fields", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /CurrencyAmountField label="Estimated value"[\s\S]*currency=\{form\.currency_code\}/);
   assert.match(workspace, /<select aria-label=\{`\$\{label\} currency`\} value=\{currency\}/);
@@ -51,7 +52,7 @@ test("shared upload styling supports pending file chips", () => {
 });
 
 test("shared workspace names canonical asset-form families", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /type AssetFormFamily = "document" \| "financial" \| "asset"/);
   assert.match(workspace, /const assetFormFamily: AssetFormFamily/);

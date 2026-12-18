@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -214,7 +215,7 @@ test("audit persistence envelope blocks prototype events and accepts production-
 
 test("page surfaces use canonical relationship/governance helpers instead of new page-level people systems", () => {
   const invitationManager = fs.readFileSync(path.join(root, "app/(app)/components/dashboard/ContactInvitationManager.tsx"), "utf8");
-  const workspace = fs.readFileSync(path.join(root, "components/records/UniversalRecordWorkspace.tsx"), "utf8");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   const rbac = fs.readFileSync(path.join(root, "lib/backend/rbacMiddleware.ts"), "utf8");
   const relationships = fs.readFileSync(path.join(root, "lib/contacts/relationships.ts"), "utf8");
   const governance = fs.readFileSync(path.join(root, "lib/governance/policyEngine.ts"), "utf8");

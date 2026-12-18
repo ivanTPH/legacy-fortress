@@ -1,9 +1,10 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const financeRowsSource = readFileSync(new URL("../lib/dashboard/financeRows.ts", import.meta.url), "utf8");
-const dashboardSource = readFileSync(new URL("../app/(app)/dashboard/page.tsx", import.meta.url), "utf8");
+const dashboardSource = screenSource("app/(app)/dashboard/page.tsx");
 const financesSource = readFileSync(new URL("../app/(app)/finances/page.tsx", import.meta.url), "utf8");
 
 test("dashboard merges canonical finance assets with legacy finance records", () => {

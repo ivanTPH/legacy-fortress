@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import fs from "node:fs";
 import assert from "node:assert/strict";
@@ -21,7 +22,7 @@ test("totals show whole pounds", () => {
 });
 
 test("Home and Finances use the estimated value and show life cover on its own line", () => {
-  const home = fs.readFileSync("app/(app)/dashboard/page.tsx", "utf8");
+  const home = screenSource("app/(app)/dashboard/page.tsx");
   // Home uses the Estate summary's figures (17 Dec 2026), which are built on getEstateValueMajor.
   assert.match(home, /buildEstateSummary\(\[\.\.\.valuedRows\.values\(\)\], \{ currency \}\)/);
   assert.match(fs.readFileSync("lib/vault/estateSummary.ts", "utf8"), /getEstateValueMajor\(row\)/);

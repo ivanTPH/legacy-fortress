@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -49,7 +50,7 @@ test("only verified Stripe events change a plan; the browser can't", () => {
 
 test("a plan limit opens the Premium sheet in place, with Not now", () => {
   const sheet = read("components/billing/PremiumSheet.tsx");
-  const records = read("components/records/UniversalRecordWorkspace.tsx");
+  const records = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(sheet, /Not now/);
   assert.match(sheet, /Your records are safe on any plan/);
   assert.match(records, /showPremiumSheet\(isTypeLimitError\(error\) \? "type" : "records"\)/);
@@ -90,7 +91,7 @@ test("every over-limit action offers the upgrade in place", () => {
   assert.match(read("lib/contacts/sendContactInvite.ts"), /showPremiumSheet\("people"\)[\s\S]*showPremiumSheet\("people"\)/, "both invite limits open the sheet on every invite screen");
   const network = read("components/contacts/ContactsNetworkWorkspace.tsx");
   assert.match(network, /requirePremium\("sharing"\)[\s\S]*requirePremium\("sharing"\)/, "Share records now and Give access check first");
-  assert.doesNotMatch(read("app/(app)/dashboard/page.tsx"), /router\.push\("\/account\/billing\?reason=plan-limit"\)/);
+  assert.doesNotMatch(screenSource("app/(app)/dashboard/page.tsx"), /router\.push\("\/account\/billing\?reason=plan-limit"\)/);
   assert.match(read("lib/billing/client.ts"), /export async function requirePremium/);
 });
 
@@ -106,7 +107,7 @@ test("Documents: Free 10, Premium 100 plus paid packs of 100, warned from 90%", 
   assert.match(read("components/billing/PremiumSheet.tsx"), /addDocumentPack/);
   assert.match(read("components/billing/DocumentAllowanceNote.tsx"), /included \* 0\.9/);
   assert.match(read("lib/assets/documentLinks.ts"), /showPremiumSheet\(limit\)/);
-  assert.match(read("components/records/UniversalRecordWorkspace.tsx"), /isFairUseLimit\(insertResult\.error\)/);
+  assert.match(screenSource("components/records/UniversalRecordWorkspace.tsx"), /isFairUseLimit\(insertResult\.error\)/);
 });
 
 test("payment events find their subscription in old and new Stripe formats (TEST webhook uses 2026-10-28)", () => {

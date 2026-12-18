@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -19,7 +20,7 @@ test("loans & mortgages: renamed everywhere, credit cards not offered, mortgages
   assert.match(read("app/(app)/finances/debts/page.tsx"), /title="Finances · Loans & mortgages"/);
   assert.match(read("lib/vault/addRecordTypes.ts"), /label: "Loan or mortgage"/);
   assert.match(read("lib/vaultPreferences.ts"), /label: "Loans & mortgages"/);
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /option\.value !== "credit_card"/);
   assert.match(workspace, /<FieldLogoPicker\s+label="Secured on"/);
   assert.match(workspace, /debt_property_id: parseLinkRef\(form\.debt_property_id\)/);
@@ -28,14 +29,14 @@ test("loans & mortgages: renamed everywhere, credit cards not offered, mortgages
 });
 
 test("property links point at the property records page", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   // The mortgage form adds the property itself now (28 Nov 2026), instead of linking out to Property.
   assert.match(workspace, /label: "Add a new property"/);
   assert.match(workspace, /case "property": return "\/vault\/property";/);
 });
 
 test("loans wording: 'Add loan or mortgage', people linked to this loan, house icon not initials, one mortgage figure", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
   assert.match(workspace, /debts: "loan or mortgage", cards: "card", "direct-debits": "direct debit"/);
   assert.match(workspace, /Mortgage: see Mortgages and loans on this property/);
   assert.match(workspace, /option\.category === "property" \? "home"/);

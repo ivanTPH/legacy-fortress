@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,7 +11,7 @@ function read(relativePath) {
 }
 
 test("Trust save path automatically sends linked-contact invitations through the shared sender", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /import \{ sendContactInvite \} from "\.\.\/\.\.\/lib\/contacts\/sendContactInvite"/);
   assert.match(workspace, /if \(isTrustsWorkspace && legalContact\.email && SIMPLE_EMAIL_PATTERN\.test\(legalContact\.email\)\)/);
@@ -22,7 +23,7 @@ test("Trust save path automatically sends linked-contact invitations through the
 });
 
 test("Trust invitation helper prevents duplicate sends and preserves failed state", () => {
-  const workspace = read("components/records/UniversalRecordWorkspace.tsx");
+  const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /\.from\("contact_invitations"\)/);
   assert.match(workspace, /\.eq\("contact_id", contactId\)/);

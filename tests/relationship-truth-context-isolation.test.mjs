@@ -1,3 +1,4 @@
+import { screenSource } from "./helpers/screenSource.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -42,7 +43,7 @@ test("relationship cards expose canonical document context without inventing leg
 test("linked context cannot present personal Action Centre or owner-only routes", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
   const access = read("lib/access-control/viewerAccess.ts");
   const layout = read("app/(app)/layout.tsx");
-  const dashboard = read("app/(app)/dashboard/page.tsx");
+  const dashboard = screenSource("app/(app)/dashboard/page.tsx");
   assert.match(access, /\["\/action-centre", "\/contacts", "\/profile", "\/add-to-fortress"/);
   assert.match(layout, /isPersonalOnlyPath/);
   assert.match(layout, /viewerContextValue\.clearLinkedGrant\(\)/);
@@ -50,7 +51,7 @@ test("linked context cannot present personal Action Centre or owner-only routes"
 });
 
 test("zero-grant linked dashboards do not render owner category furniture", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
-  const dashboard = read("app/(app)/dashboard/page.tsx");
+  const dashboard = screenSource("app/(app)/dashboard/page.tsx");
   assert.match(dashboard, /No Vault information is currently shared with you/);
   assert.match(dashboard, /hasVisibleOverviewCard/);
   assert.match(dashboard, /viewer\.mode !== "linked" \|\| financeRecordCount > 0/);
