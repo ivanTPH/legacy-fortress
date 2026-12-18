@@ -54,7 +54,7 @@ export const GUIDES: Guide[] = [
       { label: "Tell Us Once (GOV.UK)", url: "https://www.gov.uk/after-a-death/organisations-you-need-to-contact-and-tell-us-once" },
       { label: "What to do after a death (Citizens Advice)", url: "https://www.citizensadvice.org.uk/family/death-and-wills/what-to-do-after-a-death/" },
     ],
-    inApp: { label: "Who to contact", href: "/family-pack" },
+    inApp: { label: "Your family pack", href: "/family-pack" },
   },
   {
     slug: "being-an-executor",
@@ -171,7 +171,7 @@ export const GUIDES: Guide[] = [
       { label: "Make a lasting power of attorney (GOV.UK)", url: "https://www.gov.uk/power-of-attorney" },
       { label: "Power of attorney in Scotland (Office of the Public Guardian Scotland)", url: "https://www.publicguardian-scotland.gov.uk/power-of-attorney/power-of-attorney/types-of-power-of-attorney" },
     ],
-    inApp: { label: "Power of Attorney in your Vault", href: "/legal" },
+    inApp: { label: "Power of attorney in your Vault", href: "/legal/power-of-attorney" },
   },
   {
     slug: "your-will",
@@ -198,7 +198,7 @@ export const GUIDES: Guide[] = [
       { label: "Making a will (GOV.UK)", url: "https://www.gov.uk/make-will" },
       { label: "Wills (Citizens Advice)", url: "https://www.citizensadvice.org.uk/family/death-and-wills/wills/" },
     ],
-    inApp: { label: "Your Will", href: "/legal" },
+    inApp: { label: "Your Will in your Vault", href: "/legal/wills" },
   },
   {
     slug: "digital-life",
@@ -221,7 +221,7 @@ export const GUIDES: Guide[] = [
       { label: "Inactive Account Manager (Google)", url: "https://myaccount.google.com/inactive" },
       { label: "Memorialisation (Meta)", url: "https://transparency.meta.com/en-gb/policies/community-standards/memorialization/" },
     ],
-    inApp: { label: "Digital life in your Vault", href: "/personal" },
+    inApp: { label: "Online accounts in your Vault", href: "/vault/digital" },
   },
   {
     slug: "lost-cards-and-id",
@@ -247,7 +247,7 @@ export const GUIDES: Guide[] = [
       { label: "Report fraud (Action Fraud)", url: "https://www.actionfraud.police.uk/" },
       { label: "Protective registration (Cifas)", url: "https://www.cifas.org.uk/pr" },
     ],
-    inApp: { label: "In an emergency", href: "/family-pack" },
+    inApp: { label: "Your banks and cards", href: "/finances/bank" },
   },
 ];
 

@@ -21,7 +21,7 @@ const AREAS: Record<WhoToContactArea, { roles: string[]; prompt: string; addRole
   property: { roles: ["lawyer", "professional_advisor"], prompt: "The solicitor or adviser who knows about your property and mortgage.", addRole: "lawyer", addLabel: "Add your solicitor" },
   business: { roles: ["accountant", "lawyer", "professional_advisor"], prompt: "Your accountant, and anyone else who knows how your business runs.", addRole: "accountant", addLabel: "Add your accountant" },
   digital: { roles: ["executor", "professional_advisor"], prompt: "Who should deal with your online accounts: usually your executor.", addRole: "executor", addLabel: "Add your executor" },
-  possessions: { roles: ["executor"], prompt: "Who should look after your possessions and pets until they go where you wanted.", addRole: "executor", addLabel: "Add your executor" },
+  possessions: { roles: ["executor"], prompt: "Who should look after your possessions until they go where you wanted.", addRole: "executor", addLabel: "Add your executor" },
   wishes: { roles: ["executor", "lawyer"], prompt: "Who will make sure your wishes are followed: usually your executor.", addRole: "executor", addLabel: "Add your executor" },
 };
 const ROLE_LABEL: Record<string, string> = {
