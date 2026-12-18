@@ -16,6 +16,7 @@ import {
   type EstateLine,
 } from "../../../lib/vault/estateSummary";
 import { buildCsv, buildXlsx, downloadFile, XLSX_MIME } from "../../../lib/vault/spreadsheet";
+import { buildIhtCheck, NIL_RATE_BAND, PENSIONS_COUNT_FROM } from "../../../lib/vault/ihtCheck";
 import type { DashboardAssetRow } from "../../../lib/dashboard/summary";
 
 /**
@@ -35,6 +36,8 @@ export default function EstateSummaryPage() {
   const { viewer } = useViewerAccess();
   const [rows, setRows] = useState<Array<DashboardAssetRow & { id: string }> | null>(null);
   const [error, setError] = useState("");
+  // Inheritance tax check (18 Dec 2026): an answer kept on this screen only, never saved.
+  const [homeToChildren, setHomeToChildren] = useState(true);
 
   useEffect(() => {
     const owner = viewer.sessionUserId;
@@ -49,6 +52,7 @@ export default function EstateSummaryPage() {
   }, [viewer.mode, viewer.sessionUserId]);
 
   const summary = useMemo(() => (rows ? buildEstateSummary(rows) : null), [rows]);
+  const iht = useMemo(() => (summary ? buildIhtCheck(summary, { homeToChildren }) : null), [summary, homeToChildren]);
   const money = (value: number, currency = summary?.currency ?? "GBP") => formatMoney(value, currency);
   const stamp = new Date().toISOString().slice(0, 10);
 
@@ -156,6 +160,38 @@ export default function EstateSummaryPage() {
                   <li key={item.id}><Link href={item.href}><span className="lf-estate-what"><strong>{item.title}</strong><small>{AREA_HEADINGS[item.area]}</small></span><span className="lf-estate-value"><small>Add a value</small></span></Link></li>
                 ))}
               </ul>
+            </section>
+          ) : null}
+
+          {iht && summary.lines.length ? (
+            <section id="inheritance-tax" className="lf-estate-iht" aria-labelledby="estate-iht">
+              <header><h2 id="estate-iht"><Icon name="lightbulb" size={20} />Inheritance tax: a rough check</h2></header>
+              <dl>
+                <div><dt>Your estate for this check</dt><dd>{money(iht.estimate)}</dd></div>
+                <div><dt>Tax-free allowance</dt><dd>{money(iht.allowance)}</dd></div>
+                {iht.over > 0 ? <div className="is-over"><dt>Above the allowance</dt><dd>{money(iht.over)}</dd></div> : null}
+              </dl>
+              <p className="lf-estate-iht-verdict">
+                {iht.level === "over"
+                  ? <>Your estate may be over the inheritance tax threshold. At the usual 40%, tax on the part above it would be about <strong>{money(iht.roughTax)}</strong>. Have you thought about this?</>
+                  : iht.level === "close"
+                    ? <>Your estate looks close to the inheritance tax threshold. It may be worth keeping an eye on as values change.</>
+                    : <>From the values in your Vault, your estate looks to be under the inheritance tax threshold.</>}
+                {iht.overOncePensionsCount ? <> From April 2027, with your pensions included, it may go over.</> : null}
+              </p>
+              {iht.hasHome ? (
+                <label className="lf-estate-iht-toggle"><input type="checkbox" checked={homeToChildren} onChange={(event) => setHomeToChildren(event.target.checked)} /> My home will go to my children or grandchildren</label>
+              ) : null}
+              <ul className="lf-estate-iht-notes">
+                <li>Everyone has a tax-free allowance of {money(NIL_RATE_BAND)}. {iht.hasHome ? <>It can rise by up to £175,000 when your home goes to children or grandchildren{iht.residenceBand > 0 && iht.residenceBand < 175000 ? ", less for estates over £2 million" : ""}.</> : <>It can rise by up to £175,000 when a home goes to children or grandchildren.</>} These amounts are fixed until April 2031.</li>
+                <li>Anything left to a husband, wife or civil partner is usually free of inheritance tax, and any allowance you don&apos;t use can pass to them. Together a couple can often pass on up to £1 million.</li>
+                <li>{iht.pensionsCountNow ? <>Most unused pensions count towards your estate.</> : <>Your pensions{iht.pensions > 0 ? <> ({money(iht.pensions)})</> : null} usually don&apos;t count today, but most will from {new Date(`${PENSIONS_COUNT_FROM}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}.</>}</li>
+                <li>Life cover that isn&apos;t written in trust is usually paid into your estate and can count too. Gifts made in the last 7 years can also count, and some reliefs (such as for a business or farm) can reduce the tax.</li>
+              </ul>
+              <p className="lf-estate-iht-links">
+                Find out more on GOV.UK: <a href="https://www.gov.uk/inheritance-tax" target="_blank" rel="noreferrer">How inheritance tax works</a> · <a href="https://www.gov.uk/guidance/inheritance-tax-residence-nil-rate-band" target="_blank" rel="noreferrer">Passing on a home</a> · <a href="https://www.gov.uk/government/publications/inheritance-tax-unused-pension-funds-and-death-benefits" target="_blank" rel="noreferrer">Pensions from April 2027</a>
+              </p>
+              <p className="lf-estate-small">A rough guide from the values in your Vault, not tax advice. It can&apos;t know who will inherit, gifts you&apos;ve made, trusts or reliefs. A tax adviser or solicitor can tell you where you stand.</p>
             </section>
           ) : null}
 

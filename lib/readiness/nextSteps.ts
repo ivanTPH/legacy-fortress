@@ -3,7 +3,8 @@ import { getAssetsForBucket, type DashboardAssetRow } from "../dashboard/summary
 import { buildGuidanceItems, PROMPT_POLICY, type GuidanceEvidence, type GuidanceItem } from "./guidance.ts";
 import type { VaultPreferences } from "../vaultPreferences.ts";
 import { expiryOf, identityDocumentLabel, identityDocumentStatuses } from "../records/identityDocuments.ts";
-import { buildEstateSummary } from "../vault/estateSummary.ts";
+import { buildEstateSummary, formatMoney } from "../vault/estateSummary.ts";
+import { buildIhtCheck, ihtSuggestion } from "../vault/ihtCheck.ts";
 import { cardTypeLabel, cleanExpiry, resolveCardType } from "../vault/cards.ts";
 
 /**
@@ -333,8 +334,19 @@ function housekeepingSteps(facts: VaultFacts, now: Date): NextStep[] {
       actionLabel: "Add the new one", href: "/legal/identity-documents?add=1", dismissLabel: "I don't need to renew it",
     }));
   }
+  const estate = buildEstateSummary(rows, { now });
+  // Inheritance tax (owner, 17–18 Dec 2026): a suggestion, worded as a question, never a statement that tax is due.
+  // The email wording says nothing about values or tax position.
+  const iht = ihtSuggestion(buildIhtCheck(estate, { now }), (value) => formatMoney(value, estate.currency));
+  if (iht) steps.push(step({
+    key: "inheritance_tax_check", category: "Finances", priority: "low",
+    title: iht,
+    emailTitle: "A question about planning for your family",
+    description: "Inheritance tax is usually 40% on the part of an estate above the tax-free allowances: £325,000, plus up to £175,000 if your home goes to children or grandchildren. Anything left to a husband, wife or civil partner is usually free of it. Your estate summary shows a rough check; a tax adviser can tell you where you stand.",
+    actionLabel: "See the rough check", href: "/estate-summary#inheritance-tax", dismissLabel: "I've already looked into this",
+  }));
   // Values over two years old (owner, 17 Dec 2026). Worded as a question: the owner knows best whether they've changed.
-  const stale = buildEstateSummary(rows, { now }).lines.filter((line) => line.stale && line.area !== "life_cover" && !line.id.endsWith(":mortgage"));
+  const stale = estate.lines.filter((line) => line.stale && line.area !== "life_cover" && !line.id.endsWith(":mortgage"));
   if (stale.length) steps.push(step({
     key: "values_out_of_date", category: "Your Vault", priority: "low",
     title: stale.length === 1

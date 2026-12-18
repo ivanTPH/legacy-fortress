@@ -83,6 +83,7 @@ export default function HelpWorkspace() {
         <div className="lf-help-cards">
           <Link href="/onboarding?again=1&step=welcome" className="lf-help-card"><Icon name="assistant_navigation" size={24} /><strong>Set up with me</strong><span>The 5-minute guide</span></Link>
           <a href="/how-it-works" className="lf-help-card"><Icon name="play_circle" size={24} /><strong>Watch the tour</strong><span>1 minute, with voice</span></a>
+          <Link href="/guides" className="lf-help-card"><Icon name="menu_book" size={24} /><strong>Guides and tips</strong><span>When someone dies, probate, power of attorney and more</span></Link>
         </div>
       ) : null}
 

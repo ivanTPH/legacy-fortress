@@ -3,12 +3,12 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 
 // The public website (owner decision 7 Nov 2026): served at the app's own address, with sign-in unchanged.
-const pages = ["index", "how-it-works", "pricing", "partners", "contact", "privacy", "terms", "digital-legacy"];
+const pages = ["index", "how-it-works", "pricing", "partners", "contact", "privacy", "terms", "digital-legacy", "family-guides"];
 
 test("each website page is served at its own address", () => {
   const config = fs.readFileSync("next.config.ts", "utf8");
   assert.match(config, /source: "\/", destination: "\/site\/index.html"/);
-  assert.match(config, /"how-it-works", "journey", "pricing", "partners", "contact", "privacy", "terms", "digital-legacy"/);
+  assert.match(config, /"how-it-works", "journey", "pricing", "partners", "contact", "privacy", "terms", "digital-legacy", "family-guides"/);
   for (const page of pages) assert.ok(fs.existsSync(`public/site/${page}.html`), page);
   for (const n of [0, 1, 2, 3, 4, 5, 6, 7]) assert.ok(fs.existsSync(`public/site/audio/scene-${n}.mp3`));
 });
