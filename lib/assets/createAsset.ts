@@ -31,7 +31,8 @@ export type CanonicalAssetCategorySlug =
   | "identity-documents"
   | "power-of-attorney"
   | "pets"
-  | "charity-gifts";
+  | "charity-gifts"
+  | "gifts";
 
 export type CreateAssetInput = {
   userId: string;
@@ -715,7 +716,7 @@ function sectionKeyFromCategory(categorySlug: CanonicalAssetCategorySlug) {
   if (categorySlug === "beneficiaries") return "personal";
   if (categorySlug === "executors") return "personal";
   if (categorySlug === "tasks") return "personal";
-  if (categorySlug === "pets" || categorySlug === "charity-gifts") return "personal";
+  if (categorySlug === "pets" || categorySlug === "charity-gifts" || categorySlug === "gifts") return "personal";
   return "digital";
 }
 
@@ -730,5 +731,6 @@ function categoryKeyFromSlug(categorySlug: CanonicalAssetCategorySlug) {
   if (categorySlug === "tasks") return "tasks";
   if (categorySlug === "pets") return "pets";
   if (categorySlug === "charity-gifts") return "charity-gifts";
+  if (categorySlug === "gifts") return "gifts";
   return "property";
 }

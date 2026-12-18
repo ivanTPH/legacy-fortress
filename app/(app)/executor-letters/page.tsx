@@ -106,13 +106,16 @@ export default function ExecutorLettersPage() {
         {field("executorName", "Your name", "e.g. Alex Smith")}
         <label className="lf-letters-field">
           <span>You are</span>
-          <select value={details.capacity} onChange={(event) => setDetails({ ...details, capacity: event.target.value as LetterCapacity })}>
-            <option value="">Choose…</option>
-            <option value="executor">An executor named in the will</option>
-            <option value="administrator">The administrator (there is no will)</option>
-          </select>
+          <span className="lf-v4-select-wrap">
+            <select value={details.capacity} onChange={(event) => setDetails({ ...details, capacity: event.target.value as LetterCapacity })}>
+              <option value="">Choose…</option>
+              <option value="executor">An executor named in the will</option>
+              <option value="administrator">The administrator (there is no will)</option>
+            </select>
+            <span className="lf-v4-select-chevron"><Icon name="expand_more" size={20} /></span>
+          </span>
         </label>
-        {field("executorAddress", "Your address", "Where replies should go", true)}
+        {field("executorAddress", "Your address", "Where replies should go")}
         {field("executorPhone", "Your phone", "Optional")}
         {field("executorEmail", "Your email", "Optional")}
         {field("deceasedName", "Their full name", viewer.mode === "linked" ? viewer.accountHolderName : "Full name of the person who died")}

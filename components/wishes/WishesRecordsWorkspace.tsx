@@ -47,14 +47,16 @@ export function willStatusLine(metadata: Record<string, unknown>) {
 }
 
 type Props = {
-  categorySlug: "pets" | "charity-gifts";
+  categorySlug: "pets" | "charity-gifts" | "gifts";
+  /** The area this page belongs to (8 areas, owner 18 Dec 2026): Wishes & care or Gifts & legacies. */
+  back?: { href: string; label: string };
   title: string;
   description: string;
   addLabel: string;
   emptyText: string;
   guidance: ReactNode;
   fields: WishField[];
-  titleFrom: (form: Record<string, string>) => string;
+  titleFrom: (form: Record<string, string>, people: Map<string, string>) => string;
   /** "pet" / "pets": the summary card says "2 pets". */
   noun: [string, string];
   /** One line under the count on the summary card. */
@@ -281,7 +283,7 @@ export default function WishesRecordsWorkspace(props: Props) {
       }
       // A changed record needs checking against the Will again.
       metadata.will_check = null;
-      const title = props.titleFrom(form).trim() || props.addLabel;
+      const title = props.titleFrom(form, peopleById).trim() || props.addLabel;
       const wasNew = editing === "new";
       if (wasNew) {
         const created = await createAsset(supabase, { userId, categorySlug: props.categorySlug, title, metadata });
@@ -386,7 +388,7 @@ export default function WishesRecordsWorkspace(props: Props) {
   const total = props.summaryTotal?.(rows) ?? null;
   return <section className="lf-wishes-page">
     <div className="lf-v52-category-heading">
-      <Link href="/funeral-wishes" className="lf-v52-record-page-back"><Icon name="chevron_left" size={20} /> Funeral &amp; wishes</Link>
+      <Link href={props.back?.href ?? "/funeral-wishes"} className="lf-v52-record-page-back"><Icon name="chevron_left" size={20} /> {props.back?.label ?? "Wishes & care"}</Link>
       <div className="lf-v52-category-title-row"><h1>{props.title}</h1>
         {readOnly || editing ? null : <button type="button" className="lf-v52-category-add lf-round-add" onClick={startAdd} aria-label={props.addLabel}><Icon name="add" size={20} /> <span className="lf-add-label-wide">{props.addLabel}</span></button>}
       </div>

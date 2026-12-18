@@ -29,13 +29,16 @@ const ADD_AREAS: AddArea[] = [
   { key: "digital", title: "Digital", description: "Email, social media, subscriptions, devices", icon: "devices", choices: [
     { label: "Digital account", description: "Email, cloud or online services. Do not store passwords.", href: "/vault/digital/records?add=1&digitalType=__other", icon: "devices" },
   ] },
-  // Funeral & wishes has its own area, as on Home (owner, 18 Dec 2026): pets live here now, not in Possessions.
-  { key: "funeral-wishes", title: "Funeral & wishes", description: "Funeral wishes and plan, personal wishes, charity gifts, pets", icon: "local_florist", choices: [
+  // 8 areas, as on Home (owner, 18 Dec 2026): Wishes & care, and Gifts & legacies.
+  { key: "funeral-wishes", title: "Wishes & care", description: "Funeral wishes and plan, personal wishes, pets", icon: "local_florist", choices: [
     { label: "Funeral wishes", description: "Burial or cremation, music, readings and who to invite.", href: "/legal/funeral-wishes?add=1", icon: "local_florist" },
     { label: "Funeral plan", description: "The provider, plan number and what it covers.", href: "/funeral-wishes/funeral-plan?add=1", icon: "receipt_long" },
     { label: "Personal wish", description: "Guidance or instructions for the people you leave behind.", href: "/personal/wishes?add=1", icon: "edit_note" },
-    { label: "Gift to charity", description: "A charity you'd like to remember.", href: "/personal/charity-gifts?add=1", icon: "volunteer_activism" },
     { label: "Pet", description: "Who looks after them, their vet, and how they like to be cared for.", href: "/personal/pets?add=1", icon: "pets" },
+  ] },
+  { key: "gifts", title: "Gifts & legacies", description: "Gifts to people and to charity", icon: "redeem", choices: [
+    { label: "Gift to a person", description: "Money or something you'd like a particular person to have.", href: "/personal/gifts?add=1", icon: "redeem" },
+    { label: "Gift to charity", description: "A charity you'd like to remember.", href: "/personal/charity-gifts?add=1", icon: "volunteer_activism" },
   ] },
   { key: "possessions", title: "Possessions", description: "Vehicles, jewellery, art and other items", icon: "inventory_2", choices: [
     { label: "Meaningful possession", description: "Jewellery, watches, collections, art or heirlooms.", href: "/vault/personal/records?add=1&possessionCategory=other", icon: "inventory_2" },

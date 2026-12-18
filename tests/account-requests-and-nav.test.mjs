@@ -11,12 +11,12 @@ test("back links (accountant feedback, 15 Dec 2026): no menu item is its own par
     for (const child of match[2].matchAll(/path: "([^"]+)"/g)) assert.notEqual(child[1], match[1], `${match[1]} lists itself as a child`);
   }
   assert.doesNotMatch(read("app/(app)/vault/personal/page.tsx"), /\/personal\/pets/, "pets moved to Funeral & wishes");
-  assert.match(read("lib/navigation/defaultBack.ts"), /"\/personal\/pets": \{ path: "\/funeral-wishes", label: "Funeral & wishes" \}/);
+  assert.match(read("lib/navigation/defaultBack.ts"), /"\/personal\/pets": \{ path: "\/funeral-wishes", label: "Wishes & care" \}/);
   const layout = read("app/(app)/layout.tsx");
   assert.match(layout, /possessions: \{ path: "\/vault\/personal", label: "Possessions" \}/, "only known places are accepted");
   assert.match(layout, /if \(cameFrom\) \{ router\.push\(cameFrom\.path\); return; \}/);
   assert.match(read("components/wishes/WishesRecordsWorkspace.tsx"), /\?record=\$\{encodeURIComponent\(row\.id\)\}\$\{fromSuffix\}/);
-  assert.match(screenSource("app/(app)/dashboard/page.tsx"), /title: "Funeral & wishes", icon: "local_florist", href: "\/funeral-wishes"/);
+  assert.match(screenSource("app/(app)/dashboard/page.tsx"), /title: "Wishes & care", icon: "local_florist", href: "\/funeral-wishes"/);
 });
 
 test("Admin › Account requests: review to see, manage to change, a reason for every step, audited", () => {

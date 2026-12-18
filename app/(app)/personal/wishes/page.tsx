@@ -13,7 +13,7 @@ export default function PersonalWishesPage() {
       noun={["wish", "wishes"]}
       summaryHelp="Add your personal wishes here so your loved ones know what matters to you."
       backHref="/funeral-wishes"
-      backLabel="Funeral & wishes"
+      backLabel="Wishes & care"
       icon="favorite"
       showValue={false}
       detailsLabel="Your wish"

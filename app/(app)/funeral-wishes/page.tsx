@@ -5,6 +5,7 @@ import { PageHeader } from "../../../components/ui/V3Primitives";
 import { canonicalizeCategoryTypeValue } from "../../../lib/assets/categoryTypeIntegrity.mjs";
 import WhoToContact from "../../../components/vault/WhoToContact";
 
+// Wishes & care (was Funeral & wishes; 8 areas, owner 18 Dec 2026). Gifts moved to Gifts & legacies (/gifts).
 // Funeral & wishes (owner, 8 Dec 2026). Every record here is stored once in its own place — a funeral plan is a
 // policy under Insurance, pets are also under Possessions — so adding or editing it anywhere changes it everywhere.
 const tiles: CanonicalAssetOverviewTile[] = [
@@ -40,16 +41,6 @@ const tiles: CanonicalAssetOverviewTile[] = [
     categoryKey: "wishes",
   },
   {
-    key: "charity-gifts",
-    title: "Gifts to charity",
-    description: "Charities you’d like to leave something to.",
-    href: "/personal/charity-gifts",
-    addHref: "/personal/charity-gifts?add=1",
-    icon: "favorite",
-    sectionKey: "personal",
-    categoryKey: "charity-gifts",
-  },
-  {
     key: "pets",
     title: "Pets",
     description: "Who looks after your pets, and how they like to be cared for.",
@@ -61,10 +52,10 @@ const tiles: CanonicalAssetOverviewTile[] = [
   },
 ];
 
-export default function FuneralAndWishesPage() {
+export default function WishesAndCarePage() {
   return (
     <section className="lf-v3-area-page">
-      <PageHeader title="Funeral & wishes" description="Your funeral wishes and plan, personal wishes, gifts to charity and who looks after your pets." />
+      <PageHeader title="Wishes & care" description="Your funeral wishes and plan, personal wishes, and who looks after your pets." />
       <CanonicalAssetOverviewGrid tiles={tiles} />
       <WhoToContact area="wishes" />
     </section>

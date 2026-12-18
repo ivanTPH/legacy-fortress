@@ -1,3 +1,4 @@
+import { NOT_POSSESSIONS_CATEGORIES } from "../vault/areas.ts";
 import { assetMatchesLegalCategory } from "../legalCategories.ts";
 import { getAssetsForBucket, type DashboardAssetRow } from "../dashboard/summary.ts";
 import { buildGuidanceItems, PROMPT_POLICY, type GuidanceEvidence, type GuidanceItem } from "./guidance.ts";
@@ -105,7 +106,7 @@ export function evidenceFromFacts(facts: VaultFacts): GuidanceEvidence {
     trustedPeopleCount: facts.contacts.length,
     executorCount: executorRows.length + executorContacts.length + executorLinks.length,
     digitalRecordCount: getAssetsForBucket(rows, "digital").length,
-    possessionCount: rows.filter((row) => text(row.section_key) === "personal" && !["executors", "beneficiaries", "tasks", "wishes", "next-of-kin"].includes(text(row.category_key))).length,
+    possessionCount: rows.filter((row) => text(row.section_key) === "personal" && !NOT_POSSESSIONS_CATEGORIES.has(text(row.category_key))).length,
     wishesCount: rows.filter((row) => /wish|funeral|instruction/.test(`${text(row.section_key)} ${text(row.category_key)} ${text(row.title)}`)).length,
     financeRecordCount: getAssetsForBucket(rows, "finance").length,
   };

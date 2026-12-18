@@ -1347,26 +1347,39 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 .lf-estate-iht-notes { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
 .lf-estate-iht-links { margin: 0 0 8px; }
 
-/* Guides and tips (18 Dec 2026). */
-.lf-guides-tips { padding: 16px 18px; border: 1px solid var(--lf-border, #E7DED6); border-radius: 14px; background: #FBF7F3; margin-bottom: 16px; }
-.lf-guides-tips h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 1.05rem; }
-.lf-guides-tips ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+/* Guides and tips (18 Dec 2026; aligned in the design review the same day): icon, title and arrow on one line, the
+   guide's text lined up under the title, actions in one row, and a clean printout. */
+.lf-guides-tips { padding: 16px 20px; border: 1px solid var(--lf-border, #E7DED6); border-radius: 14px; background: #FBF7F3; margin-bottom: 16px; }
+.lf-guides-tips h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 1.05rem; font-weight: 600; }
+.lf-guides-tips ul { margin: 0; padding-left: 50px; display: grid; gap: 6px; }
 .lf-guides-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 10px; }
 .lf-guides-list > li { border: 1px solid var(--lf-border, #E7DED6); border-radius: 14px; background: var(--lf-surface-card, #fff); scroll-margin-top: 80px; }
-.lf-guides-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 16px; border: 0; background: transparent; text-align: left; cursor: pointer; color: inherit; font: inherit; border-radius: 14px; transition: background-color 120ms; }
+.lf-guides-head { display: grid; grid-template-columns: 40px minmax(0, 1fr) 24px; align-items: center; column-gap: 14px; width: 100%; min-height: 72px; padding: 14px 20px; border: 0; background: transparent; text-align: left; cursor: pointer; color: inherit; font: inherit; border-radius: 14px; transition: background-color 120ms; }
 .lf-guides-head:hover { background: #F6EFEA; }
 .lf-guides-head:active { background: #EBE0D8; }
 .lf-guides-head:focus-visible { outline: 2px solid #8C4A32; outline-offset: 2px; }
-.lf-guides-head > span { flex: 1 1 auto; display: grid; gap: 2px; }
-.lf-guides-head small { color: var(--lf-text-secondary, #6B625C); }
-.lf-guides-head .lf-icon:first-child { color: var(--lf-accent, #7A3D27); }
-.lf-guides-body { padding: 0 16px 16px 52px; }
-.lf-guides-body h3 { font-size: 1rem; margin: 14px 0 6px; }
-.lf-guides-body ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
-.lf-guides-links a { display: inline-flex; align-items: center; gap: 4px; }
-.lf-guides-inapp { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; }
-@media (max-width: 640px) { .lf-guides-body { padding-left: 16px; } }
+.lf-guides-head > span:not(.lf-icon) { display: grid; gap: 2px; min-width: 0; }
+.lf-guides-head > span:not(.lf-icon) strong { font-size: 1rem; font-weight: 600; }
+.lf-guides-head small { color: var(--lf-text-secondary); font-size: 14px; }
+.lf-guides-head > .lf-icon:first-child { justify-self: center; color: var(--lf-accent, #7A3D27); }
+.lf-guides-head > .lf-icon:last-child { justify-self: end; color: var(--lf-text-secondary); }
+.lf-guides-body { padding: 0 20px 20px 74px; }
+.lf-guides-body h3 { font-size: 1rem; font-weight: 600; margin: 16px 0 6px; }
+.lf-guides-body p { margin: 0 0 8px; line-height: 1.55; color: var(--lf-text); }
+.lf-guides-body ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.5; }
+.lf-guides-links a { display: inline-flex; align-items: center; gap: 4px; color: var(--lf-link, #7A3D27); }
+.lf-guides-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.lf-guides-actions > *, .lf-guides-print-all { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 640px) { .lf-guides-body { padding-left: 20px; } .lf-guides-tips ul { padding-left: 20px; } }
 @media (prefers-reduced-motion: reduce) { .lf-guides-head { transition: none; } }
+@media print {
+  body:has(.lf-guides.is-printing) .lf-shell > *:not(.lf-main), body:has(.lf-guides.is-printing) header, body:has(.lf-guides.is-printing) nav,
+  .lf-guides.is-printing .lf-guides-no-print, .lf-guides.is-printing .lf-guides-print-all, .lf-guides.is-printing .lf-guides-head > .lf-icon:last-child { display: none !important; }
+  .lf-guides.is-printing .lf-guides-list > li { border: 0; break-inside: avoid-page; }
+  .lf-guides.is-printing .lf-guides-head { min-height: 0; padding: 0 0 6px; }
+  .lf-guides.is-printing .lf-guides-body { padding: 0 0 16px; }
+  .lf-guides.is-printing .lf-guides-links a::after { content: " (" attr(href) ")"; font-size: 10pt; color: #555; }
+}
 
 /* Home areas fill whole rows (owner, 18 Dec 2026). With the "Add to my Vault" tile there are 8: 4 + 4 on a wide
    screen, 2 across below that, so no tile sits on its own and nothing is stretched across the page. */
@@ -1400,3 +1413,38 @@ a.lf-topbar-shield:focus-visible { outline: 3px solid var(--lf-focus); outline-o
 }
 @media (min-width: 1280px) { .lf-emergency ul { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 1440px) { .lf-family-pack-card ul { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+/* Icons never stretch (design review, 18 Dec 2026). Icons are spans, and several "the text span fills the row"
+   rules (a > span { flex: 1 }) also caught them, squeezing text into a narrow column and pushing icons off-centre.
+   Doubled class so this wins over any of those rules; sizes set elsewhere are untouched. */
+span.lf-icon.lf-icon { flex: 0 0 auto; }
+
+/* Executor letters form (design review, 18 Dec 2026): the heading sits inside the box, every label is directly
+   above its box at the same height, and the dropdown looks like the other boxes. */
+.lf-letters-details { align-items: start; padding: 20px; }
+.lf-letters-details > legend { float: left; grid-column: 1 / -1; width: 100%; margin: 0 0 4px; padding: 0; font-size: 16px; font-weight: 700; }
+.lf-letters-field { align-content: start; }
+.lf-letters-field > span:first-child { line-height: 1.4; }
+.lf-letters-field select { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--lf-border-control); border-radius: 10px; font: inherit; font-weight: 400; background: #FFFFFF; color: var(--lf-text); }
+.lf-letters-field input:focus-visible, .lf-letters-field select:focus-visible, .lf-letters-field textarea:focus-visible { outline: 2px solid #8C4A32; outline-offset: 1px; }
+.lf-letters-toolbar > span { margin-right: auto; }
+/* Box titles on one line (owner, 18 Dec 2026). */
+.lf-family-pack-card li a strong, .lf-emergency li a strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Baseline for boxes and dropdowns with no style of their own (design review, 18 Dec 2026): a few screens styled only
+   their text boxes, so a dropdown showed with no outline ("Choose…" floating on its own). Zero specificity, and only
+   for elements without a class, so nothing already styled changes. */
+:where(select:not([class]):not([multiple]):not([size])) {
+  min-height: 44px; padding: 10px 40px 10px 12px; border: 1px solid var(--lf-border-control, #D9CFC8); border-radius: 10px;
+  background-color: var(--lf-surface-card, #FFFFFF); color: var(--lf-text);
+  -webkit-appearance: none; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%236B625C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 20px;
+}
+:where(input:not([class]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]), textarea:not([class])) {
+  border: 1px solid var(--lf-border-control, #D9CFC8); border-radius: 10px; background-color: var(--lf-surface-card, #FFFFFF); color: var(--lf-text);
+}
+:where(input:not([class]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"])) { min-height: 44px; padding: 10px 12px; }
+:where(textarea:not([class])) { padding: 10px 12px; }
+/* Inside the shared wrapper the wrapper draws the chevron, so no second one. */
+.lf-v4-select-wrap select { background-image: none; }
