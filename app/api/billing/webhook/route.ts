@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabaseAdmin";
 import { applySubscription, invoiceSubscriptionId, stripeRequest, verifyStripeSignature } from "@/lib/billing/stripe";
+import { recordInvoice, recordRefunds } from "@/lib/billing/ledger";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +23,20 @@ export async function POST(request: Request) {
     if (event.type.startsWith("customer.subscription.")) subscriptionId = String(event.data.object.id ?? "");
     if (event.type === "checkout.session.completed") subscriptionId = String(event.data.object.subscription ?? "") || null;
     if (event.type === "invoice.payment_failed" || event.type === "invoice.paid") subscriptionId = invoiceSubscriptionId(event.data.object);
+    let userId: string | null = null;
     if (subscriptionId) {
       const subscription = await stripeRequest<Parameters<typeof applySubscription>[1]>("GET", `subscriptions/${encodeURIComponent(subscriptionId)}`);
-      await applySubscription(admin, subscription);
+      const applied = await applySubscription(admin, subscription);
+      userId = "userId" in applied ? applied.userId ?? null : null;
+    }
+    // Payments ledger (owner, 18 Dec 2026): after the plan is applied, so a first payment is recorded against the
+    // partner it locked in. Refunds need "charge.refunded" switched on for this webhook in Stripe.
+    if (event.type === "invoice.paid") await recordInvoice(admin, "paid", event.data.object, userId);
+    if (event.type === "invoice.payment_failed") await recordInvoice(admin, "failed", event.data.object, userId);
+    if (event.type === "charge.refunded") {
+      const chargeId = String(event.data.object.id ?? "");
+      const refunds = chargeId ? await stripeRequest<{ data?: Array<Record<string, unknown>> }>("GET", "refunds", { charge: chargeId, limit: 100 }) : { data: [] };
+      await recordRefunds(admin, event.data.object, refunds.data ?? []);
     }
     return NextResponse.json({ ok: true });
   } catch {

@@ -15,6 +15,7 @@ import AdminLegalAuthorities from "@/components/admin/AdminLegalAuthorities";
 import AdminOffers from "@/components/admin/AdminOffers";
 import AdminPartnerBranding from "@/components/admin/AdminPartnerBranding";
 import AdminPlanNotice from "@/components/admin/AdminPlanNotice";
+import AdminRevenue from "@/components/admin/AdminRevenue";
 import AdminPrivacyRequests from "@/components/admin/AdminPrivacyRequests";
 import ProbateReleasePanel from "@/components/admin/ProbateReleasePanel";
 import IdentityReviewCompare from "@/components/admin/IdentityReviewCompare";
@@ -56,6 +57,7 @@ type AdminControlPlaneSection =
   | "offers"
   | "partner-branding"
   | "plan-notice"
+  | "revenue"
   | "requests"
   | "support"
   | "audit"
@@ -589,6 +591,11 @@ const PAGE_COPY: Record<AdminControlPlaneSection, { title: string; eyebrow: stri
     title: "Free plan notice",
     eyebrow: "Customers",
     description: "Tell customers still on the free plan that their own vault will need Premium, with 30 days’ notice. Counts only.",
+  },
+  revenue: {
+    title: "Revenue and rebates",
+    eyebrow: "Partners",
+    description: "Each month's plans, payments collected, refused and refunded, and what each partner is owed.",
   },
   "partner-branding": {
     title: "Partner branding",
@@ -1317,6 +1324,7 @@ export default function AdminControlPlaneWorkspace({
         {section === "offers" ? <AdminOffers authFetch={authFetch} /> : null}
         {section === "partner-branding" ? <AdminPartnerBranding authFetch={authFetch} /> : null}
         {section === "plan-notice" ? <AdminPlanNotice authFetch={authFetch} /> : null}
+        {section === "revenue" ? <AdminRevenue authFetch={authFetch} /> : null}
         {section === "requests" ? <AdminPrivacyRequests authFetch={authFetch} /> : null}
         {section === "authorities" || section === "authority-detail" ? <AdminLegalAuthorities key={includeTestAccounts ? "with-tests" : "customers"} authFetch={authFetch} resourceId={section === "authority-detail" ? resourceId : null} capabilities={capabilities} /> : null}
         {section === "audit" ? renderAudit(auditEvents, auditFilter, setAuditFilter) : null}
