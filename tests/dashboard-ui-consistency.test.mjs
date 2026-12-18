@@ -168,7 +168,7 @@ test("dashboard uses authorised Version 3 area summaries and keeps live actions"
     assert.match(dashboardPage, new RegExp(`visible: show${area}Card`));
   }
   assert.doesNotMatch(dashboardPage, /visible: showTaskCard/);
-  assert.match(dashboardPage, /categoryKey !== "tasks"/);
+  assert.match(dashboardPage, /!NOT_POSSESSIONS_CATEGORIES\.has\(categoryKey\)/);
   assert.match(dashboardPage, /markDashboardTaskComplete/);
   assert.match(dashboardPage, /tasks: actionCentreTasks/);
   assert.match(actionQueue, /All up to date/);

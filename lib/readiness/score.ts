@@ -1,3 +1,4 @@
+import { NOT_POSSESSIONS_CATEGORIES } from "../vault/areas.ts";
 import { assetMatchesLegalCategory } from "../legalCategories.ts";
 import { getAssetsForBucket, getAssetsForFinanceCategory } from "../dashboard/summary.ts";
 import type { VaultPreferences } from "../vaultPreferences.ts";
@@ -70,7 +71,7 @@ export function computeReadiness(facts: VaultFacts, preferences: Pick<VaultPrefe
     || executorPeople.some((person) => person.stage === "accepted" || person.stage === "nominated")
     || executorContacts.some((contact) => Boolean(contact.linkedUserId));
   const otherCount = getAssetsForBucket(rows, "business").length + getAssetsForBucket(rows, "digital").length
-    + rows.filter((row) => text(row.section_key) === "personal" && !["executors", "beneficiaries", "tasks", "wishes", "next-of-kin"].includes(text(row.category_key))).length;
+    + rows.filter((row) => text(row.section_key) === "personal" && !NOT_POSSESSIONS_CATEGORIES.has(text(row.category_key))).length;
 
   // The Will to finish, and the person to invite, so each step can name them and open them directly.
   const unsignedWill = wills.find((row) => String(row.metadata_json?.will_signed_on ?? "").trim() === "");

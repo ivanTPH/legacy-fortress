@@ -1,5 +1,6 @@
 "use client";
 
+import { GIFT_CATEGORIES, NOT_POSSESSIONS_CATEGORIES, WISHES_CARE_CATEGORIES } from "../../../lib/vault/areas";
 import EmergencyCard from "../../../components/vault/EmergencyCard";
 import FamilyPackCard from "../../../components/vault/FamilyPackCard";
 import MemoriesForYouCard from "../../../components/vault/MemoriesForYouCard";
@@ -1346,17 +1347,21 @@ const legalSummary = useMemo(() => {
     );
   }
 
-  const wishesRecordCount = sectionEntryRows.filter((row) => /funeral|wish|charity|pet/.test(String(row.category_key ?? ""))).length
-    + assetRows.filter((row) => !row.deleted_at && /funeral|pet/.test(String((row as { category_key?: string | null }).category_key ?? ""))).length;
+  // 8 areas (owner, 18 Dec 2026): Wishes & care (funeral, personal wishes, pets) and Gifts & legacies (people, charity).
+  const liveCategory = (row: AssetRow) => !row.deleted_at && !row.archived_at && row.status !== "archived" ? String(row.category_key ?? "").trim().toLowerCase() : "";
+  const wishesRecordCount = sectionEntryRows.filter((row) => /funeral|wish/.test(String(row.category_key ?? ""))).length
+    + assetRows.filter((row) => WISHES_CARE_CATEGORIES.has(liveCategory(row))).length;
+  const giftsRecordCount = assetRows.filter((row) => GIFT_CATEGORIES.has(liveCategory(row))).length;
   const v3Areas: VaultAreaSummary[] = ([
     { title: "Finances", icon: "account_balance_wallet", href: "/finances", count: financeRecordCount, value: financialSummary.valueText, owed: financialSummary.owedText, updatedAt: financialSummary.addedAt, visible: showFinancialCard },
     { title: "Legal", icon: "gavel", href: "/legal", count: legalRecordCount, updatedAt: legalSummary.addedAt, visible: showLegalCard },
-    // Its own card on Home (accountant feedback, 15 Dec 2026: it felt hidden in the menus).
-    { title: "Funeral & wishes", icon: "local_florist", href: "/funeral-wishes", count: wishesRecordCount, visible: canViewPath("/funeral-wishes", viewer) },
     { title: "Property", icon: "home", href: "/property", count: propertyRecordCount, updatedAt: propertySummary.addedAt, visible: showPropertyCard },
     { title: "Business", icon: "work", href: "/business", count: businessRecordCount, updatedAt: businessSummary.addedAt, visible: showBusinessCard },
     { title: "Digital", icon: "devices", href: "/vault/digital", count: digitalRecordCount, updatedAt: digitalSummary.addedAt, visible: showDigitalCard },
     { title: "Possessions", icon: "inventory_2", href: "/vault/personal", count: possessionsRecordCount, updatedAt: possessionsSummary.addedAt, visible: showPossessionsCard },
+    // Their own cards on Home (accountant feedback, 15 Dec 2026; 8 areas, owner 18 Dec 2026).
+    { title: "Wishes & care", icon: "local_florist", href: "/funeral-wishes", count: wishesRecordCount, visible: canViewPath("/funeral-wishes", viewer) },
+    { title: "Gifts & legacies", icon: "redeem", href: "/gifts", count: giftsRecordCount, visible: canViewPath("/gifts", viewer) },
   ] as (VaultAreaSummary & { visible: boolean })[]).filter((area) => area.visible && (viewer.mode !== "linked" || area.count > 0));
   const recordIds = new Set([
     ...assetRows.filter((row) => !row.deleted_at && !row.archived_at && row.status !== "archived" && getDashboardAssetBucket(row) !== "tasks").map((row) => `asset:${row.id}`),
@@ -2150,7 +2155,7 @@ function buildDashboardAssetBuckets(rows: AssetRow[]) {
   const possessions = activeRows.filter((row) => {
     const sectionKey = String(row.section_key ?? "").trim().toLowerCase();
     const categoryKey = String(row.category_key ?? "").trim().toLowerCase();
-    return sectionKey === "personal" && categoryKey !== "executors" && categoryKey !== "beneficiaries" && categoryKey !== "tasks";
+    return sectionKey === "personal" && !NOT_POSSESSIONS_CATEGORIES.has(categoryKey);
   });
 
   return {

@@ -98,6 +98,7 @@ function Summary({ rows }: { rows: WishRow[] }) {
 export default function CharityGiftsPage() {
   return <WishesRecordsWorkspace
     categorySlug="charity-gifts"
+    back={{ href: "/gifts", label: "Gifts & legacies" }}
     title="Gifts to charity"
     description="Charities you’d like to leave something to."
     addLabel="Add a gift"

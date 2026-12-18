@@ -18,7 +18,7 @@ test("pets live under Funeral & wishes, not Possessions", () => {
   assert.ok(personalPossessionCategories.some((item) => item.value === "pets"), "kept only to name older records");
   assert.match(read("components/records/UniversalRecordWorkspace.tsx"), /personalPossessionCategories\.filter\(\(item\) => item\.value !== "pets"\)\.map/);
   const add = read("app/(app)/components/dashboard/AddToFortressPanel.tsx");
-  assert.match(add, /key: "funeral-wishes", title: "Funeral & wishes"/);
+  assert.match(add, /key: "funeral-wishes", title: "Wishes & care"/);
   assert.doesNotMatch(add.slice(add.indexOf('key: "possessions"')), /personal\/pets/);
 });
 
