@@ -1,11 +1,11 @@
 {
-  "approvedBy": "Ivan (owner), 18 Dec 2026 08:14: \"Approve\" – Admin account search and counts in the database (stage B) 67df3d23…b2ab2c2d15",
+  "approvedBy": "Ivan (owner), 18 Dec 2026 09:27: \"Approve\" – payments ledger and monthly revenue and partner rebate report f56ad1c8…28f04d701f6",
   "mode": "apply",
-  "attempt": 50,
+  "attempt": 51,
   "files": [
     {
-      "file": "20261218090000_admin_account_search.sql",
-      "sha256": "67df3d23b6595c944d9bbd41d5e6da98e6b37bc223afbc27da510b62ab2c2d15"
+      "file": "20261218130000_billing_ledger_and_revenue_report.sql",
+      "sha256": "f56ad1c863a7c3b5269bd78cd99934d831827607a10a9f3f9f1dc28f04d701f6"
     }
   ]
 }

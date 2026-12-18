@@ -59,6 +59,8 @@ export const PLATFORM_ADMIN_NAVIGATION: AdminNavigationGroup[] = [
         // Partner branding and links (owner, 8 Dec 2026).
         { key: "partner-branding", label: "Branding and links", href: "/admin/partner-branding", capability: "organisation:view" },
         { key: "licences", label: "Licences", href: "/admin/licences", capability: "licence:view" },
+        // Plans, revenue and partner rebates by month (owner, 18 Dec 2026).
+        { key: "revenue", label: "Revenue and rebates", href: "/admin/revenue", capability: "admin_users:manage" },
       ] },
     ],
   },
