@@ -500,8 +500,11 @@ test("desktop: layout check on all three logins (Chrome and Safari engine)", asy
       const problems = await layoutProblems(page).catch((error) => [`check failed ${String(error).slice(0, 80)}`]);
       const tag = `${engine.label}-${viewport} ${who} ${where}`;
       console.log(`Desk-layout: ${tag} ${problems.length ? `PROBLEMS ${problems.join(" | ")}` : "ok"}`);
-      if (problems.length) {
-        found.push(`${tag}: ${problems.slice(0, 3).join(" | ")}`);
+      if (problems.length) found.push(`${tag}: ${problems.slice(0, 3).join(" | ")}`);
+      // Design review (owner, 18 Dec 2026): keep a picture of every customer page on a laptop as well, so the screens
+      // can be reviewed for drift after each release, not only when a problem is detected.
+      const keep = problems.length || (who === "vault" && engine.label === "chrome" && viewport === 1440);
+      if (keep) {
         const shot = await page.screenshot({ type: "jpeg", quality: 45, scale: "css", fullPage: true }).catch(() => null);
         if (shot) console.log(`Phone-shot: desk-${engine.label}-${viewport}-${who}${where.replace(/[^a-z0-9]+/gi, "-")} ${shot.toString("base64")}`);
       }
