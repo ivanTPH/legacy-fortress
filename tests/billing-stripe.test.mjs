@@ -56,16 +56,17 @@ test("a plan limit opens the Premium sheet in place, with Not now", () => {
   assert.match(read("app/(app)/layout.tsx"), /<PremiumSheet \/>/);
 });
 
-test("Free is 2 of each type, 6 records and 1 person, enforced by the database as well as the app", () => {
+test("Free is 2 of each type and 10 records and invitations in total (18 Dec 2026), enforced by the database as well as the app", () => {
   const migration = read("supabase/migrations/20261103170000_free_plan_limits.sql");
   assert.match(migration, /record_limit := 6; NEW\.invitation_limit := 1;/);
   assert.match(migration, /PLAN_LIMIT_RECORDS_TYPE/);
   assert.match(migration, /PLAN_LIMIT_INVITATIONS/);
   assert.match(migration, /invitation_status IN \('pending', 'accepted'\)/);
-  assert.match(read("lib/accountPlan.ts"), /STARTER_RECORD_LIMIT = 0;[\s\S]*STARTER_INVITATION_LIMIT = 0;/);
+  assert.match(read("lib/accountPlan.ts"), /STARTER_RECORD_LIMIT = 10;[\s\S]*STARTER_INVITATION_LIMIT = 10;/);
   assert.match(read("supabase/migrations/20261208100000_paid_own_vault.sql"), /record_limit := 0; NEW\.invitation_limit := 0;/);
   assert.match(read("lib/contacts/sendContactInvite.ts"), /PLAN_LIMIT_INVITATIONS/);
-  assert.match(read("app/(app)/account/billing/page.tsx"), /Your own vault needs a subscription/);
+  assert.match(read("supabase/migrations/20261218100000_free_ten_direct_customers.sql"), /NEW\.record_limit := lf_vault_access_private\.free_allowance\(NEW\.user_id\);/);
+  assert.match(read("app/(app)/account/billing/page.tsx"), /records and invitations in total/);
 });
 
 test("Free shares nothing now and has one nominee; each limit opens its Premium sheet", async () => {

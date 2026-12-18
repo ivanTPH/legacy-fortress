@@ -27,10 +27,8 @@ export class PlanLimitError extends Error {
   constructor(kind: "record_limit" | "invitation_limit", limit: number) {
     super(
       limit === 0
-        ? `Starter plan limit reached: your own vault needs a subscription – £4.95 a month or £49.50 a year, starting with 14 days free. Open Billing and Account to start.`
-        : kind === "record_limit"
-          ? `Starter plan limit reached: ${limit} saved records. Upgrade in Billing and Account to continue adding records.`
-          : `Starter plan limit reached: ${limit} invitations. Upgrade in Billing and Account to continue sharing access.`,
+        ? `Starter plan limit reached: your vault starts with Premium – £4.95 a month or £49.50 a year, starting with 14 days free. Open Billing and Account to start.`
+        : `Starter plan limit reached: ${limit} records and invitations in total. Upgrade in Billing and Account to keep adding.`,
     );
     this.name = "PlanLimitError";
     this.kind = kind;
@@ -51,10 +49,11 @@ type RawBillingProfileRow = {
   billing_currency?: string | null;
 };
 
-// Your own vault needs a subscription (owner, 8 Dec 2026): new accounts have no free records or invitations.
-// Invited helpers (executors, attorneys, trusted people) still use Legacy Fortress free for the vaults they help with.
-export const STARTER_RECORD_LIMIT = 0;
-export const STARTER_INVITATION_LIMIT = 0;
+// Free plan (owner, 18 Dec 2026): direct customers have 10 records and invitations in total, then Premium.
+// Customers who came by a partner's link start on Premium (their allowance is 0; the database sets it).
+// Helping with someone else's vault is always free. The database enforces the combined count.
+export const STARTER_RECORD_LIMIT = 10;
+export const STARTER_INVITATION_LIMIT = 10;
 export const DEFAULT_OWNER_PLAN: OwnerPlanKey = "starter";
 export const DEFAULT_OWNER_PLAN_STATUS: OwnerPlanStatus = "active";
 
@@ -158,7 +157,7 @@ export function getOwnerPlanSupportMessage(plan: OwnerPlanProfile) {
   if (plan.accountPlan === "premium") {
     return "Unlimited owner record creation and invitation sending, ready for future billing activation.";
   }
-  return `Starter includes up to ${plan.recordLimit ?? STARTER_RECORD_LIMIT} saved records and ${plan.invitationLimit ?? STARTER_INVITATION_LIMIT} invitations before upgrade.`;
+  return `Starter includes ${plan.recordLimit ?? STARTER_RECORD_LIMIT} records and invitations in total before upgrade.`;
 }
 
 export function getAccountKindLabel(kind: AccountKind) {
