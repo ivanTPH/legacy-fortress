@@ -104,7 +104,7 @@ export default function CanonicalAssetOverviewGrid({ tiles, extraSections = [], 
       key: tile.key, title: tile.title, icon: tile.icon, href: tile.href, count: state.status === "loading" ? null : rows.length, description: "Loading…",
       updatedAt: latestTimestamp(rows.map((row) => row.updated_at ?? row.created_at)),
       addHref: viewer.mode === "linked" ? undefined : tile.addHref,
-    })), ...(viewer.mode === "linked" ? [] : extraSections)]} addTile={viewer.mode === "linked" ? null : { href: "/add", label: "Add to my Vault" }} />
+    })), ...(viewer.mode === "linked" ? [] : extraSections)]} />
     {state.status === "ready" && viewer.mode === "linked" && !recordCount ? <p>No records are assigned in this area.</p> : null}
   </div>;
 }

@@ -49,7 +49,9 @@ test("design review pass 2: even grids, one heading style, no duplicate empty-st
   const css = read("app/v3-screens.css");
   assert.match(css, /\.lf-v52-section-grid\[data-count="2"\] \{ grid-template-columns: repeat\(2/);
   assert.match(css, /\.lf-dashboard-shell > \.lf-family-pack-card, \.lf-dashboard-shell > \.lf-emergency \{ margin: 0; \}/);
-  assert.match(read("app/(app)/finances/page.tsx"), /addTile=\{viewer\.mode === "linked" \? null/);
+  // No "Add to my Vault" filler inside an area (owner, 18 Dec 2026): it led back to every area and repeated the Add button.
+  assert.doesNotMatch(read("app/(app)/finances/page.tsx"), /addTile=/);
+  assert.doesNotMatch(read("app/(app)/components/dashboard/CanonicalAssetOverviewGrid.tsx"), /addTile=/);
   assert.doesNotMatch(read("components/wishes/WishesRecordsWorkspace.tsx"), /<p>\{props\.emptyText\}<\/p>\{readOnly/);
   assert.doesNotMatch(read("components/sections/SectionWorkspace.tsx"), /Nothing added yet\.<\/p>\{canCreateRecords/);
 });
