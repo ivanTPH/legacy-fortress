@@ -406,7 +406,7 @@ export default function WishesRecordsWorkspace(props: Props) {
     {!readOnly && rows.length && !editing ? <div className="lf-wishes-check"><button type="button" className="lf-secondary-btn" disabled={checking} onClick={() => void checkWill()}>{checking ? "Checking your Will…" : "Check against my Will"}</button>{checkNote ? <span role="status">{checkNote}</span> : null}</div> : null}
 
     {loading ? <p className="lf-muted-note">Loading…</p>
-      : !rows.length && !editing ? <div className="lf-wishes-empty"><p>{props.emptyText}</p>{readOnly ? null : <button type="button" className="lf-primary-btn" onClick={startAdd}>{props.addLabel}</button>}</div>
+      : !rows.length && !editing ? <div className="lf-wishes-empty"><p>{props.emptyText}</p></div>
       : editing ? null : <ul className="lf-wishes-list lf-asset-tiles">{ordered.map((row, position) => {
         const pinned = (prefs?.pinnedRecords?.[tileKey] ?? []).includes(row.id);
         const amount = props.cardAmount?.(row) ?? null;

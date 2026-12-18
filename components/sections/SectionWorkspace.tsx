@@ -733,7 +733,7 @@ export default function SectionWorkspace({
       {loading ? <p className="lf-muted-note">Loading…</p> : null}
       {!loading && tableUnavailable ? <p className="lf-muted-note">This section isn’t available just now. Please try again later.</p> : null}
       {!loading && !tableUnavailable && rows.length === 0 && !showForm ? (
-        <div className="lf-wishes-empty"><p>Nothing added yet.</p>{canCreateRecords ? <button type="button" className="lf-primary-btn" onClick={() => setShowForm(true)}>{addLabel}</button> : null}</div>
+        <div className="lf-wishes-empty"><p>Nothing added yet.</p></div>
       ) : null}
       {!loading && !tableUnavailable && rows.length > 0 && filteredRows.length === 0 ? <p className="lf-muted-note">No matching records. Try another word.</p> : null}
       {!loading && !tableUnavailable && !showForm && filteredRows.length > 0 ? (

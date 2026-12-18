@@ -86,22 +86,6 @@ export const APP_ROUTE_MANIFEST: AppRouteNode[] = [
     ],
   },
   {
-    // Funeral & wishes (owner, 8 Dec 2026): one place for the funeral and personal wishes. Each record is stored once
-    // (a funeral plan stays a policy under Insurance, pets stay under Possessions) and simply shows here too.
-    id: "funeral-wishes",
-    label: "Funeral & wishes",
-    path: "/funeral-wishes",
-    icon: <FuneralWishesIcon />,
-    enabled: on,
-    children: [
-      { id: "funeral-wishes-funeral", label: "Funeral wishes", path: "/legal/funeral-wishes", enabled: on },
-      { id: "funeral-wishes-plan", label: "Funeral plan", path: "/funeral-wishes/funeral-plan", enabled: on },
-      { id: "funeral-wishes-personal", label: "Personal wishes", path: "/personal/wishes", vaultSubsectionKey: "personal_wishes", enabled: on },
-      { id: "funeral-wishes-charity", label: "Gifts to charity", path: "/personal/charity-gifts", enabled: on },
-      { id: "funeral-wishes-pets", label: "Pets", path: "/personal/pets", enabled: on },
-    ],
-  },
-  {
     id: "property",
     label: "Property",
     path: "/property",
@@ -142,6 +126,33 @@ export const APP_ROUTE_MANIFEST: AppRouteNode[] = [
     vaultCategoryKey: "personal",
     vaultSubsectionKey: "personal_possessions",
     enabled: on,
+  },
+  {
+    // Wishes & care (was Funeral & wishes, 8 Dec 2026; 8 areas in the same order as Home, owner 18 Dec 2026).
+    // Each record is stored once (a funeral plan stays a policy under Insurance) and simply shows here too.
+    id: "funeral-wishes",
+    label: "Wishes & care",
+    path: "/funeral-wishes",
+    icon: <FuneralWishesIcon />,
+    enabled: on,
+    children: [
+      { id: "funeral-wishes-funeral", label: "Funeral wishes", path: "/legal/funeral-wishes", enabled: on },
+      { id: "funeral-wishes-plan", label: "Funeral plan", path: "/funeral-wishes/funeral-plan", enabled: on },
+      { id: "funeral-wishes-personal", label: "Personal wishes", path: "/personal/wishes", vaultSubsectionKey: "personal_wishes", enabled: on },
+      { id: "funeral-wishes-pets", label: "Pets", path: "/personal/pets", enabled: on },
+    ],
+  },
+  {
+    // Gifts & legacies (owner, 18 Dec 2026): gifts to people and to charity.
+    id: "gifts",
+    label: "Gifts & legacies",
+    path: "/gifts",
+    icon: <Icon name="redeem" size={18} />,
+    enabled: on,
+    children: [
+      { id: "gifts-people", label: "Gifts to people", path: "/personal/gifts", enabled: on },
+      { id: "gifts-charity", label: "Gifts to charity", path: "/personal/charity-gifts", enabled: on },
+    ],
   },
   {
     id: "people-contacts",
