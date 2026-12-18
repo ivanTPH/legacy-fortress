@@ -36,7 +36,7 @@ export type GuidanceRuleKey =
   // Dates from documents (5 Nov 2026)
   | "will_after_marriage" | "id_document_expiry"
   // Estate summary and cards (17 Dec 2026)
-  | "values_out_of_date" | "card_expiry";
+  | "values_out_of_date" | "card_expiry" | "inheritance_tax_check";
 
 export type GuidanceItem = {
   key: GuidanceRuleKey;
@@ -82,6 +82,8 @@ export const PROMPT_POLICY: Record<GuidanceRuleKey, PromptPolicy> = {
   bank_details_current: { tier: "housekeeping", remindDays: 30, dismissDays: 365, doneDays: 365, dismissLabel: "Yes, still correct" },
   // Values over two years old (owner, 17 Dec 2026): a suggestion, never a demand; "Still about right" quiets it for a year.
   values_out_of_date: { tier: "housekeeping", remindDays: 30, dismissDays: 365, doneDays: 365, dismissLabel: "They're still about right" },
+  // Inheritance tax (owner, 18 Dec 2026): a yearly question at most; "I've already looked into this" quiets it for a year.
+  inheritance_tax_check: { tier: "housekeeping", remindDays: 90, dismissDays: 365, doneDays: 365, dismissLabel: "I've already looked into this" },
   // A card expiring this month or next: update the last four digits when the new one comes.
   card_expiry: { tier: "housekeeping", remindDays: 14, dismissDays: 60, doneDays: 60, dismissLabel: "Already updated" },
   // "My Will allows for it" settles it (an ordinary answer), though it ranks high while open.

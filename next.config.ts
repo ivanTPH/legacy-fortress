@@ -107,7 +107,7 @@ const nextConfig: NextConfig = {
     return {
       beforeFiles: [
         { source: "/", destination: "/site/index.html" },
-        ...["how-it-works", "journey", "pricing", "partners", "contact", "privacy", "terms", "digital-legacy"].map((page) => ({ source: `/${page}`, destination: `/site/${page}.html` })),
+        ...["how-it-works", "journey", "pricing", "partners", "contact", "privacy", "terms", "digital-legacy", "family-guides"].map((page) => ({ source: `/${page}`, destination: `/site/${page}.html` })),
         { source: "/partners/guide", destination: "/site/partner-guide.html" },
       ],
       afterFiles: [],
