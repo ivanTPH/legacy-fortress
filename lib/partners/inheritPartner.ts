@@ -2,8 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * Invited people inherit the partner of the Vault that invited them (owner, 17 Dec 2026).
- * - Anyone invited into a Vault gets their own free Legacy Fortress Vault (10 records).
- * - If they upgrade, they're a Legacy Fortress customer, unless the Vault that invited them belongs to a white-labelled
+ * - Helping with someone else's Vault is free; their own Vault is Premium (owner, 8 and 18 Dec 2026).
+ * - If they subscribe, they're a Legacy Fortress customer, unless the Vault that invited them belongs to a white-labelled
  *   partner's customer or member: then they're recorded as that partner's customer, "pending" until they first pay,
  *   when the existing payment hook locks it ("attributed"). After that only Admin can move them, with a reason.
  * - Never changes anyone already tagged, and never tags someone already paying Legacy Fortress directly.

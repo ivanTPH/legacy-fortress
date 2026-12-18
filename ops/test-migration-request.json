@@ -1,10 +1,11 @@
 {
-  "approvedBy": "Ivan (owner), 17 Dec 2026 19:38: \"Approve\" – family memories (Premium only, delivered after a verified death) 9c55cd6a…6e0fb0f1c01",
+  "approvedBy": "Ivan (owner), 18 Dec 2026 08:14: \"Approve\" – Admin account search and counts in the database (stage B) 67df3d23…b2ab2c2d15",
   "mode": "apply",
-  "attempt": 49,
+  "attempt": 50,
   "files": [
-    { "file": "20261217190000_family_memories.sql",
-      "sha256": "9c55cd6a39761cb94f720f21012f23cf6970b0692d2a9f46624966e0fb0f1c01"
+    {
+      "file": "20261218090000_admin_account_search.sql",
+      "sha256": "67df3d23b6595c944d9bbd41d5e6da98e6b37bc223afbc27da510b62ab2c2d15"
     }
   ]
 }

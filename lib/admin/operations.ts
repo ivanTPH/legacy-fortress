@@ -787,7 +787,6 @@ export function isTestAccountEmail(email: string | null | undefined) {
   return /^example\.(test|com|net|org)$/.test(domain) || /\.(test|invalid|localhost)$/.test(domain);
 }
 
-/** Every sign-in account, newest first (up to 10,000; the Admin list shows the first 20 matches). */
 /**
  * Every account, newest first. Several Admin pages ask at once (Overview, Customers, the Inbox), and on a large
  * TEST project each full list is many pages, so one list is shared for a few seconds and calls in flight are joined.
@@ -802,7 +801,36 @@ export async function listAuthUsersNewestFirst(client: AnySupabaseClient): Promi
   return value;
 }
 
+type AccountRow = { id: string; email: string | null; display_name: string | null; created_at: string | null; last_sign_in_at: string | null; email_confirmed_at: string | null; total_count: number };
+const toAuthListUser = (row: AccountRow): AuthListUser => ({
+  id: row.id, email: row.email, created_at: row.created_at, last_sign_in_at: row.last_sign_in_at,
+  email_confirmed_at: row.email_confirmed_at, user_metadata: { display_name: row.display_name },
+});
+
+/**
+ * Accounts from the database in one query (owner, 17 Dec 2026: quicker and more resilient), newest first, paged.
+ * Returns null if the database function isn't there yet, so callers fall back to the Auth API.
+ */
+export async function queryAdminAccounts(client: AnySupabaseClient, options: { query?: string; includeTests?: boolean; onlyIds?: string[] | null; limit?: number; offset?: number } = {}) {
+  const result = await client.rpc("lf_admin_accounts", {
+    p_query: options.query?.trim() || null, p_include_tests: options.includeTests ?? false, p_only_ids: options.onlyIds ?? null,
+    p_limit: options.limit ?? 20, p_offset: options.offset ?? 0,
+  });
+  if (result.error) return null;
+  const rows = (result.data ?? []) as AccountRow[];
+  return { users: rows.map(toAuthListUser), total: Number(rows[0]?.total_count ?? 0) };
+}
+
 async function fetchAuthUsersNewestFirst(client: AnySupabaseClient): Promise<AuthListUser[]> {
+  const fromDatabase: AuthListUser[] = [];
+  for (let offset = 0; offset < 10_000; offset += 5_000) {
+    const page = await queryAdminAccounts(client, { includeTests: true, limit: 5_000, offset });
+    if (!page) { fromDatabase.length = 0; break; }
+    fromDatabase.push(...page.users);
+    if (fromDatabase.length >= page.total || page.users.length < 5_000) return fromDatabase;
+  }
+  if (fromDatabase.length) return fromDatabase;
+  // Fallback: the Auth API, 200 at a time.
   const all: AuthListUser[] = [];
   for (let page = 1; page <= 50; page += 1) {
     const result = await client.auth.admin.listUsers({ page, perPage: 200 });
@@ -817,6 +845,11 @@ async function fetchAuthUsersNewestFirst(client: AnySupabaseClient): Promise<Aut
 /** How many accounts were opened in the last `days` days. Counts only; no names or emails. */
 export async function countNewAccounts(client: AnySupabaseClient, days = 7, now = Date.now(), includeTests = false) {
   const since = new Date(now - days * 24 * 60 * 60 * 1000).toISOString();
+  if (!includeTests) {
+    const counts = await client.rpc("lf_admin_account_counts", { p_since: since });
+    const row = (counts.data as Array<{ new_customers_since: number }> | null)?.[0];
+    if (!counts.error && row) return Number(row.new_customers_since);
+  }
   return (await listAuthUsersNewestFirst(client))
     .filter((user) => String(user.created_at ?? "") >= since && (includeTests || !isTestAccountEmail(user.email))).length;
 }
@@ -826,7 +859,8 @@ export async function lookupUsers(client: AnySupabaseClient, query: string, incl
   const only = onlyIds ? new Set(onlyIds) : null;
   // Newest accounts first (owner, 16 Nov 2026: "how would I know if someone opened a new vault?"). With no search,
   // this is the "New accounts" list.
-  const users = (await listAuthUsersNewestFirst(client)).filter((user) => {
+  const fromDatabase = await queryAdminAccounts(client, { query: normalizedQuery, includeTests, onlyIds, limit: onlyIds ? 50 : 20 });
+  const users = fromDatabase ? fromDatabase.users : (await listAuthUsersNewestFirst(client)).filter((user) => {
     if (only && !only.has(user.id)) return false;
     if (!includeTests && !normalizedQuery && isTestAccountEmail(user.email)) return false;
     if (!normalizedQuery) return true;
