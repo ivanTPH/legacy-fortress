@@ -413,7 +413,7 @@ for (const kind of ["desk", "phone"] as const) {
   });
 }
 
-// Guided set-up (UX review, 10 Nov 2026), shown for the synthetic account without changing anything on TEST:
+// Guided set-up (people-first, owner 20 Dec 2026), shown for the synthetic account without changing anything on TEST:
 // the page is told set-up isn't finished yet, and every table write is answered here instead of reaching TEST.
 for (const kind of ["desk", "phone"] as const) {
   test(`guided set-up screens (${kind})`, async ({ browser }) => {
@@ -442,33 +442,48 @@ for (const kind of ["desk", "phone"] as const) {
       return route.fulfill({ status: 201, json: single ? (rows[0] ?? {}) : rows });
     });
     await page.goto(`${BASE_URL}/onboarding`, { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { name: /Is this right\?|What’s your name\?/ })).toBeVisible({ timeout: 30_000 });
-    await shoot(page, `setup-${kind}-1-name`);
-    await page.getByRole("button", { name: /Yes, continue|^Continue$/ }).click();
-    await expect(page.getByRole("heading", { name: /^Welcome, / })).toBeVisible({ timeout: 30_000 });
-    await shoot(page, `setup-${kind}-2-welcome`);
-    await page.getByRole("link", { name: /Watch a 1-minute tour first/ }).click();
-    await page.waitForURL(/how-it-works\?from=setup/, { timeout: 30_000 });
-    await expect(page.getByRole("link", { name: /Back to set-up/ })).toBeVisible({ timeout: 30_000 });
-    await shoot(page, `setup-${kind}-3-tour`);
-    await page.getByRole("link", { name: /Back to set-up/ }).click();
-    await expect(page.getByRole("heading", { name: /^Welcome, / })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole("button", { name: "Set up with me" }).click();
-    await expect(page.getByRole("heading", { name: "What would you like to keep safe?" })).toBeVisible();
-    await page.getByRole("button", { name: /Bank and savings accounts/ }).click();
-    await page.getByRole("button", { name: /Your home/ }).click();
-    await shoot(page, `setup-${kind}-4-keep-safe`);
+    // People-first set-up (owner, 20 Dec 2026): You, Your family, Who helps, Keep safe, Ready. Writes answered here.
+    await expect(page.getByRole("heading", { name: /Let’s start with you|What’s your name\?/ })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Mobile number")).toBeVisible();
+    await expect(page.getByText("Date of birth")).toBeVisible();
+    await shoot(page, `setup-${kind}-1-you`);
     await page.getByRole("button", { name: "Continue", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Let’s add your first thing" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /A bank or savings account/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Your Will/ })).toHaveCount(0);
-    await shoot(page, `setup-${kind}-5-first-thing`);
-    await page.getByRole("button", { name: "Skip this step" }).click();
-    await expect(page.getByRole("heading", { name: "Who should know about your Vault?" })).toBeVisible();
-    // Every screen offers the same two ways out.
-    await expect(page.getByRole("button", { name: "Skip set-up" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Skip this step" })).toBeVisible();
-    await shoot(page, `setup-${kind}-6-person`);
+    await expect(page.getByRole("heading", { name: "Who’s in your family?" })).toBeVisible({ timeout: 30_000 });
+    await shoot(page, `setup-${kind}-2-family-empty`);
+    await page.getByRole("button", { name: "Add my partner" }).click();
+    await page.getByLabel("Name").fill("Sam Example");
+    await page.getByLabel(/^Email/).fill("sam@example.test");
+    await shoot(page, `setup-${kind}-3-family-adding`);
+    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: "Add a child" }).click();
+    await page.getByLabel("Name").fill("Alex Example");
+    await page.getByLabel("Relationship").selectOption("Son");
+    await page.getByLabel(/^Email/).fill("alex@example.test");
+    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: "Add another child" }).click();
+    await page.getByLabel("Name").fill("Jo Example");
+    await page.getByLabel("Relationship").selectOption("Daughter");
+    await page.getByLabel("Under 18").check();
+    await page.getByRole("button", { name: "Done" }).click();
+    await shoot(page, `setup-${kind}-4-family-added`);
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Who should help if something happens to you?" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: /Jo Example/ })).toHaveCount(0); // under-18s are not offered
+    await page.getByRole("button", { name: /Sam Example/ }).click();
+    await page.getByLabel("Named as an executor in my Will").check();
+    await shoot(page, `setup-${kind}-5-helpers`);
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "What would you like to keep in your Vault?" })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: /^Finances/ }).click();
+    await page.getByRole("button", { name: /^Property/ }).click();
+    await page.getByRole("button", { name: /^Wishes & care/ }).click();
+    await shoot(page, `setup-${kind}-6-keep`);
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByRole("heading", { name: /^Your Vault is ready/ })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("switch").first().check();
+    await expect(page.getByText(/1 person will get a short email/)).toBeVisible();
+    await shoot(page, `setup-${kind}-7-ready`);
+    // Nothing is finished or sent: the test stops before "Go to my Vault".
     await context.close();
   });
 }
