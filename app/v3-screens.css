@@ -1477,3 +1477,36 @@ span.lf-icon.lf-icon { flex: 0 0 auto; }
   .lf-v52-section-grid[data-count="4"] .lf-v52-section-tile[data-long] .lf-v52-section-link strong,
   .lf-v52-section-grid[data-count="8"] .lf-v52-section-tile[data-long] .lf-v52-section-link strong { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* People-first set-up (owner, 20 Dec 2026): family questions, helpers, the 8 areas and Ready. */
+.lf-setup-question { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--lf-border); border-radius: 16px; background: var(--lf-surface-card); }
+.lf-setup-question h2 { margin: 0; font-size: 18px; font-weight: 650; color: var(--lf-text); }
+.lf-setup-question .lf-setup-help { font-size: 15px; }
+.lf-setup-field span small, .lf-setup-hint { font-size: 14px; font-weight: 400; color: var(--lf-text-secondary); }
+.lf-setup-hint { margin: 0; line-height: 1.4; }
+.lf-setup-field select { min-height: 52px; padding: 0 40px 0 14px; border: 1px solid var(--lf-border-input); border-radius: 12px; background: var(--lf-surface-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24'%3E%3Cpath fill='%236B5F5A' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E") no-repeat right 12px center; color: var(--lf-text); font: inherit; font-size: 17px; font-weight: 400; appearance: none; }
+.lf-setup-person { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--lf-border); }
+.lf-setup-person > .lf-icon:first-child { color: var(--lf-link); }
+.lf-setup-person > span:not(.lf-icon) { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.lf-setup-person strong { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-setup-person small { font-size: 14px; color: var(--lf-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lf-setup-person-form { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--lf-border-input); border-radius: 14px; background: var(--lf-surface-page); }
+.lf-setup-person-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.lf-setup-secondary { min-height: 44px; padding: 0 20px; border: 1px solid var(--lf-primary-bg); border-radius: 12px; background: var(--lf-surface-card); color: var(--lf-text); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.lf-setup-secondary:disabled { opacity: 0.5; cursor: not-allowed; }
+.lf-setup-link { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--lf-link); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.lf-setup-add { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border: 1px dashed var(--lf-border-input); border-radius: 12px; background: transparent; color: var(--lf-link); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; transition: background 120ms; }
+.lf-setup-add:hover { background: var(--lf-surface-hover); }
+.lf-setup-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; cursor: pointer; }
+.lf-setup-check input, .lf-setup-switch input { width: 22px; height: 22px; accent-color: var(--lf-primary-bg); }
+.lf-setup-helper { display: grid; gap: 4px; }
+.lf-setup-executor { padding-left: 16px; }
+.lf-setup-areas { display: grid; gap: 10px; }
+.lf-setup-area { min-height: 64px; padding: 10px 14px; }
+.lf-setup-area small { font-size: 14px; }
+@media (min-width: 720px) { .lf-setup-areas { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lf-setup-area > .lf-icon:first-child { display: none; } }
+.lf-setup-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.lf-setup-note { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--lf-surface-subtle); font-size: 15px; line-height: 1.4; color: var(--lf-text); }
+.lf-setup-note > .lf-icon { color: var(--lf-link); }
+@media (prefers-reduced-motion: reduce) { .lf-setup-add { transition: none; } }
+.lf-setup-tour { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--lf-link); font-size: 16px; font-weight: 600; text-decoration: none; }

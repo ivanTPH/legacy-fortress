@@ -500,8 +500,8 @@ test("shared consumer workflow controls support structured capture and assisted 
   assert.match(documentsWorkspace, /This upload does not extract or apply record details/);
   assert.match(documentsWorkspace, /helperText=\{selectedKind === "photo"/);
   assert.match(documentsWorkspace, /disabled=\{saving \|\| !pendingFile\}/);
-  assert.match(onboarding, /Welcome, \{firstName\}/);
-  assert.match(onboarding, /Set up with me/);
-  assert.match(onboarding, /Step \{guidedStep\} of 3/);
+  // People-first set-up (owner, 20 Dec 2026): five screens, a step count on each.
+  assert.match(onboarding, /Your Vault is ready/);
+  assert.match(onboarding, /Step \{index \+ 1\} of \{ORDER\.length\}/);
   assert.match(onboarding, /href="\/terms"/);
 });
