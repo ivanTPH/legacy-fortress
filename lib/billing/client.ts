@@ -15,16 +15,20 @@ export type BillingStatus = {
   documentsUsed: number;
   documentsIncluded: number;
   documentPacks: number;
+  /** Records and invitations together on the free plan (10; 0 for people who came by a partner's link). Null on Premium. */
+  freeAllowance?: number | null;
+  /** Records and invitations counted against the free allowance (owner, 20 Dec 2026). */
+  freeUsed?: number | null;
   source?: "partner" | "partner_ended" | "stripe" | "manual";
 };
 
 export type PremiumReason = "records" | "readOnly" | "type" | "documentPack" | "sharing" | "nominees" | "people" | "storage" | "suggestions" | "weekly";
 
 export const PREMIUM_SHEET_COPY: Record<PremiumReason, { title: string; body: string }> = {
-  records: { title: "Start your vault with Premium", body: "Your own vault is part of Premium. It includes unlimited records, 100 documents and lets advisers suggest documents for you to approve." },
+  records: { title: "Keep adding with Premium", body: "The free plan holds 10 records and invitations in total. Premium has no limit, includes 100 documents and lets advisers suggest documents for you to approve." },
   readOnly: { title: "Restart Premium to make changes", body: "This vault is locked because Premium has ended. Everything saved is safe and nothing has been deleted. Restarting Premium unlocks it straight away." },
   type: { title: "Add all your accounts with Premium", body: "The free plan holds 2 of each kind of record. Premium lets you add every account, pension, policy and property, so nothing is missed." },
-  people: { title: "Invite more people with Premium", body: "The free plan lets you invite one person, usually the person you nominate for after your death. Premium lets you add everyone who'll need to help: family, executors and advisers." },
+  people: { title: "Invite more people with Premium", body: "The free plan holds 10 records and invitations in total. Executors and attorneys never count. Premium lets you add everyone who'll need to help: family and advisers." },
   documentPack: { title: "Add 100 more documents", body: "You've used the documents included with your plan. Add 100 more to your subscription; you can remove them again from Manage subscription." },
   sharing: { title: "Share records now with Premium", body: "On the free plan, your nominee receives your Vault after your death. Premium lets you share chosen records with people now, while you're here to help, and see when they look." },
   nominees: { title: "Nominate more people with Premium", body: "The free plan has one nominee for after your death. Premium lets you nominate as many people as you need, each with the records that matter to them." },

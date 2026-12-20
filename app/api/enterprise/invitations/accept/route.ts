@@ -71,7 +71,7 @@ export async function POST(request: Request) {
 }
 
 // Beyond the licence (owner decision 18 Nov 2026): the person's account is theirs, and they can choose Premium
-// themselves (own vaults need Premium from 8 Dec 2026). Say so plainly instead of a technical error.
+// themselves (partner customers are paid, owner 18 Dec 2026). Say so plainly instead of a technical error.
 const LICENCE_FULL = new Set(["enrolment_link_exhausted", "seat_entitlement_exceeded", "licence_allocation_blocked"]);
 
 function toInvitationResponse(error: unknown) {

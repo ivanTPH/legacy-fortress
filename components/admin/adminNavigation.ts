@@ -33,7 +33,7 @@ export const PLATFORM_ADMIN_NAVIGATION: AdminNavigationGroup[] = [
       { key: "users", label: "Customers", href: "/admin/users", icon: "manage_accounts", tabs: [
         { key: "users", label: "Customers", href: "/admin/users", capability: "users:lookup" },
         { key: "requests", label: "Account requests", href: "/admin/requests", capability: "privacy.case.review" },
-        { key: "plan-notice", label: "Free plan notice", href: "/admin/plan-notice", capability: "users:lookup" },
+        { key: "plan-notice", label: "Plans and stopped payments", href: "/admin/plan-notice", capability: "users:lookup" },
       ] },
       // Campaigns has its own place (owner, 11 Dec 2026): brand, who, write, test, approve (partner and admin), send.
       { key: "offers", label: "Campaigns", href: "/admin/offers", icon: "campaign", capability: "partner.campaign.manage" },

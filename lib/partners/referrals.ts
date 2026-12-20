@@ -7,6 +7,7 @@ import { bandedCommission, normaliseCode, type PartnerBrand } from "./branding.t
  *   the partner's customer ("pending").
  * - The link in place when they first pay wins: their first paid subscription locks the record ("attributed").
  * - After that only an admin can move them, with a reason, and the database refuses anything else.
+ * - Partner customers are paid: arriving by a link removes the free allowance (owner, 18 Dec 2026).
  */
 export const PARTNER_COOKIE = "lf_partner";
 export const PARTNER_IMAGE_BUCKET = "offer-images";
@@ -59,7 +60,19 @@ export async function recordReferral(admin: SupabaseClient, userId: string, valu
   const write = existing.data
     ? await admin.from("partner_referrals").update({ organisation_id: code.organisation_id, code_id: code.id, referred_at: now }).eq("user_id", userId).eq("status", "pending")
     : await admin.from("partner_referrals").insert({ user_id: userId, organisation_id: code.organisation_id, code_id: code.id, status: "pending", referred_at: now });
-  return write.error ? { recorded: false as const, reason: "unavailable" } : { recorded: true as const };
+  if (write.error) return { recorded: false as const, reason: "unavailable" };
+  await startOnPremiumOnly(admin, userId);
+  return { recorded: true as const };
+}
+
+/**
+ * Partner customers are paid (owner, 18 Dec 2026): someone who came by a partner's link has no free allowance.
+ * Only the free plan's allowance changes; Premium, partner seats and stopped payments are left alone. Nothing saved
+ * is hidden or removed. If there's no plan row yet, the database gives the same answer when it's created.
+ */
+export async function startOnPremiumOnly(admin: SupabaseClient, userId: string) {
+  await admin.from("billing_profiles").update({ record_limit: 0, invitation_limit: 0, updated_at: new Date().toISOString() })
+    .eq("user_id", userId).neq("account_plan", "premium").eq("plan_source", "manual");
 }
 
 /** The first paid subscription makes the partner link final. */

@@ -13,7 +13,7 @@ import { loadVaultPreferences, saveVaultPreferences, type VaultPreferences } fro
 import type { OnboardingStepId } from "../../config/onboarding.config";
 import { loadProfileWorkspace, saveProfileWorkspace, type LoadedProfileWorkspace } from "../../lib/profile/workspace";
 import { syncCanonicalContact } from "../../lib/contacts/canonicalContacts";
-import { loadBillingStatus, type BillingStatus } from "../../lib/billing/client";
+import { loadBillingStatus, startCheckout, type BillingStatus } from "../../lib/billing/client";
 import { KEEP_AREAS, nextStepsFor, personRole, canBeTold, type KeepArea, type SetupPerson } from "../../lib/onboarding/peopleFirst";
 
 // People-first set-up (owner, 20 Dec 2026; replaces the 10 Nov money-first set-up). Five short screens: You, Your
@@ -218,7 +218,7 @@ export default function OnboardingPageClient() {
     await finish("/dashboard", false);
   }
 
-  async function finish(destination: string, tell: boolean) {
+  async function finish(destination: string, tell: boolean, card = false) {
     setStatus("");
     setSaving(true);
     try {
@@ -241,11 +241,21 @@ export default function OnboardingPageClient() {
           body: JSON.stringify({ contactIds: toTell }),
         }).catch(() => null);
       }
+      if (card) {
+        const problem = await startCheckout("month", destination);
+        if (problem) { setStatus(`${problem} Your Vault is ready; you can add a card later from Home.`); setSaving(false); }
+        return;
+      }
       router.replace(destination);
     } catch (error) {
       setStatus(`Could not finish setting up: ${error instanceof Error ? error.message : "Unknown error"}`);
       setSaving(false);
     }
+  }
+
+  // Finish set-up (and send any "Let them know" emails), then open secure payment; back to Home afterwards.
+  async function finishWithCard() {
+    await finish("/dashboard", true, true);
   }
 
   function update(key: string, change: Partial<SetupPerson>) {
@@ -279,6 +289,8 @@ export default function OnboardingPageClient() {
   const told = named.filter((person) => person.tell && canBeTold(person));
   const steps = nextStepsFor(keep);
   const showTrial = Boolean(billing && billing.plan === "free" && billing.source !== "partner" && billing.trialAvailable);
+  // Card optional (owner, 20 Dec 2026): direct customers can add a card now, or use 10 records free first.
+  const freeAllowance = Number(billing?.freeAllowance ?? 0);
 
   const personForm = (person: SetupPerson, words: string[]) => (
     <div key={person.key} className="lf-setup-person-form" role="group" aria-label={person.name || "New person"}>
@@ -474,7 +486,13 @@ export default function OnboardingPageClient() {
                 </button>
               ))}
             </section>
-            {showTrial ? (
+            {showTrial && freeAllowance > 0 ? (
+              <section className="lf-setup-question" aria-label="Your plan">
+                <h2>Add a card now, or later</h2>
+                <p className="lf-setup-help">You can add up to {freeAllowance} records free without a card. Add a card to start your 14-day free trial: then £4.95 a month or £49.50 a year. Cancel any time.</p>
+                <button type="button" className="lf-setup-secondary" onClick={() => void finishWithCard()} disabled={saving}>Add a card and start my free trial</button>
+              </section>
+            ) : showTrial ? (
               <p className="lf-setup-note"><Icon name="workspace_premium" size={22} /><span>Your own Vault is part of Premium. Start a 14-day free trial when you add your first record: £4.95 a month or £49.50 a year after that.</span></p>
             ) : null}
             <button type="button" className="lf-setup-primary" onClick={() => void finish("/dashboard", true)} disabled={saving}>{saving ? "Opening your Vault…" : "Go to my Vault"}</button>

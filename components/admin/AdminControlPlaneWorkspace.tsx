@@ -588,9 +588,9 @@ const PAGE_COPY: Record<AdminControlPlaneSection, { title: string; eyebrow: stri
     description: "Owners asking to close their account, for a copy of their data, or other data questions. Answer within one month.",
   },
   "plan-notice": {
-    title: "Free plan notice",
+    title: "Plans and stopped payments",
     eyebrow: "Customers",
-    description: "Tell customers still on the free plan that their own vault will need Premium, with 30 days’ notice. Counts only.",
+    description: "The free plan in one line, and paid vaults where payment stopped, by stage. Counts only.",
   },
   revenue: {
     title: "Revenue and rebates",
