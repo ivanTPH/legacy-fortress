@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { KEEP_AREAS, canBeTold, nextStepsFor, personRole } from "../lib/onboarding/peopleFirst.ts";
-import { LET_THEM_KNOW_PER_DAY, LET_THEM_KNOW_PER_REQUEST, pickContactIds, renderLetThemKnow } from "../lib/onboarding/letThemKnow.ts";
+import { LET_THEM_KNOW_PER_DAY, LET_THEM_KNOW_PER_REQUEST, noticeRole, pickContactIds, renderLetThemKnow } from "../lib/onboarding/letThemKnow.ts";
 
 const read = (path) => fs.readFileSync(path, "utf8");
 const page = read("app/onboarding/OnboardingPageClient.tsx");
@@ -37,10 +37,19 @@ test("people are saved as contacts only; nobody is told until Ready, and telling
 });
 
 test("the Let them know email is content-free and limited", () => {
-  const message = renderLetThemKnow("https://test.mylegacyfortress.com/");
-  assert.match(message.text, /Someone you know uses Legacy Fortress/);
-  assert.match(message.text, /Nothing has been shared with you/);
-  assert.doesNotMatch(message.text + message.html, /sign-in|\$\{|£|your Vault|Will\b/);
+  const executor = renderLetThemKnow("https://test.mylegacyfortress.com/", "executor");
+  assert.match(executor.subject, /named as an executor/);
+  assert.match(executor.text, /An executor sorts out someone's affairs after they die, so this matters\./);
+  assert.match(executor.text, /Register for free: https:\/\/test\.mylegacyfortress\.com\/sign-up\?from=notice/);
+  for (const role of ["executor", "helper", "family"]) {
+    const message = renderLetThemKnow("https://test.mylegacyfortress.com/", role);
+    assert.match(message.text, /Nothing has been shared with you yet/);
+    assert.doesNotMatch(message.text + message.html, /\$\{|£|your Vault/, "names nobody, shows nothing");
+  }
+  assert.equal(noticeRole("executor"), "executor");
+  assert.equal(noticeRole("trusted_contact"), "helper");
+  assert.equal(noticeRole("friend_or_family"), "family");
+  assert.match(read("lib/onboarding/letThemKnow.ts"), /select\("id,email,contact_role"\)/, "wording from the saved role, not the browser");
   assert.equal(LET_THEM_KNOW_PER_REQUEST, 12);
   assert.equal(LET_THEM_KNOW_PER_DAY, 20);
   const ids = pickContactIds(["x", "00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000001", ...Array.from({ length: 20 }, (_, i) => `00000000-0000-4000-8000-0000000001${String(i).padStart(2, "0")}`)]);
