@@ -5,7 +5,7 @@ import { STARTER_RECORD_LIMIT, STARTER_INVITATION_LIMIT, normalizeOwnerPlanProfi
 import { startOnPremiumOnly } from "../lib/partners/referrals.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const sql = read("supabase/migrations/20261218100000_free_ten_direct_customers.sql");
+const sql = read("supabase/migrations/20261220210000_free_ten_direct_customers.sql");
 
 test("direct customers: 10 records and invitations in total, then Premium (owner, 18 Dec 2026)", () => {
   assert.equal(STARTER_RECORD_LIMIT, 10);
@@ -54,4 +54,24 @@ test("partner link sets the free allowance to 0 for free plans only", async () =
   assert.equal(calls[1][1].invitation_limit, 0);
   assert.ok(calls.some((call) => call[0] === "neq" && call[1] === "account_plan" && call[2] === "premium"));
   assert.ok(calls.some((call) => call[0] === "eq" && call[1] === "plan_source" && call[2] === "manual"));
+});
+
+test("card optional at sign-up (owner, 20 Dec 2026): reminded each sign-in, paused at 10", async () => {
+  const { allowanceView, allowanceMessage } = await import("../lib/billing/freeAllowance.ts");
+  assert.deepEqual(allowanceView({ plan: "free", freeAllowance: 10, freeUsed: 3 }), { kind: "using", used: 3, allowance: 10, left: 7 });
+  assert.equal(allowanceView({ plan: "free", freeAllowance: 10, freeUsed: 10 }).kind, "paused");
+  assert.equal(allowanceView({ plan: "premium", freeAllowance: null, freeUsed: null }).kind, "none");
+  assert.equal(allowanceView({ plan: "free", freeAllowance: 0, freeUsed: 0 }).kind, "none", "partner-link customers have no free allowance");
+  assert.equal(allowanceView({ plan: "free", freeAllowance: 10, freeUsed: 1, source: "partner" }).kind, "none");
+  assert.match(allowanceMessage({ kind: "using", used: 3, allowance: 10, left: 7 }).title, /7 of 10 free records left/);
+  assert.match(allowanceMessage({ kind: "paused", allowance: 10 }).body, /Everything is safe/);
+  const reminder = read("components/billing/FreeAllowanceReminder.tsx");
+  assert.match(reminder, /sessionStorage/, "once each sign-in, not once ever");
+  assert.match(read("app/(app)/dashboard/page.tsx"), /<FreeAllowanceReminder \/>/);
+  const setup = read("app/onboarding/OnboardingPageClient.tsx");
+  assert.match(setup, /Add a card and start my free trial/);
+  assert.match(setup, /You can add up to \{freeAllowance\} records free without a card/);
+  const status = read("app/api/billing/status/route.ts");
+  assert.match(status, /freeUsed,/);
+  assert.match(status, /category_key\.is\.null,category_key\.not\.in\.\(beneficiaries,executors,tasks\)/, "counts like the database rule");
 });

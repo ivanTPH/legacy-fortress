@@ -4,6 +4,10 @@
 -- Owner's choices the same morning: 10 in total (records and invitations together); keep "2 of each type";
 -- give the 10 to every direct free account, existing ones included.
 --
+-- 20 Dec 2026 (owner): a card is optional at sign-up. Without one, a direct customer can add up to 10 (records and
+-- invitations together, as above), is reminded at each sign-in, and is paused for new records at 10 until a card
+-- starts the 14-day trial. Nothing in this file changed for that: it is the same free allowance.
+--
 -- This replaces the 8 Dec rule that your own vault needs a subscription from the first record.
 --
 --   * Direct customers (and people invited into a vault): 10 free in total, records plus invitations, then Premium.

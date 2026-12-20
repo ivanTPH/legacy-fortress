@@ -66,7 +66,7 @@ test("Free is 2 of each type and 10 records and invitations in total (18 Dec 202
   assert.match(read("lib/accountPlan.ts"), /STARTER_RECORD_LIMIT = 10;[\s\S]*STARTER_INVITATION_LIMIT = 10;/);
   assert.match(read("supabase/migrations/20261208100000_paid_own_vault.sql"), /record_limit := 0; NEW\.invitation_limit := 0;/);
   assert.match(read("lib/contacts/sendContactInvite.ts"), /PLAN_LIMIT_INVITATIONS/);
-  assert.match(read("supabase/migrations/20261218100000_free_ten_direct_customers.sql"), /NEW\.record_limit := lf_vault_access_private\.free_allowance\(NEW\.user_id\);/);
+  assert.match(read("supabase/migrations/20261220210000_free_ten_direct_customers.sql"), /NEW\.record_limit := lf_vault_access_private\.free_allowance\(NEW\.user_id\);/);
   assert.match(read("app/(app)/account/billing/page.tsx"), /records and invitations in total/);
 });
 

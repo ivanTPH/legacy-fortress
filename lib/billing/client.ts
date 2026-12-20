@@ -17,6 +17,8 @@ export type BillingStatus = {
   documentPacks: number;
   /** Records and invitations together on the free plan (10; 0 for people who came by a partner's link). Null on Premium. */
   freeAllowance?: number | null;
+  /** Records and invitations counted against the free allowance (owner, 20 Dec 2026). */
+  freeUsed?: number | null;
   source?: "partner" | "partner_ended" | "stripe" | "manual";
 };
 
