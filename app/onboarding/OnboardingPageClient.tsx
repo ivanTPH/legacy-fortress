@@ -472,7 +472,7 @@ export default function OnboardingPageClient() {
                   </div>
                 ))}
                 <p className="lf-setup-hint">{told.length
-                  ? `${told.length === 1 ? "1 person" : `${told.length} people`} will get a short email saying someone they know has added them in Legacy Fortress. It doesn’t name you or share anything.`
+                  ? `${told.length === 1 ? "1 person" : `${told.length} people`} will get a short email saying they’ve been named as your executor, asked to help, or added as family, and inviting them to register. It doesn’t name you or share anything.`
                   : "Nobody will be told anything. You can let people know later from People."}</p>
               </section>
             ) : null}
