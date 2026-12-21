@@ -1,5 +1,16 @@
 # Codex Handover
 
+## Billing, the 8 areas, design review and onboarding — 18 to 21 December 2026
+
+- **Plans (owner):** helping with someone else's Vault is free; your own Vault is Premium (£4.95 a month / £49.50 a year, 14-day trial). Card optional at sign-up (20 Dec): without one, direct customers get 10 free (records and non-executor invitations together, 2 of each type), are reminded on Home once each sign-in (`components/billing/FreeAllowanceReminder.tsx`) and are paused for new records at 10. Partner-link customers without a seat get 0. Migration `20261220210000_free_ten_direct_customers.sql` (attempt 52).
+- **Partners:** invitees inherit the inviter's partner (`lib/partners/inheritPartner.ts`). Monthly revenue and rebate report in Admin (`lib/admin/revenueReport.ts`, `billing_payments` ledger fed by the Stripe webhook incl. `charge.refunded`); rebate on collections after VAT and refunds, banded 20% to 50%, payable 30 days after month end. VAT registration, partner VAT and self-billing still to decide.
+- **Admin:** account search and counts by RPC (`lf_admin_accounts`); the identity queue always loads waiting checks.
+- **Vault in 8 areas (18 Dec):** Finances, Legal, Property, Business, Digital, Possessions, Wishes & care (`/funeral-wishes`), Gifts & legacies (`/gifts`, new Gifts to people at `/personal/gifts`). Sets in `lib/vault/areas.ts`; sidebar order matches Home; `/gifts` maps to the Personal section for linked access.
+- **Inheritance tax check and guides:** `lib/vault/ihtCheck.ts` (a question, never advice), `/guides`, public `family-guides`. Wording needs adviser review.
+- **Design review:** hosted laptop check waits for real pages and keeps a screenshot of every Vault page (`Phone-shot: desk-chrome-1440-vault…` lines in the release job log). Area pages open the same way (no breadcrumb or back link); even grids; no Add filler tile inside areas.
+- **Onboarding (20–21 Dec):** people-first set-up in `app/onboarding/OnboardingPageClient.tsx` with shared pieces in `lib/onboarding/peopleFirst.ts`: You (name, optional mobile and date of birth), Your family, Who helps (optional "Named as an executor in my Will"), Keep safe (8 areas), Ready. Partner branding throughout and the firm offered on Who helps. "Let them know" (`lib/onboarding/letThemKnow.ts`, `/api/onboarding/let-them-know`): content-free, role wording (executor, helper, family), register link, own contacts only, once each, 12 a request, 20 a day, audited; never grants access. Registrants from that email get a short welcome (`?from=notice`). Linked people see `/welcome` once (user metadata `linked_welcome_seen_at`).
+- **Report:** onboarding review and decisions in the doc "Legacy Fortress – onboarding review and proposed flow".
+
 ## Admin, analytics and Offers — 3 to 6 December 2026
 
 Owner decisions (live on TEST). Migrations applied only after the owner approved the exact file and sha256.
