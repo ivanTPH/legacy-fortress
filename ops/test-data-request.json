@@ -1,6 +1,5 @@
 {
-  "requestedBy": "Ivan (owner), 7 Dec 2026 10:08: \"Approved\" - read-only inventory to confirm the TEST clean-up migration removed the release-check leftovers",
-  "mode": "synthetic-inventory",
-  "run": 13,
-  "before": "2026-12-06T18:49:00Z"
+  "requestedBy": "Ivan (owner), 21 Dec 2026 16:14: \"can we delete all these test accounts\" - read-only inventory first, for the owner to approve the list",
+  "mode": "inventory",
+  "run": 14
 }
