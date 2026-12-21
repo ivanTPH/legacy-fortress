@@ -14,6 +14,12 @@ async function loadMyBrand(): Promise<PartnerBrand | null> {
   return json?.brand ?? null;
 }
 
+/** The partner brand for the signed-in customer, loaded once a page (also records a waiting partner link). */
+export function loadPartnerBrandOnce() {
+  cached ??= loadMyBrand().catch(() => null);
+  return cached;
+}
+
 export function applyPartnerTheme(brand: PartnerBrand | null) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
@@ -30,8 +36,7 @@ export default function PartnerBrandBadge({ variant = "sidebar" }: { variant?: "
   const [brand, setBrand] = useState<PartnerBrand | null>(null);
   useEffect(() => {
     let active = true;
-    cached ??= loadMyBrand().catch(() => null);
-    void cached.then((value) => { if (!active) return; setBrand(value); applyPartnerTheme(value); });
+    void loadPartnerBrandOnce().then((value) => { if (!active) return; setBrand(value); applyPartnerTheme(value); });
     return () => { active = false; };
   }, []);
   if (!brand) return null;

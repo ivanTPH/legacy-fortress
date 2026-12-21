@@ -528,6 +528,13 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
           } catch {
             onboardingCompleted = false;
           }
+          // Linked welcome (owner, 21 Dec 2026): two short screens, once, for someone helping with another Vault.
+          if (onboardingCompleted && !user.user_metadata?.linked_welcome_seen_at) {
+            if (!mounted) return;
+            setAuthState("redirecting");
+            router.replace("/welcome");
+            return;
+          }
         }
         if (!mounted) return;
         if (!onboardingCompleted) {

@@ -14,13 +14,15 @@ import type { OnboardingStepId } from "../../config/onboarding.config";
 import { loadProfileWorkspace, saveProfileWorkspace, type LoadedProfileWorkspace } from "../../lib/profile/workspace";
 import { syncCanonicalContact } from "../../lib/contacts/canonicalContacts";
 import { loadBillingStatus, startCheckout, type BillingStatus } from "../../lib/billing/client";
+import { applyPartnerTheme, loadPartnerBrandOnce } from "../../components/partners/PartnerBrand";
+import type { PartnerBrand } from "../../lib/partners/branding";
 import { KEEP_AREAS, nextStepsFor, personRole, canBeTold, type KeepArea, type SetupPerson } from "../../lib/onboarding/peopleFirst";
 
 // People-first set-up (owner, 20 Dec 2026; replaces the 10 Nov money-first set-up). Five short screens: You, Your
 // family, Who helps, What to keep safe, Ready. Every screen can be skipped, and "Skip set-up" is always top right.
 // People are saved as contacts as you go, but nobody is told anything until "Let them know" is confirmed on Ready,
 // and telling someone never gives them access: that stays a separate choice in People.
-type Step = "you" | "family" | "helpers" | "keep" | "ready";
+type Step = "you" | "family" | "helpers" | "keep" | "ready" | "noticed";
 const ORDER: Step[] = ["you", "family", "helpers", "keep", "ready"];
 const COMPLETED_STEPS: OnboardingStepId[] = ["identity", "verification", "consent", "personal_details", "vault_categories", "guided_tour", "complete"];
 
@@ -49,6 +51,10 @@ export default function OnboardingPageClient() {
   const [editing, setEditing] = useState<string | null>(null);
   const [keep, setKeep] = useState<KeepArea[]>([]);
   const [billing, setBilling] = useState<BillingStatus | null>(null);
+  // Partner customers see their firm's name and colours through set-up (owner, 21 Dec 2026).
+  const [brand, setBrand] = useState<PartnerBrand | null>(null);
+  // Registered from a "Let them know" email: a short welcome first; their own Vault stays optional.
+  const [fromNotice, setFromNotice] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   // Offer choices at sign-up (owner, 6 Dec 2026): both unticked; the same choices as Settings › Offers and updates.
   const [personaliseOffers, setPersonaliseOffers] = useState(false);
@@ -73,12 +79,18 @@ export default function OnboardingPageClient() {
         router.replace("/dashboard");
         return;
       }
-      const [preferences, profile, plan] = await Promise.all([
+      const [preferences, profile, plan, partnerBrand] = await Promise.all([
         loadVaultPreferences(supabase, user.id),
         loadProfileWorkspace(supabase, { userId: user.id, baseEmail: user.email ?? "" }).catch(() => null),
         loadBillingStatus().catch(() => null),
+        loadPartnerBrandOnce(),
       ]);
       if (!mounted) return;
+      setBrand(partnerBrand);
+      applyPartnerTheme(partnerBrand);
+      let noticeFlag = false;
+      try { noticeFlag = window.localStorage.getItem("lf:from-notice") === "1"; } catch { /* optional */ }
+      setFromNotice(searchParams.get("from") === "notice" || noticeFlag);
       userIdRef.current = user.id;
       preferencesRef.current = preferences;
       profileRef.current = profile;
@@ -149,7 +161,7 @@ export default function OnboardingPageClient() {
       setStatus("Please check your date of birth.");
       return;
     }
-    await run(async (userId) => { await saveYou(userId); setStep("family"); });
+    await run(async (userId) => { await saveYou(userId); setStep(fromNotice ? "noticed" : "family"); });
   }
 
   // People are saved when leaving a screen, so Back and forth never makes duplicates (the contact id is kept).
@@ -246,6 +258,7 @@ export default function OnboardingPageClient() {
         if (problem) { setStatus(`${problem} Your Vault is ready; you can add a card later from Home.`); setSaving(false); }
         return;
       }
+      try { window.localStorage.removeItem("lf:from-notice"); } catch { /* optional */ }
       router.replace(destination);
     } catch (error) {
       setStatus(`Could not finish setting up: ${error instanceof Error ? error.message : "Unknown error"}`);
@@ -266,6 +279,13 @@ export default function OnboardingPageClient() {
     setPeople((current) => [...current, person]);
     setEditing(person.key);
   }
+  // A partner customer's firm, offered as someone to help with their finances. Saved like anyone else, only if chosen.
+  function addAdviser() {
+    if (!brand) return;
+    const person: SetupPerson = { ...newPerson("helper", "Financial adviser"), name: brand.displayName, email: brand.supportEmail ?? "", phone: brand.supportPhone ?? "", helps: true };
+    setPeople((current) => [...current, person]);
+  }
+
   function remove(person: SetupPerson) {
     // A person already saved as a contact stays in People; set-up only forgets them here.
     setPeople((current) => current.filter((item) => item.key !== person.key));
@@ -280,7 +300,8 @@ export default function OnboardingPageClient() {
     );
   }
 
-  const index = ORDER.indexOf(step);
+  const index = Math.max(0, ORDER.indexOf(step));
+  const adviserAdded = Boolean(brand && people.some((person) => person.name === brand.displayName));
   const partners = people.filter((person) => person.kind === "partner");
   const children = people.filter((person) => person.kind === "child");
   const others = people.filter((person) => person.kind === "other");
@@ -344,13 +365,16 @@ export default function OnboardingPageClient() {
       <div className="lf-setup-frame">
       {/* Laptops and tablets only: a short reassurance beside the card. Phones show the card alone. */}
       <aside className="lf-setup-aside" aria-label="About your Vault">
-        <span className="lf-setup-aside-brand"><Icon name="shield" size={24} />Legacy Fortress</span>
+        {brand ? (
+          <span className="lf-setup-aside-brand lf-setup-partner">{brand.logoUrl ? <img src={brand.logoUrl} alt="" /> : <Icon name="shield" size={24} />}{brand.displayName}</span>
+        ) : <span className="lf-setup-aside-brand"><Icon name="shield" size={24} />Legacy Fortress</span>}
         <p className="lf-setup-aside-title">Everything your family will need, in one safe place.</p>
         <ul>
           <li><Icon name="lock" size={22} /><span>Private to you. Nothing is shared until you choose.</span></li>
           <li><Icon name="schedule" size={22} /><span>About 5 minutes. Skip any step, or skip set-up.</span></li>
           <li><Icon name="group" size={22} /><span>Nobody is told anything until you say so.</span></li>
         </ul>
+        {brand ? <p className="lf-setup-powered">Powered by Legacy Fortress</p> : null}
       </aside>
       <div className="lf-setup-card">
         <div className="lf-setup-top">
@@ -358,21 +382,24 @@ export default function OnboardingPageClient() {
             <button type="button" className="lf-setup-back" onClick={() => { setStatus(""); setEditing(null); setStep(ORDER[index - 1]); }}>
               <Icon name="arrow_back" size={20} />Back
             </button>
-          ) : <span className="lf-setup-brand"><Icon name="shield" size={20} />Legacy Fortress</span>}
-          {step !== "ready" ? (
+          ) : <span className="lf-setup-brand">{brand?.logoUrl ? <img src={brand.logoUrl} alt="" /> : <Icon name="shield" size={20} />}{brand ? brand.displayName : "Legacy Fortress"}</span>}
+          {step !== "ready" && step !== "noticed" ? (
             <button type="button" className="lf-setup-skip" onClick={() => void skipSetUp()} disabled={saving}>Skip set-up</button>
           ) : null}
         </div>
-        <div className="lf-setup-steps">
+        {step === "noticed" ? null : <div className="lf-setup-steps">
           <span className="lf-setup-steplabel">Step {index + 1} of {ORDER.length}</span>
           <div className="lf-setup-progress" aria-hidden="true"><span style={{ width: `${Math.round(((index + 1) / ORDER.length) * 100)}%` }} /></div>
-        </div>
+        </div>}
 
         {step === "you" ? (
           <form className="lf-setup-body" onSubmit={(event) => { event.preventDefault(); void continueFromYou(); }}>
             {searchParams.get("required") === "1" ? <p className="lf-setup-help">Just a minute of set-up before you go in.</p> : null}
+            {brand ? <p className="lf-setup-help">Set up with <strong>{brand.displayName}</strong>.</p> : null}
             <h1 ref={headingRef} tabIndex={-1}>{nameKnown ? "Let’s start with you" : "What’s your name?"}</h1>
-            <p className="lf-setup-help">We use your name on your Vault and in emails to you.</p>
+            <p className="lf-setup-help">{fromNotice
+              ? "Someone you know has added you in Legacy Fortress. Tell us your name so they can recognise you."
+              : "We use your name on your Vault and in emails to you."}</p>
             {/* TEST and live refuse to show pages inside other pages (X-Frame-Options: DENY), so the tour opens as its own page with a way back. */}
             <a className="lf-setup-tour" href="/how-it-works?from=setup"><Icon name="play_circle" size={22} />New here? Watch a 1-minute tour first</a>
             <label className="lf-setup-field"><span>First name</span>
@@ -433,6 +460,13 @@ export default function OnboardingPageClient() {
               ))}
             </div>
             {people.filter((person) => person.kind === "helper").filter((person) => editing === person.key || !person.name.trim()).map((person) => personForm(person, ["Friend", "Solicitor", "Accountant", "Financial adviser", "Other"]))}
+            {brand && !adviserAdded && (brand.supportEmail || brand.supportPhone) ? (
+              <button type="button" className="lf-setup-choice" onClick={addAdviser}>
+                <Icon name="support_agent" size={28} />
+                <span><strong>{brand.displayName}</strong><small>Add as someone to help with your finances</small></span>
+                <Icon name="add" size={22} />
+              </button>
+            ) : null}
             <button type="button" className="lf-setup-add" onClick={() => add("helper", "Friend", true)}><Icon name="person_add" size={22} />Add someone else</button>
             <button type="button" className="lf-setup-primary" onClick={() => goNext("helpers")} disabled={saving}>{saving ? "Saving…" : helpers.length ? "Continue" : "I’m not sure yet"}</button>
           </div>
@@ -496,6 +530,16 @@ export default function OnboardingPageClient() {
               <p className="lf-setup-note"><Icon name="workspace_premium" size={22} /><span>Your own Vault is part of Premium. Start a 14-day free trial when you add your first record: £4.95 a month or £49.50 a year after that.</span></p>
             ) : null}
             <button type="button" className="lf-setup-primary" onClick={() => void finish("/dashboard", true)} disabled={saving}>{saving ? "Opening your Vault…" : "Go to my Vault"}</button>
+          </div>
+        ) : null}
+
+        {step === "noticed" ? (
+          <div className="lf-setup-body">
+            <h1 ref={headingRef} tabIndex={-1}>You’re all set{firstName ? `, ${firstName}` : ""}</h1>
+            <p className="lf-setup-help">When the person who added you shares something with you, we’ll email you and it will appear when you sign in. Nothing is shared until they choose.</p>
+            <p className="lf-setup-help">You can also keep your own important records and wishes in a Vault of your own.</p>
+            <button type="button" className="lf-setup-primary" onClick={() => void finish("/dashboard", false)} disabled={saving}>{saving ? "Opening…" : "Done for now"}</button>
+            <button type="button" className="lf-setup-quiet" onClick={() => { setStatus(""); setStep("family"); }} disabled={saving}>Set up my own Vault too</button>
           </div>
         ) : null}
 

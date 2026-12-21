@@ -54,7 +54,7 @@ const OPENING: Record<NoticeRole, { subject: string; lines: string[] }> = {
 
 export function renderLetThemKnow(base: string, role: NoticeRole = "family") {
   const site = base.replace(/\/$/, "");
-  const signUp = `${site}/sign-up?from=notice`;
+  const signUp = `${site}/sign-up?from=notice&next=${encodeURIComponent("/onboarding?from=notice")}`;
   const { subject, lines } = OPENING[role];
   const rest = [
     "Nothing has been shared with you yet, and registering is free.",

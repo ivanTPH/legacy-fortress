@@ -10,6 +10,10 @@ export default function PublicSignUpEntry() {
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next") || "/onboarding";
   const invitedEmail = searchParams.get("email");
+  // From a "Let them know" email (owner, 21 Dec 2026): remember it, so set-up can welcome them properly even if
+  // they confirm their email in another tab.
+  const fromNotice = searchParams.get("from") === "notice";
+  if (fromNotice && typeof window !== "undefined") { try { window.localStorage.setItem("lf:from-notice", "1"); } catch { /* optional */ } }
 
   return (
     <main className="lf-entry-shell">
@@ -23,10 +27,12 @@ export default function PublicSignUpEntry() {
         </div>
 
         <div className="lf-entry-copy">
-          <div className="lf-entry-eyebrow">Private setup</div>
-          <h1>Start your secure legacy vault.</h1>
+          <div className="lf-entry-eyebrow">{fromNotice ? "You’ve been added" : "Private setup"}</div>
+          <h1>{fromNotice ? "Someone you know has added you." : "Start your secure legacy vault."}</h1>
           <p>
-            Create your account, then continue into guided setup for the records, documents, and trusted people your family may need later.
+            {fromNotice
+              ? "Register for free with the email address our message was sent to. Nothing is shared with you until they choose to share it, and we’ll email you when they do."
+              : "Create your account, then continue into guided setup for the records, documents, and trusted people your family may need later."}
           </p>
         </div>
 

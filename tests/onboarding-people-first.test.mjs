@@ -40,7 +40,7 @@ test("the Let them know email is content-free and limited", () => {
   const executor = renderLetThemKnow("https://test.mylegacyfortress.com/", "executor");
   assert.match(executor.subject, /named as an executor/);
   assert.match(executor.text, /An executor sorts out someone's affairs after they die, so this matters\./);
-  assert.match(executor.text, /Register for free: https:\/\/test\.mylegacyfortress\.com\/sign-up\?from=notice/);
+  assert.match(executor.text, /Register for free: https:\/\/test\.mylegacyfortress\.com\/sign-up\?from=notice&next=%2Fonboarding%3Ffrom%3Dnotice/);
   for (const role of ["executor", "helper", "family"]) {
     const message = renderLetThemKnow("https://test.mylegacyfortress.com/", role);
     assert.match(message.text, /Nothing has been shared with you yet/);
