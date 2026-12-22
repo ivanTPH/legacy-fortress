@@ -126,6 +126,78 @@ if (request.mode === "inventory") {
     if (result.error) { refused += 1; if (refused <= 15) console.log(`TestData: still could not delete ${id.slice(0, 8)}: ${result.error.message}`); } else deleted += 1;
   }
   console.log(`TestData: test_rows_deleted=${rowsDeleted} rows_kept_real=${rowsKept} accounts_deleted=${deleted} still_refused=${refused}`);
+} else if (request.mode === "delete-all-except-kept") {
+  // Owner decision (22 Dec 2026 07:34, "Confirm delete all except mine and the demo accounts"): a fresh start on TEST.
+  // Keeps the owner, the demo accounts and the release-check accounts (isKept). Lists the real people's addresses
+  // first, so the owner can invite them back. Rows that involve a kept account are never touched.
+  const keptIds = new Set(users.filter((user) => isKept(String(user.email ?? "").toLowerCase())).map((user) => user.id));
+  const recentCut = Date.now() - 30 * 60 * 1000;
+  const doomed = users.filter((user) => !keptIds.has(user.id) && Date.parse(String(user.created_at ?? "")) <= recentCut);
+  const doomedIds = new Set(doomed.map((user) => user.id));
+  for (const user of doomed) {
+    const email = String(user.email ?? "").toLowerCase();
+    if (email && !groupOf(email)) console.log(`TestData: real ${email} (created ${String(user.created_at ?? "").slice(0, 10)}, confirmed ${user.email_confirmed_at ? "yes" : "no"}, last sign-in ${String(user.last_sign_in_at ?? "never").slice(0, 10)})`);
+  }
+  const isPersonColumn = (key) => /(^|_)(user_id|by|owner)$|_user_id$|^created_by$|^updated_by$/.test(key);
+  const touchesKept = (row) => Object.entries(row).some(([key, value]) => isPersonColumn(key) && typeof value === "string" && keptIds.has(value));
+  async function purge(table, column, ids) {
+    let removed = 0;
+    for (let start = 0; start < ids.length; start += 100) {
+      const found = await admin.from(table).select("*").in(column, ids.slice(start, start + 100));
+      if (found.error) return removed; // table or column not present: nothing to do
+      const safe = found.data.filter((row) => row.id && !touchesKept(row));
+      if (!safe.length) continue;
+      const gone = await admin.from(table).delete().in("id", safe.map((row) => row.id));
+      if (gone.error) console.log(`TestData: ${table}.${column} rows not deleted: ${gone.error.message} ${gone.error.details ?? ""}`); else removed += safe.length;
+    }
+    return removed;
+  }
+  let deleted = 0;
+  let refusedIds = [];
+  for (const user of doomed) {
+    const result = await admin.auth.admin.deleteUser(user.id);
+    if (result.error) refusedIds.push(user.id); else deleted += 1;
+  }
+  console.log(`TestData: first pass deleted=${deleted} refused=${refusedIds.length}`);
+  if (refusedIds.length) {
+    // Children before parents. Rows created by, decided by or owned by an account being deleted.
+    const TABLES = [
+      ["access_operations_case_notes", ["created_by"]], ["identity_verification_review_notes", ["created_by"]],
+      ["legal_authority_reviews", ["reviewer_user_id", "owner_user_id"]], ["legal_authority_use_requests", ["reviewed_by", "owner_user_id"]],
+      ["vault_nomination_records", ["created_by", "owner_user_id"]], ["record_links", ["created_by", "owner_user_id"]],
+      ["legal_authorities", ["activated_by", "created_by", "owner_user_id"]], ["vault_nominations", ["created_by", "cancelled_by", "owner_user_id"]],
+      ["access_operations_cases", ["created_by", "updated_by", "owner_user_id"]], ["verification_requests", ["reviewed_by"]],
+      ["admin_offer_campaigns", ["created_by", "approved_by", "sent_by", "partner_decided_by"]], ["offer_email_templates", ["created_by"]],
+      ["offer_segments", ["created_by"]], ["offer_providers", ["created_by"]],
+    ];
+    let rows = 0;
+    for (const [table, columns] of TABLES) for (const column of columns) rows += await purge(table, column, refusedIds);
+    console.log(`TestData: rows removed so far=${rows}`);
+    const still = [];
+    for (const id of refusedIds) {
+      const result = await admin.auth.admin.deleteUser(id);
+      if (result.error) still.push(id); else deleted += 1;
+    }
+    // Last resort for what remains: remove the account's own top-level records one table at a time, reporting the
+    // database's reason if any is held, so the exact blocker is known.
+    for (const id of still.slice(0, 400)) {
+      for (const [table, column] of [["contact_invitations", "owner_user_id"], ["contacts", "owner_user_id"], ["documents", "owner_user_id"], ["extraction_suggestions", "owner_user_id"], ["wallets", "owner_user_id"], ["assets", "owner_user_id"], ["records", "owner_user_id"]]) {
+        const gone = await admin.from(table).delete().eq(column, id);
+        if (gone.error) console.log(`TestData: blocker ${id.slice(0, 8)} ${table}: ${gone.error.message} ${gone.error.details ?? ""}`);
+      }
+      const result = await admin.auth.admin.deleteUser(id);
+      if (result.error) refusedIds = [...refusedIds]; else deleted += 1;
+    }
+  }
+  const left = [];
+  for (let page = 1; page <= 100; page += 1) {
+    const result = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (result.error) break;
+    left.push(...result.data.users);
+    if (result.data.users.length < 1000) break;
+  }
+  console.log(`TestData: deleted=${deleted} accounts_left=${left.length}`);
+  for (const user of left) if (!keptIds.has(user.id)) console.log(`TestData: left ${String(user.email ?? "(no email)").replace(/^(.{3}).*@/, "$1…@")} ${user.id.slice(0, 8)}`);
 } else if (request.mode === "bin-owner-records") {
   // Owner request (28 Nov 2026): move named synthetic records in the owner's own account to Recently deleted
   // (restorable for 30 days), exactly as the app's Delete does, and report any database error so the cause of a
