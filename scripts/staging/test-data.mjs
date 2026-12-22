@@ -198,6 +198,33 @@ if (request.mode === "inventory") {
   }
   console.log(`TestData: deleted=${deleted} accounts_left=${left.length}`);
   for (const user of left) if (!keptIds.has(user.id)) console.log(`TestData: left ${String(user.email ?? "(no email)").replace(/^(.{3}).*@/, "$1…@")} ${user.id.slice(0, 8)}`);
+} else if (request.mode === "owner-partner-undo") {
+  // Owner report (22 Dec 2026 16:51): opening the Meadowlight test link and then signing in tied the owner's own account
+  // to the test partner (a bug: links must only apply to new sign-ups). Undo exactly that, on the owner's account only:
+  // remove a still-pending link to the TEST partner, and put back the free allowance the link set to 0. Logs before/after.
+  const owner = users.find((user) => String(user.email ?? "").toLowerCase() === "ivanyardley@me.com");
+  if (!owner) throw new Error("owner account not found");
+  const org = await admin.from("enterprise_organisations").select("id").eq("legal_name", "Meadowlight Funeral Plans (TEST partner, fictional)").maybeSingle();
+  if (org.error || !org.data) throw new Error("test partner not found");
+  const show = async (when) => {
+    const ref = await admin.from("partner_referrals").select("organisation_id,status,code_id,referred_at").eq("user_id", owner.id).maybeSingle();
+    const plan = await admin.from("billing_profiles").select("account_plan,plan_source,plan_status,record_limit,invitation_limit").eq("user_id", owner.id).maybeSingle();
+    const r = ref.data ? `${ref.data.organisation_id === org.data.id ? "TEST partner" : "another partner"} ${ref.data.status} since ${ref.data.referred_at}` : "none";
+    console.log(`TestData: ${when}: partner link=${r} | plan=${plan.data ? `${plan.data.account_plan}/${plan.data.plan_source}/${plan.data.plan_status} records=${plan.data.record_limit} invitations=${plan.data.invitation_limit}` : "none"}`);
+    return { ref: ref.data, plan: plan.data };
+  };
+  const before = await show("before");
+  if (before.ref && before.ref.organisation_id === org.data.id && before.ref.status === "pending") {
+    const removed = await admin.from("partner_referrals").delete().eq("user_id", owner.id).eq("organisation_id", org.data.id).eq("status", "pending");
+    if (removed.error) throw new Error(`link not removed: ${removed.error.message}`);
+  }
+  const plan = before.plan;
+  if (plan && plan.account_plan !== "premium" && plan.plan_source === "manual" && Number(plan.record_limit) === 0) {
+    // Every existing free account was given 10 on 20 Dec 2026 (the owner-approved free-ten migration), so 10 restores it.
+    const restored = await admin.from("billing_profiles").update({ record_limit: 10, invitation_limit: 10, updated_at: new Date().toISOString() }).eq("user_id", owner.id).eq("record_limit", 0);
+    if (restored.error) throw new Error(`allowance not restored: ${restored.error.message}`);
+  }
+  await show("after");
 } else if (request.mode === "seed-test-partner") {
   // Owner request (22 Dec 2026): a test partner to show white-label branding. Meadowlight Funeral Plans is a made-up
   // brand (not a real company's name, logo or colours), clearly marked as a test. Safe to run again: it updates
