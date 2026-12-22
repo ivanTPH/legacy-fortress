@@ -1770,3 +1770,59 @@ test("property add diag: attorney pages (phone)", async ({ browser }) => {
     await context.close();
   }
 });
+
+// Meadowlight click-through (owner, 22 Dec 2026): every main vault page of the synthetic demo account, shown with the
+// made-up Meadowlight brand, photographed full length for a shareable click-through preview. As above, the brand is
+// answered here, so the account is never linked to the partner and nothing on TEST changes.
+const CLICK_PAGES: Array<[string, string]> = [
+  ["home", "/dashboard"], ["finances", "/finances"], ["bank", "/finances/bank"], ["legal", "/legal"], ["wills", "/legal/wills"],
+  ["property", "/property"], ["business", "/business"], ["digital", "/vault/digital"], ["possessions", "/vault/personal"],
+  ["wishes", "/funeral-wishes"], ["gifts", "/gifts"], ["people", "/people-access"], ["inbox", "/actions"], ["settings", "/settings"],
+];
+for (const kind of ["desk", "phone"] as const) {
+  test(`meadowlight click-through (${kind})`, async ({ browser }) => {
+    test.setTimeout(420_000);
+    const fresh = () => kind === "desk"
+      ? browser.newContext({ viewport: { width: 1440, height: 900 } })
+      : browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const full = async (page: Page, name: string) => {
+      await page.addStyleTag({ content: ".lf-uat-environment-banner{display:none!important}" }).catch(() => undefined);
+      await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
+      await page.locator(".lf-shell-loading").first().waitFor({ state: "hidden", timeout: 20_000 }).catch(() => undefined);
+      await page.waitForTimeout(2000);
+      const shot = await page.screenshot({ type: "jpeg", quality: 72, fullPage: true });
+      console.log(`Click-shot: ${kind}-${name} ${new URL(page.url()).pathname} ${shot.toString("base64")}`);
+      await assertNoErrorPage(page, name);
+    };
+    const visitor = await fresh();
+    const link = await visitor.newPage();
+    await link.goto(`${BASE_URL}/p/meadowlight-test`, { waitUntil: "domcontentloaded" });
+    await expect(link.getByText(/Meadowlight/).first()).toBeVisible({ timeout: 30_000 });
+    await full(link, "welcome");
+    const logoUrl = await link.evaluate(() => (document.querySelector("img[src*='/partners/']") as HTMLImageElement | null)?.src ?? null);
+    await visitor.close();
+    const context = await fresh();
+    const app = await context.newPage();
+    const brand = {
+      organisationId: "00000000-0000-4000-8000-000000000000", displayName: "Meadowlight Funeral Plans", logoUrl,
+      primaryColor: "#2F5D50", accentColor: "#7A3E5D", iconStyle: "rounded",
+      supportEmail: "hello@meadowlight.example", supportPhone: "01632 960000",
+      welcomeText: "Welcome from Meadowlight. Your funeral plan, your wishes and the things your family will need, kept safe in one place.",
+      scene: "family", companion: "robin",
+    };
+    await app.route("**/api/partners/me", (route) => route.fulfill({ json: { brand } }));
+    await signIn(app);
+    for (const [name, path] of CLICK_PAGES) {
+      await app.goto(`${BASE_URL}${path}`, { waitUntil: "domcontentloaded" });
+      await app.locator("main h1, main h2").first().waitFor({ state: "visible", timeout: 30_000 }).catch(() => null);
+      await full(app, name);
+    }
+    for (const [name, path] of [["bank-open", "/finances/bank"], ["wills-open", "/legal/wills"]] as const) {
+      await app.goto(`${BASE_URL}${path}`, { waitUntil: "domcontentloaded" });
+      await app.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
+      const row = app.locator("main button[aria-expanded='false'], main [role='button'][aria-expanded='false']").first();
+      if (await row.isVisible().catch(() => false)) { await row.click().catch(() => undefined); await full(app, name); }
+    }
+    await context.close();
+  });
+}
