@@ -1803,6 +1803,12 @@ for (const kind of ["desk", "phone"] as const) {
     const visitor = await fresh();
     const link = await visitor.newPage();
     await link.goto(`${BASE_URL}/p/meadowlight-test`, { waitUntil: "domcontentloaded" });
+    const gate = link.getByLabel("Preview code");
+    if (await gate.isVisible({ timeout: 15_000 }).catch(() => false)) {
+      await full(link, "preview-code");
+      await gate.fill("pc5454");
+      await link.getByRole("button", { name: "Show the page" }).click();
+    }
     await expect(link.getByText(/Meadowlight/).first()).toBeVisible({ timeout: 30_000 });
     await full(link, "welcome");
     const logoUrl = await link.evaluate(() => (document.querySelector("img[src*='/partners/']") as HTMLImageElement | null)?.src ?? null);
