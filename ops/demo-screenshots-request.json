@@ -1,1 +1,5 @@
-{"requestedBy": "Ivan (owner), 20 Dec 2026: people-first set-up screens (synthetic demo account only, every write answered by the test, nothing sent)", "run": 116, "grep": "guided set-up screens"}
+{
+  "requestedBy": "Ivan (owner), 22 Dec 2026: show the test partner's branding (fictional Meadowlight brand; synthetic account; nothing changed)",
+  "run": 117,
+  "grep": "test partner branding"
+}

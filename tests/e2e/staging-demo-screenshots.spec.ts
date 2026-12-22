@@ -413,6 +413,47 @@ for (const kind of ["desk", "phone"] as const) {
   });
 }
 
+// Test partner branding (owner, 22 Dec 2026): Meadowlight Funeral Plans, a made-up brand. The partner's public link
+// page is real; inside the app the synthetic account is shown with that brand by answering the brand lookup here, so
+// the account is never linked to the partner and nothing on TEST changes.
+for (const kind of ["desk", "phone"] as const) {
+  test(`test partner branding (${kind})`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const fresh = () => kind === "desk"
+      ? browser.newContext({ viewport: { width: 1440, height: 900 } })
+      : browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+    const visitor = await fresh();
+    const page = await visitor.newPage();
+    await page.goto(`${BASE_URL}/p/meadowlight-test`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByText(/Meadowlight/).first()).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    await shoot(page, `partner-${kind}-1-link-page`);
+    const brandJson = await page.evaluate(async () => {
+      const img = document.querySelector("img[src*='/partners/']") as HTMLImageElement | null;
+      return img?.src ?? null;
+    });
+    await visitor.close();
+    const context = await fresh();
+    const app = await context.newPage();
+    const brand = {
+      organisationId: "00000000-0000-4000-8000-000000000000", displayName: "Meadowlight Funeral Plans", logoUrl: brandJson,
+      primaryColor: "#2F5D50", accentColor: "#7A3E5D", iconStyle: "rounded",
+      supportEmail: "hello@meadowlight.example", supportPhone: "01632 960000",
+      welcomeText: "Welcome from Meadowlight. Your funeral plan, your wishes and the things your family will need, kept safe in one place.",
+    };
+    await app.route("**/api/partners/me", (route) => route.fulfill({ json: { brand } }));
+    await signIn(app);
+    await app.goto(`${BASE_URL}/dashboard`, { waitUntil: "domcontentloaded" });
+    await app.locator("main h1, main h2").first().waitFor({ state: "visible", timeout: 30_000 }).catch(() => null);
+    await app.waitForTimeout(2500);
+    await shoot(app, `partner-${kind}-2-home`);
+    await app.goto(`${BASE_URL}/finances`, { waitUntil: "domcontentloaded" });
+    await app.waitForTimeout(3000);
+    await shoot(app, `partner-${kind}-3-finances`);
+    await context.close();
+  });
+}
+
 // Guided set-up (people-first, owner 20 Dec 2026), shown for the synthetic account without changing anything on TEST:
 // the page is told set-up isn't finished yet, and every table write is answered here instead of reaching TEST.
 for (const kind of ["desk", "phone"] as const) {
