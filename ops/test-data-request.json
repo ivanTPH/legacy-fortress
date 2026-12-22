@@ -1,5 +1,5 @@
 {
-  "requestedBy": "Ivan (owner), 22 Dec 2026 07:34: \"Confirm delete all except mine and the demo accounts\" - permanent; lists real addresses first so the owner can invite them back",
-  "mode": "delete-all-except-kept",
-  "run": 17
+  "requestedBy": "Ivan (owner), 22 Dec 2026 08:33: check Andy Lowe was deleted and whether he has registered again - read only",
+  "mode": "inventory",
+  "run": 18
 }
