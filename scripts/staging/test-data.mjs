@@ -80,6 +80,52 @@ if (request.mode === "inventory") {
     }
   }
   console.log(`TestData: deleted=${deleted} refused=${refused} left_recent=${skippedRecent}`);
+} else if (request.mode === "delete-with-test-rows") {
+  // Owner request (22 Dec 2026): the throwaway release-check accounts that "delete" could not remove, because the
+  // database keeps rows they created (test offers, access cases, legal authorities, nominations). For each approved
+  // test account: delete those rows first, but ONLY rows where every person on the row is also a test account (or
+  // empty); any row that touches a real account (including the owner's) is left and reported. Then delete the account.
+  const approvedGroups = new Set(request.groups ?? []);
+  const testIds = new Set();
+  for (const [group, rows] of groups) if (approvedGroups.has(group)) for (const row of rows) if (!isKept(row.email) && Date.parse(row.createdAt) <= Date.now() - 2 * 60 * 60 * 1000) testIds.add(row.id);
+  const allIds = new Set(users.map((user) => user.id));
+  const isPersonColumn = (key) => /(^|_)(user_id|by|owner)$|_user_id$|^created_by$|^updated_by$/.test(key);
+  const touchesReal = (row) => Object.entries(row).some(([key, value]) => isPersonColumn(key) && typeof value === "string" && allIds.has(value) && !testIds.has(value));
+  // Children before parents, so one test row never blocks another.
+  const BLOCKERS = [
+    ["access_operations_case_notes", ["created_by"]], ["identity_verification_review_notes", ["created_by"]],
+    ["legal_authority_reviews", ["reviewer_user_id"]], ["legal_authority_use_requests", ["reviewed_by"]],
+    ["vault_nomination_records", ["created_by"]], ["record_links", ["created_by"]],
+    ["vault_nominations", ["created_by", "cancelled_by"]], ["legal_authorities", ["activated_by", "created_by"]],
+    ["access_operations_cases", ["created_by", "updated_by"]], ["verification_requests", ["reviewed_by"]],
+    ["admin_offer_campaigns", ["created_by", "approved_by", "sent_by"]], ["offer_email_templates", ["created_by"]],
+    ["offer_segments", ["created_by"]], ["offer_providers", ["created_by"]],
+  ];
+  const ids = [...testIds];
+  let rowsDeleted = 0;
+  let rowsKept = 0;
+  for (const [table, columns] of BLOCKERS) {
+    for (const column of columns) {
+      for (let start = 0; start < ids.length; start += 100) {
+        const chunk = ids.slice(start, start + 100);
+        const found = await admin.from(table).select("*").in(column, chunk);
+        if (found.error) { console.log(`TestData: ${table}.${column} not read: ${found.error.message}`); break; }
+        const safe = found.data.filter((row) => !touchesReal(row));
+        rowsKept += found.data.length - safe.length;
+        for (const row of found.data) if (touchesReal(row)) console.log(`TestData: kept ${table} row ${String(row.id ?? "").slice(0, 8)} (involves a real account)`);
+        if (!safe.length || !safe.every((row) => row.id)) continue;
+        const removed = await admin.from(table).delete().in("id", safe.map((row) => row.id));
+        if (removed.error) console.log(`TestData: ${table} rows not deleted: ${removed.error.message}`); else rowsDeleted += safe.length;
+      }
+    }
+  }
+  let deleted = 0;
+  let refused = 0;
+  for (const id of ids) {
+    const result = await admin.auth.admin.deleteUser(id);
+    if (result.error) { refused += 1; if (refused <= 15) console.log(`TestData: still could not delete ${id.slice(0, 8)}: ${result.error.message}`); } else deleted += 1;
+  }
+  console.log(`TestData: test_rows_deleted=${rowsDeleted} rows_kept_real=${rowsKept} accounts_deleted=${deleted} still_refused=${refused}`);
 } else if (request.mode === "bin-owner-records") {
   // Owner request (28 Nov 2026): move named synthetic records in the owner's own account to Recently deleted
   // (restorable for 30 days), exactly as the app's Delete does, and report any database error so the cause of a

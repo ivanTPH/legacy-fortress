@@ -1,7 +1,7 @@
 {
-  "requestedBy": "Ivan (owner), 21 Dec 2026 16:21: \"if these are not needed 2,840 throw away\" - permanent deletion of the five release-check groups only",
-  "mode": "delete",
-  "run": 15,
+  "requestedBy": "Ivan (owner), 22 Dec 2026 07:25: \"i still seem to have lots of test emails\" - remove the throwaway release-check accounts the first delete could not, with only the test rows they created",
+  "mode": "delete-with-test-rows",
+  "run": 16,
   "groups": [
     "Release Admin check runs (throwaway)",
     "Release ID-check runs (throwaway)",
