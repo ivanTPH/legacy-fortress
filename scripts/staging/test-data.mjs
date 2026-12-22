@@ -198,6 +198,34 @@ if (request.mode === "inventory") {
   }
   console.log(`TestData: deleted=${deleted} accounts_left=${left.length}`);
   for (const user of left) if (!keptIds.has(user.id)) console.log(`TestData: left ${String(user.email ?? "(no email)").replace(/^(.{3}).*@/, "$1…@")} ${user.id.slice(0, 8)}`);
+} else if (request.mode === "seed-test-partner") {
+  // Owner request (22 Dec 2026): a test partner to show white-label branding. Meadowlight Funeral Plans is a made-up
+  // brand (not a real company's name, logo or colours), clearly marked as a test. Safe to run again: it updates
+  // the same organisation. Creates no customers and changes no accounts.
+  const LEGAL = "Meadowlight Funeral Plans (TEST partner, fictional)";
+  const found = await admin.from("enterprise_organisations").select("id").eq("legal_name", LEGAL).maybeSingle();
+  let orgId = found.data?.id;
+  if (!orgId) {
+    const made = await admin.from("enterprise_organisations").insert({ legal_name: LEGAL, trading_name: "Meadowlight Funeral Plans", organisation_type: "funeral_provider", status: "active" }).select("id").single();
+    if (made.error) throw new Error(`Organisation not created: ${made.error.message}`);
+    orgId = made.data.id;
+  }
+  const logoPath = `partners/${orgId}.png`;
+  const logo = await import("node:fs").then((fs) => fs.readFileSync(new URL("../../ops/assets/meadowlight-logo.png", import.meta.url)));
+  const upload = await admin.storage.from("offer-images").upload(logoPath, logo, { contentType: "image/png", upsert: true });
+  if (upload.error) throw new Error(`Logo not uploaded: ${upload.error.message}`);
+  const brand = {
+    organisation_id: orgId, display_name: "Meadowlight Funeral Plans", logo_path: logoPath,
+    primary_color: "#2F5D50", accent_color: "#7A3E5D", icon_style: "rounded",
+    support_email: "hello@meadowlight.example", support_phone: "01632 960000",
+    welcome_text: "Welcome from Meadowlight. Your funeral plan, your wishes and the things your family will need, kept safe in one place.",
+    status: "published", updated_at: new Date().toISOString(),
+  };
+  const saved = await admin.from("partner_brands").upsert(brand, { onConflict: "organisation_id" });
+  if (saved.error) throw new Error(`Brand not saved: ${saved.error.message}`);
+  const code = await admin.from("partner_referral_codes").upsert({ organisation_id: orgId, code: "meadowlight-test", label: "Test partner link", status: "active" }, { onConflict: "code" });
+  if (code.error) throw new Error(`Link not saved: ${code.error.message}`);
+  console.log(`TestData: test partner ready org=${orgId.slice(0, 8)} link=/p/meadowlight-test`);
 } else if (request.mode === "bin-owner-records") {
   // Owner request (28 Nov 2026): move named synthetic records in the owner's own account to Recently deleted
   // (restorable for 30 days), exactly as the app's Delete does, and report any database error so the cause of a
