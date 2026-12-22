@@ -287,8 +287,8 @@ test("add-to-fortress keeps one contextual heading and the approved area and sec
   assert.match(page, /<AddToFortressPanel \/>/);
   assert.doesNotMatch(page, /<PageHeader/);
   assert.match(panel, /<h1>\{area\?\.title/);
-  assert.match(panel, /What would you like to record\?/);
-  assert.match(panel, /Choose a section/);
+  assert.match(panel, /What.s not in your vault yet/);
+  assert.match(panel, /Choose what to add/);
   assert.match(panel, /aria-label="Choose what to add"/);
   assert.match(panel, /className="lf-v3-destination-grid lf-v52-add-area-grid"/);
   assert.match(panel, /className="lf-v52-add-choice-grid"/);
