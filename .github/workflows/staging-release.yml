@@ -76,3 +76,11 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/hosted-cross-account-isolation.mjs
+
+      - name: Remove this run's throwaway test accounts
+        if: always()
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://supabase-test.mylegacyfortress.com
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
+          TEST_DATA_REQUEST: '{"requestedBy":"release workflow (owner decision 22 Dec 2026: remove release-check accounts after each run)","mode":"clear-release-accounts"}'
+        run: node scripts/staging/test-data.mjs

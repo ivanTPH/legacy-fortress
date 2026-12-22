@@ -15,7 +15,8 @@ import { createClient } from "@supabase/supabase-js";
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 if (URL.replace(/\/$/, "") !== "https://supabase-test.mylegacyfortress.com") throw new Error("TEST only");
 const admin = createClient(URL, process.env.SUPABASE_SERVICE_ROLE_KEY ?? "", { auth: { persistSession: false } });
-const request = JSON.parse(readFileSync("ops/test-data-request.json", "utf8"));
+// The release workflow passes its own clean-up request here (owner, 22 Dec 2026); otherwise the owner-approved file.
+const request = JSON.parse(process.env.TEST_DATA_REQUEST || readFileSync("ops/test-data-request.json", "utf8"));
 
 // The public "Bill Smith" demo (lib/demo/config.ts) signs in with the two legacyfortress.test accounts.
 const KEEP = new Set(["staging-demo-shots@example.test", "ivanyardley@me.com", "bill.smith.demo.owner@legacyfortress.test", "bill.smith.demo.reviewer@legacyfortress.test"]);
@@ -80,14 +81,32 @@ if (request.mode === "inventory") {
     }
   }
   console.log(`TestData: deleted=${deleted} refused=${refused} left_recent=${skippedRecent}`);
-} else if (request.mode === "delete-with-test-rows") {
+} else if (request.mode === "delete-with-test-rows" || request.mode === "clear-release-accounts") {
   // Owner request (22 Dec 2026): the throwaway release-check accounts that "delete" could not remove, because the
   // database keeps rows they created (test offers, access cases, legal authorities, nominations). For each approved
   // test account: delete those rows first, but ONLY rows where every person on the row is also a test account (or
   // empty); any row that touches a real account (including the owner's) is left and reported. Then delete the account.
   const approvedGroups = new Set(request.groups ?? []);
   const testIds = new Set();
-  for (const [group, rows] of groups) if (approvedGroups.has(group)) for (const row of rows) if (!isKept(row.email) && Date.parse(row.createdAt) <= Date.now() - 2 * 60 * 60 * 1000) testIds.add(row.id);
+  if (request.mode === "clear-release-accounts") {
+    // Owner decision (22 Dec 2026 22:24): the release checks' throwaway accounts (every @example.test address and the
+    // release groups) are removed at the end of each release, and once now for the backlog. Kept accounts never.
+    for (const user of users) {
+      const email = String(user.email ?? "").toLowerCase();
+      if (!email || isKept(email)) continue;
+      if (email.endsWith("@example.test") || String(groupOf(email) ?? "").startsWith("Release ")) testIds.add(user.id);
+    }
+    // Offers made only by synthetic accounts (owner-approved database change 20261222230000): removed first.
+    let campaigns = 0;
+    for (const id of testIds) {
+      const purged = await admin.rpc("lf_purge_synthetic_offers", { p_user: id });
+      if (purged.error) { if (!/function|schema cache/i.test(purged.error.message)) console.log(`TestData: offers not purged for ${id.slice(0, 8)}: ${purged.error.message}`); }
+      else campaigns += Number(purged.data ?? 0);
+    }
+    console.log(`TestData: release accounts found=${testIds.size} synthetic_campaigns_removed=${campaigns}`);
+  } else {
+    for (const [group, rows] of groups) if (approvedGroups.has(group)) for (const row of rows) if (!isKept(row.email) && Date.parse(row.createdAt) <= Date.now() - 2 * 60 * 60 * 1000) testIds.add(row.id);
+  }
   const allIds = new Set(users.map((user) => user.id));
   const isPersonColumn = (key) => /(^|_)(user_id|by|owner)$|_user_id$|^created_by$|^updated_by$/.test(key);
   const touchesReal = (row) => Object.entries(row).some(([key, value]) => isPersonColumn(key) && typeof value === "string" && allIds.has(value) && !testIds.has(value));
