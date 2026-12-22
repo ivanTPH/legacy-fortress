@@ -425,6 +425,11 @@ for (const kind of ["desk", "phone"] as const) {
     const visitor = await fresh();
     const page = await visitor.newPage();
     await page.goto(`${BASE_URL}/p/meadowlight-test`, { waitUntil: "domcontentloaded" });
+    // Kept behind a preview code until launch (owner, 22 Dec 2026).
+    await expect(page.getByRole("heading", { name: "This page isn’t live yet" })).toBeVisible({ timeout: 30_000 });
+    await shoot(page, `partner-${kind}-0-preview-code`);
+    await page.getByLabel("Preview code").fill("pc5454");
+    await page.getByRole("button", { name: "Show the page" }).click();
     await expect(page.getByText(/Meadowlight/).first()).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(1500);
     await shoot(page, `partner-${kind}-1-link-page`);
@@ -440,6 +445,7 @@ for (const kind of ["desk", "phone"] as const) {
       primaryColor: "#2F5D50", accentColor: "#7A3E5D", iconStyle: "rounded",
       supportEmail: "hello@meadowlight.example", supportPhone: "01632 960000",
       welcomeText: "Welcome from Meadowlight. Your funeral plan, your wishes and the things your family will need, kept safe in one place.",
+      scene: "family", companion: "robin",
     };
     await app.route("**/api/partners/me", (route) => route.fulfill({ json: { brand } }));
     await signIn(app);

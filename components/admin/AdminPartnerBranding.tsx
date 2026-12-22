@@ -3,16 +3,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminEmptyState, AdminNote, AdminStatusBadge } from "@/components/admin/AdminPrimitives";
 import Icon from "@/components/ui/Icon";
-import { brandCssVariables, contrastRatio, textOn, validateBrand } from "@/lib/partners/branding";
+import { brandCssVariables, contrastRatio, PARTNER_COMPANIONS, PARTNER_SCENES, textOn, validateBrand } from "@/lib/partners/branding";
 
 type AuthFetch = (input: string, init?: RequestInit) => Promise<Response>;
 type Code = { id: string; code: string; label: string | null; status: string };
-type Brand = { display_name: string; logo_path: string | null; logo_url: string | null; primary_color: string; accent_color: string; icon_style: string; support_email: string | null; support_phone: string | null; welcome_text: string | null; status: string };
+type Brand = { display_name: string; logo_path: string | null; logo_url: string | null; primary_color: string; accent_color: string; icon_style: string; support_email: string | null; support_phone: string | null; welcome_text: string | null; status: string; scene?: string | null; companion?: string | null; preview_code_hash?: string | null };
 type Partner = { id: string; name: string; brand: Brand | null; codes: Code[] };
 type ReportRow = { organisationId: string; name: string; pending: number; customers: number; paying: number; monthlyRevenue: number; monthlyCommission: number };
 
 const money = (value: number) => `£${value.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const EMPTY = { displayName: "", logoPath: "", logoUrl: "", primaryColor: "#8C4A32", accentColor: "#8C4A32", iconStyle: "rounded", supportEmail: "", supportPhone: "", welcomeText: "" };
+const EMPTY = { displayName: "", logoPath: "", logoUrl: "", primaryColor: "#8C4A32", accentColor: "#8C4A32", iconStyle: "rounded", supportEmail: "", supportPhone: "", welcomeText: "", scene: "", companion: "", previewCode: "", clearPreviewCode: false };
 
 /**
  * Partners › Branding (owner, 8 Dec 2026). Set a partner's logo, colours and icon style, with a live preview,
@@ -44,6 +44,7 @@ export default function AdminPartnerBranding({ authFetch }: { authFetch: AuthFet
     setForm(brand ? {
       displayName: brand.display_name, logoPath: brand.logo_path ?? "", logoUrl: brand.logo_url ?? "", primaryColor: brand.primary_color, accentColor: brand.accent_color,
       iconStyle: brand.icon_style, supportEmail: brand.support_email ?? "", supportPhone: brand.support_phone ?? "", welcomeText: brand.welcome_text ?? "",
+      scene: brand.scene ?? "", companion: brand.companion ?? "", previewCode: "", clearPreviewCode: false,
     } : { ...EMPTY, displayName: partner?.name ?? "" });
     setMessage("");
   }, [partner]);
@@ -112,6 +113,25 @@ export default function AdminPartnerBranding({ authFetch }: { authFetch: AuthFet
             <span className="lf-pb-icon-sample" style={{ fontFamily: style === "outlined" ? "Material Symbols Outlined" : "Material Symbols Rounded" }} aria-hidden="true">home</span>{style === "rounded" ? "Rounded (Legacy Fortress)" : "Outlined"}</label>)}
         </fieldset>
         <label className="lf-pb-field">Welcome message on the partner’s sign-up page<textarea rows={3} maxLength={400} value={form.welcomeText} onChange={(event) => set("welcomeText", event.target.value)} /></label>
+        <label className="lf-pb-field">Picture on the welcome page and Home
+          <select value={form.scene} onChange={(event) => set("scene", event.target.value)}>
+            <option value="">No picture</option>
+            {PARTNER_SCENES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+          {form.scene ? <img className="lf-pb-art" src={`/partner-art/${form.scene}.svg`} alt="" /> : null}
+          <small>Legacy Fortress’s own illustrations, free for every partner to use.</small>
+        </label>
+        <label className="lf-pb-field">Small companion in the corner
+          <select value={form.companion} onChange={(event) => set("companion", event.target.value)}>
+            <option value="">None</option>
+            {PARTNER_COMPANIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+        <label className="lf-pb-field">Preview code (keeps the welcome page hidden until launch)
+          <input value={form.previewCode} onChange={(event) => set("previewCode", event.target.value.trim())} maxLength={20} autoComplete="off" placeholder={partner?.brand?.preview_code_hash ? "A code is set: type a new one to change it" : "e.g. pc5454"} />
+          {partner?.brand?.preview_code_hash ? <span className="lf-pb-radio"><input type="checkbox" checked={Boolean(form.clearPreviewCode)} onChange={(event) => setForm((current) => ({ ...current, clearPreviewCode: event.target.checked }))} />Remove the preview code (make the page public)</span> : null}
+          <small>This only hides the welcome page. It doesn’t protect anyone’s data.</small>
+        </label>
         <label className="lf-pb-field">Support email<input type="email" value={form.supportEmail} onChange={(event) => set("supportEmail", event.target.value)} /></label>
         <label className="lf-pb-field">Support phone<input value={form.supportPhone} onChange={(event) => set("supportPhone", event.target.value)} /></label>
         {!checked.ok ? <ul className="lf-pb-problems">{checked.problems.map((problem) => <li key={problem}>{problem}</li>)}</ul> : null}

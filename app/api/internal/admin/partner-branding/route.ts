@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdminAccess, requireAdminCapability } from "@/lib/admin/access";
 import { recordAdminAuditEvent } from "@/lib/admin/audit";
 import { normaliseCode, validateBrand } from "@/lib/partners/branding";
-import { partnerLogoUrl, partnerReport, reassignCustomer } from "@/lib/partners/referrals";
+import { partnerLogoUrl, partnerReport, reassignCustomer, previewCodeHash } from "@/lib/partners/referrals";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
 const fail = (message: string, status = 400) => NextResponse.json({ ok: false, message }, { status, headers: NO_STORE });
@@ -58,9 +58,12 @@ export async function POST(request: Request) {
     const saved = await client.from("partner_brands").upsert({
       organisation_id: organisationId, display_name: v.displayName, logo_path: v.logoPath, primary_color: v.primaryColor, accent_color: v.accentColor,
       icon_style: v.iconStyle, support_email: v.supportEmail, support_phone: v.supportPhone, welcome_text: v.welcomeText, updated_by: admin.access.user.id, updated_at: new Date().toISOString(),
+      scene: v.scene, companion: v.companion,
+      // A new preview code replaces the old one; "remove" clears it; otherwise the existing code is kept.
+      ...(v.previewCode ? { preview_code_hash: await previewCodeHash(v.previewCode) } : body.clearPreviewCode === true ? { preview_code_hash: null } : {}),
     }, { onConflict: "organisation_id" });
     if (saved.error) return fail("The branding couldn’t be saved.", 503);
-    await audit("Partner branding saved", { icon_style: v.iconStyle, has_logo: Boolean(v.logoPath) });
+    await audit("Partner branding saved", { icon_style: v.iconStyle, has_logo: Boolean(v.logoPath), scene: v.scene, companion: v.companion, preview_code_changed: Boolean(v.previewCode) || body.clearPreviewCode === true });
     return NextResponse.json({ ok: true }, { headers: NO_STORE });
   }
   if (body.action === "set_status") {
