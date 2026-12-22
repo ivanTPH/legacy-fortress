@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 180" role="img" aria-label="A hedgehog with an autumn leaf">
+  <ellipse cx="110" cy="158" rx="92" ry="10" fill="#B9CDB3" opacity="0.7"/>
+  <path d="M30 140 C26 96 58 58 104 56 C150 54 182 86 184 126 C184 140 176 148 164 150 L44 150 C36 150 30 146 30 140 Z" fill="#8A6A52"/>
+  <g stroke="#6E523E" stroke-width="5" stroke-linecap="round">
+    <path d="M60 92 L46 74"/><path d="M80 76 L72 54"/><path d="M104 68 L102 44"/><path d="M128 70 L136 48"/><path d="M150 82 L164 64"/><path d="M168 104 L186 92"/>
+    <path d="M70 112 L56 98"/><path d="M96 98 L90 78"/><path d="M122 96 L126 74"/><path d="M146 106 L158 88"/><path d="M50 124 L34 116"/>
+  </g>
+  <path d="M150 150 C150 124 166 108 186 110 C202 112 210 126 206 136 C200 146 186 150 170 150 Z" fill="#E8CFB2"/>
+  <circle cx="208" cy="132" r="5" fill="#2E2420"/>
+  <circle cx="182" cy="124" r="3.6" fill="#2E2420"/><circle cx="183.2" cy="122.8" r="1.1" fill="#FFFFFF"/>
+  <ellipse cx="170" cy="116" rx="6" ry="4" fill="#D9B896"/>
+  <ellipse cx="60" cy="152" rx="10" ry="5" fill="#6E523E"/><ellipse cx="160" cy="152" rx="10" ry="5" fill="#6E523E"/>
+  <path d="M14 150 C22 132 40 128 52 136 C46 150 30 156 14 150 Z" fill="#E09A3E"/>
+  <path d="M16 149 L48 137" stroke="#B5712A" stroke-width="2"/>
+</svg>

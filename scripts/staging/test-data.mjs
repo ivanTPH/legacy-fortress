@@ -247,6 +247,9 @@ if (request.mode === "inventory") {
     support_email: "hello@meadowlight.example", support_phone: "01632 960000",
     welcome_text: "Welcome from Meadowlight. Your funeral plan, your wishes and the things your family will need, kept safe in one place.",
     status: "published", updated_at: new Date().toISOString(),
+    // Partner imagery and a preview code (owner, 22 Dec 2026): the family picture, a robin, and code pc5454.
+    scene: "family", companion: "robin",
+    preview_code_hash: (await import("node:crypto")).createHash("sha256").update("pc5454").digest("hex"),
   };
   const saved = await admin.from("partner_brands").upsert(brand, { onConflict: "organisation_id" });
   if (saved.error) throw new Error(`Brand not saved: ${saved.error.message}`);
