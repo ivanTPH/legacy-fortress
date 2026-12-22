@@ -211,7 +211,7 @@ if (request.mode === "inventory") {
     orgId = made.data.id;
   }
   const logoPath = `partners/${orgId}.png`;
-  const logo = await import("node:fs").then((fs) => fs.readFileSync(new URL("../../ops/assets/meadowlight-logo.png", import.meta.url)));
+  const logo = (await import("node:fs")).readFileSync("ops/assets/meadowlight-logo.png");
   const upload = await admin.storage.from("offer-images").upload(logoPath, logo, { contentType: "image/png", upsert: true });
   if (upload.error) throw new Error(`Logo not uploaded: ${upload.error.message}`);
   const brand = {
