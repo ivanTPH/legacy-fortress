@@ -1515,3 +1515,35 @@ span.lf-icon.lf-icon { flex: 0 0 auto; }
 /* Partner customers: the firm's logo and name through set-up (owner, 21 Dec 2026). */
 .lf-setup-partner img, .lf-setup-brand img { width: 28px; height: 28px; object-fit: contain; border-radius: 6px; }
 .lf-setup-powered { margin: auto 0 0; font-size: 13px; color: var(--lf-text-secondary); }
+
+/* Partner imagery (owner, 22 Dec 2026): a warm illustration on the partner's welcome page and Home, and a small
+   companion (robin, hedgehog) in the corner, to soften the tone the way funeral-plan brands do. */
+.lf-partner-join-card { position: relative; overflow: visible; }
+.lf-partner-join-card.has-scene { max-width: 980px; padding: 0; overflow: hidden; gap: 0; }
+.lf-partner-join-card.has-scene .lf-partner-join-body { display: grid; gap: 14px; padding: 28px 32px 32px; }
+.lf-partner-join-scene { width: 100%; height: auto; display: block; }
+@media (min-width: 900px) {
+  .lf-partner-join-card.has-scene { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: stretch; }
+  .lf-partner-join-scene { height: 100%; object-fit: cover; }
+}
+.lf-partner-join-companion { position: absolute; right: 14px; bottom: 10px; width: 92px; height: auto; pointer-events: none; }
+.lf-partner-join-companion.is-hedgehog { width: 104px; }
+.lf-partner-join-card.has-scene .lf-partner-join-body { padding-bottom: 64px; }
+.lf-partner-preview { gap: 14px; }
+.lf-partner-preview-field { display: grid; gap: 6px; font-weight: 600; }
+.lf-partner-preview-field input { min-height: 52px; padding: 0 14px; border: 1px solid var(--lf-border-input, #d6ccc4); border-radius: 12px; font: inherit; font-size: 1.1rem; }
+.lf-partner-preview-wrong { color: var(--lf-status-rejected-text, #9b2c2c); }
+
+/* Home: a partner customer's welcome card. */
+.lf-partner-welcome { display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; border: 1px solid var(--lf-border); border-radius: 16px; background: var(--lf-surface-card); position: relative; }
+.lf-partner-welcome img.lf-partner-welcome-scene { width: 100%; height: 160px; object-fit: cover; display: block; }
+.lf-partner-welcome-body { display: grid; gap: 6px; padding: 16px 18px 18px; padding-right: 96px; }
+.lf-partner-welcome-body strong { font-size: 17px; font-weight: 650; }
+.lf-partner-welcome-body p { margin: 0; color: var(--lf-text-secondary); line-height: 1.45; }
+.lf-partner-welcome-companion { position: absolute; right: 12px; bottom: 8px; width: 72px; height: auto; pointer-events: none; }
+@media (min-width: 768px) {
+  .lf-partner-welcome { grid-template-columns: 280px minmax(0, 1fr); align-items: center; }
+  .lf-partner-welcome img.lf-partner-welcome-scene { height: 100%; min-height: 150px; }
+}
+.lf-setup-aside-scene { width: 100%; height: auto; border-radius: 16px; }
+.lf-pb-art { width: 100%; max-width: 320px; height: auto; border-radius: 12px; margin-top: 6px; }

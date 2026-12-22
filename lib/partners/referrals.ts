@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { bandedCommission, normaliseCode, type PartnerBrand } from "./branding.ts";
+import { bandedCommission, companionOf, normaliseCode, sceneOf, type PartnerBrand } from "./branding.ts";
 
 /**
  * Partner links (owner, 8 Dec 2026). Server only (service role).
@@ -12,7 +12,7 @@ import { bandedCommission, normaliseCode, type PartnerBrand } from "./branding.t
 export const PARTNER_COOKIE = "lf_partner";
 export const PARTNER_IMAGE_BUCKET = "offer-images";
 
-type Row = { organisation_id: string; display_name: string; logo_path: string | null; primary_color: string; accent_color: string; icon_style: string; support_email: string | null; support_phone: string | null; welcome_text: string | null };
+type Row = { organisation_id: string; display_name: string; logo_path: string | null; primary_color: string; accent_color: string; icon_style: string; support_email: string | null; support_phone: string | null; welcome_text: string | null; scene?: string | null; companion?: string | null; };
 
 export function partnerLogoUrl(path: string | null) {
   if (!path || !/^partners\/[0-9a-f-]{36}\.(png|jpg)$/.test(path)) return null;
@@ -25,10 +25,11 @@ export function toBrand(row: Row): PartnerBrand {
     organisationId: row.organisation_id, displayName: row.display_name, logoUrl: partnerLogoUrl(row.logo_path),
     primaryColor: row.primary_color, accentColor: row.accent_color, iconStyle: row.icon_style === "outlined" ? "outlined" : "rounded",
     supportEmail: row.support_email, supportPhone: row.support_phone, welcomeText: row.welcome_text,
+    scene: sceneOf(row.scene), companion: companionOf(row.companion),
   };
 }
 
-const BRAND_COLUMNS = "organisation_id,display_name,logo_path,primary_color,accent_color,icon_style,support_email,support_phone,welcome_text";
+const BRAND_COLUMNS = "organisation_id,display_name,logo_path,primary_color,accent_color,icon_style,support_email,support_phone,welcome_text,scene,companion";
 
 export async function activeCode(admin: SupabaseClient, value: unknown) {
   const code = normaliseCode(value);
@@ -64,6 +65,23 @@ export function isNewSignUpFacts(createdAt: string | null | undefined, setUpFini
   const created = Date.parse(String(createdAt ?? ""));
   if (!Number.isFinite(created) || setUpFinished) return false;
   return now - created <= NEW_SIGN_UP_DAYS * 24 * 60 * 60 * 1000;
+}
+
+/** SHA-256 of a preview code, lower-cased (owner, 22 Dec 2026). */
+export async function previewCodeHash(value: string) {
+  const bytes = new TextEncoder().encode(value.trim().toLowerCase());
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** The partner's welcome page, unless it's kept behind a preview code that wasn't given (or was wrong). */
+export async function brandForWelcomePage(admin: SupabaseClient, value: unknown, preview: string | null) {
+  const code = await activeCode(admin, value);
+  if (!code) return { brand: null, locked: false };
+  const gate = await admin.from("partner_brands").select("preview_code_hash").eq("organisation_id", code.organisation_id).eq("status", "published").maybeSingle();
+  const hash = (gate.data as { preview_code_hash?: string | null } | null)?.preview_code_hash ?? null;
+  if (hash && (!preview || await previewCodeHash(preview) !== hash)) return { brand: null, locked: true };
+  return { brand: await publishedBrand(admin, code.organisation_id), locked: false };
 }
 
 /** Records the partner for someone not yet attributed. Never changes an attributed customer. */

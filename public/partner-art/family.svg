@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" role="img" aria-label="Grandparents on a garden bench with their grandchild">
+  <defs>
+    <radialGradient id="sky" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#FBF3E8"/><stop offset="1" stop-color="#F1E3D2"/></radialGradient>
+    <filter id="soft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="0.6"/></filter>
+  </defs>
+  <rect width="600" height="400" rx="28" fill="url(#sky)"/>
+  <circle cx="470" cy="95" r="46" fill="#F3C77A" opacity="0.55"/>
+  <path d="M0 300 C120 255 230 290 330 270 C430 250 520 265 600 250 L600 400 L0 400 Z" fill="#B9CDB3"/>
+  <path d="M0 335 C140 305 260 340 380 320 C470 305 540 315 600 305 L600 400 L0 400 Z" fill="#9DB89A"/>
+  <!-- tree -->
+  <rect x="88" y="150" width="20" height="150" rx="8" fill="#8A6A52"/>
+  <g filter="url(#soft)" fill="#7FA584"><circle cx="98" cy="130" r="58"/><circle cx="55" cy="165" r="40"/><circle cx="140" cy="165" r="42"/><circle cx="100" cy="90" r="38" fill="#93B595"/></g>
+  <!-- flowers -->
+  <g><circle cx="470" cy="318" r="7" fill="#E59AA6"/><circle cx="492" cy="326" r="6" fill="#F2C46D"/><circle cx="515" cy="316" r="7" fill="#E59AA6"/><circle cx="540" cy="324" r="6" fill="#C9A7D6"/><circle cx="455" cy="330" r="5" fill="#F2C46D"/></g>
+  <!-- bench -->
+  <rect x="190" y="250" width="270" height="14" rx="6" fill="#A07A5C"/>
+  <rect x="190" y="210" width="270" height="12" rx="6" fill="#B58C6A"/>
+  <rect x="190" y="228" width="270" height="12" rx="6" fill="#B58C6A"/>
+  <rect x="205" y="262" width="12" height="52" rx="5" fill="#8A6A52"/><rect x="433" y="262" width="12" height="52" rx="5" fill="#8A6A52"/>
+  <!-- grandad -->
+  <rect x="236" y="250" width="22" height="62" rx="10" fill="#5E6A78"/><rect x="262" y="250" width="22" height="62" rx="10" fill="#5E6A78"/>
+  <ellipse cx="245" cy="314" rx="18" ry="7" fill="#4A3A30"/><ellipse cx="275" cy="314" rx="18" ry="7" fill="#4A3A30"/>
+  <path d="M226 258 C224 205 240 180 260 180 C282 180 296 205 294 258 Z" fill="#7FA6C7"/>
+  <path d="M252 182 L260 205 L268 182 Z" fill="#FFFFFF"/>
+  <circle cx="260" cy="158" r="24" fill="#EBC1A3"/>
+  <path d="M236 152 C238 132 282 130 284 152 C280 140 242 140 236 152 Z" fill="#E9E5E0"/>
+  <ellipse cx="236" cy="158" rx="5" ry="8" fill="#E9E5E0"/><ellipse cx="284" cy="158" rx="5" ry="8" fill="#E9E5E0"/>
+  <path d="M251 166 Q260 173 269 166" stroke="#8A5A48" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <circle cx="252" cy="156" r="2.4" fill="#4A3A30"/><circle cx="268" cy="156" r="2.4" fill="#4A3A30"/>
+  <!-- child -->
+  <rect x="318" y="262" width="16" height="46" rx="8" fill="#556B8D"/><rect x="336" y="262" width="16" height="46" rx="8" fill="#556B8D"/>
+  <path d="M310 268 C308 232 320 214 335 214 C350 214 362 232 360 268 Z" fill="#E07A6B"/>
+  <circle cx="335" cy="196" r="19" fill="#F0C9AE"/>
+  <path d="M316 192 C318 170 352 170 354 192 C346 182 326 182 316 192 Z" fill="#8A5A3C"/>
+  <path d="M328 203 Q335 209 342 203" stroke="#8A5A48" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <circle cx="329" cy="194" r="2" fill="#4A3A30"/><circle cx="341" cy="194" r="2" fill="#4A3A30"/>
+  <!-- book on laps -->
+  <path d="M300 248 L335 240 L370 248 L370 262 L335 254 L300 262 Z" fill="#F7F1E6" stroke="#C9B9A4" stroke-width="2"/>
+  <!-- grandma -->
+  <rect x="384" y="250" width="22" height="62" rx="10" fill="#7A5A6E"/><rect x="410" y="250" width="22" height="62" rx="10" fill="#7A5A6E"/>
+  <ellipse cx="393" cy="314" rx="17" ry="7" fill="#4A3A30"/><ellipse cx="421" cy="314" rx="17" ry="7" fill="#4A3A30"/>
+  <path d="M374 258 C372 205 388 180 408 180 C430 180 444 205 442 258 Z" fill="#E3A94B"/>
+  <path d="M396 184 C400 200 416 200 420 184" fill="#F3E9DC"/>
+  <path d="M372 236 C350 240 336 244 320 246" stroke="#E3A94B" stroke-width="16" stroke-linecap="round" fill="none"/>
+  <circle cx="408" cy="158" r="24" fill="#EFC6AA"/>
+  <path d="M383 160 C380 130 436 128 433 160 C430 145 388 145 383 160 Z" fill="#D9D6D2"/>
+  <circle cx="408" cy="128" r="11" fill="#D9D6D2"/>
+  <path d="M399 166 Q408 174 417 166" stroke="#8A5A48" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <circle cx="400" cy="156" r="2.4" fill="#4A3A30"/><circle cx="416" cy="156" r="2.4" fill="#4A3A30"/>
+  <circle cx="393" cy="163" r="5" fill="#E8A3A0" opacity="0.5"/><circle cx="423" cy="163" r="5" fill="#E8A3A0" opacity="0.5"/>
+  <!-- grandad arm round child -->
+  <path d="M286 222 C305 226 318 232 326 240" stroke="#7FA6C7" stroke-width="16" stroke-linecap="round" fill="none"/>
+</svg>

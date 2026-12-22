@@ -12,7 +12,27 @@ export type PartnerBrand = {
   supportEmail: string | null;
   supportPhone: string | null;
   welcomeText: string | null;
+  /** Partner imagery (owner, 22 Dec 2026): Legacy Fortress's own illustrations, chosen per partner. */
+  scene: PartnerScene | null;
+  companion: PartnerCompanion | null;
 };
+
+export const PARTNER_SCENES = [
+  { value: "family", label: "Grandparents with their grandchild on a garden bench" },
+  { value: "walk", label: "An older couple walking their dog" },
+] as const;
+export const PARTNER_COMPANIONS = [
+  { value: "robin", label: "Robin" },
+  { value: "hedgehog", label: "Hedgehog" },
+] as const;
+export type PartnerScene = (typeof PARTNER_SCENES)[number]["value"];
+export type PartnerCompanion = (typeof PARTNER_COMPANIONS)[number]["value"];
+export const sceneOf = (value: unknown): PartnerScene | null => PARTNER_SCENES.some((item) => item.value === value) ? value as PartnerScene : null;
+export const companionOf = (value: unknown): PartnerCompanion | null => PARTNER_COMPANIONS.some((item) => item.value === value) ? value as PartnerCompanion : null;
+export const sceneImage = (scene: PartnerScene) => `/partner-art/${scene}.svg`;
+export const companionImage = (companion: PartnerCompanion) => `/partner-art/${companion}.svg`;
+/** A preview code is 4–20 letters or numbers; it is compared case-insensitively. */
+export const PREVIEW_CODE = /^[A-Za-z0-9]{4,20}$/;
 
 export const DEFAULT_PRIMARY = "#8C4A32";
 const HEX = /^#[0-9A-Fa-f]{6}$/;
@@ -43,6 +63,7 @@ export function textOn(hex: string) {
 export type BrandInput = {
   displayName?: unknown; primaryColor?: unknown; accentColor?: unknown; iconStyle?: unknown;
   supportEmail?: unknown; supportPhone?: unknown; welcomeText?: unknown; logoPath?: unknown;
+  scene?: unknown; companion?: unknown; previewCode?: unknown;
 };
 
 /** Checks what an admin typed. Colours must stay readable for older eyes: 4.5:1 for text on buttons and on white. */
@@ -65,7 +86,9 @@ export function validateBrand(input: BrandInput) {
   if (welcomeText && welcomeText.length > 400) problems.push("Keep the welcome message under 400 characters.");
   const logoPath = String(input.logoPath ?? "").trim() || null;
   if (logoPath && !/^partners\/[0-9a-f-]{36}\.(png|jpg)$/.test(logoPath)) problems.push("Upload the logo again.");
-  return { ok: problems.length === 0, problems, value: { displayName, primaryColor: primaryColor.toUpperCase(), accentColor: accentColor.toUpperCase(), iconStyle, supportEmail, supportPhone, welcomeText, logoPath } };
+  const previewCode = String(input.previewCode ?? "").trim();
+  if (previewCode && !PREVIEW_CODE.test(previewCode)) problems.push("A preview code is 4–20 letters or numbers.");
+  return { ok: problems.length === 0, problems, value: { displayName, primaryColor: primaryColor.toUpperCase(), accentColor: accentColor.toUpperCase(), iconStyle, supportEmail, supportPhone, welcomeText, logoPath, scene: sceneOf(input.scene), companion: companionOf(input.companion), previewCode: previewCode || null } };
 }
 
 /** The theme variables a brand sets. Only colours from a validated brand ever reach the page. */

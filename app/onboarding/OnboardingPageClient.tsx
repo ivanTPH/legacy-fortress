@@ -15,7 +15,7 @@ import { loadProfileWorkspace, saveProfileWorkspace, type LoadedProfileWorkspace
 import { syncCanonicalContact } from "../../lib/contacts/canonicalContacts";
 import { loadBillingStatus, startCheckout, type BillingStatus } from "../../lib/billing/client";
 import { applyPartnerTheme, loadPartnerBrandOnce } from "../../components/partners/PartnerBrand";
-import type { PartnerBrand } from "../../lib/partners/branding";
+import { sceneImage, type PartnerBrand } from "../../lib/partners/branding";
 import { KEEP_AREAS, nextStepsFor, personRole, canBeTold, type KeepArea, type SetupPerson } from "../../lib/onboarding/peopleFirst";
 
 // People-first set-up (owner, 20 Dec 2026; replaces the 10 Nov money-first set-up). Five short screens: You, Your
@@ -368,6 +368,7 @@ export default function OnboardingPageClient() {
         {brand ? (
           <span className="lf-setup-aside-brand lf-setup-partner">{brand.logoUrl ? <img src={brand.logoUrl} alt="" /> : <Icon name="shield" size={24} />}{brand.displayName}</span>
         ) : <span className="lf-setup-aside-brand"><Icon name="shield" size={24} />Legacy Fortress</span>}
+        {brand?.scene ? <img className="lf-setup-aside-scene" src={sceneImage(brand.scene)} alt="" /> : null}
         <p className="lf-setup-aside-title">Everything your family will need, in one safe place.</p>
         <ul>
           <li><Icon name="lock" size={22} /><span>Private to you. Nothing is shared until you choose.</span></li>

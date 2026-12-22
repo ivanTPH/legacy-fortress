@@ -8,6 +8,7 @@ import { familyPackItems } from "../../../lib/vault/familyPack";
 import { buildEstateSummary } from "../../../lib/vault/estateSummary";
 import SecurityNudge from "../../../components/auth/SecurityNudge";
 import FreeAllowanceReminder from "../../../components/billing/FreeAllowanceReminder";
+import PartnerWelcomeCard from "../../../components/partners/PartnerWelcomeCard";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -1437,6 +1438,7 @@ const legalSummary = useMemo(() => {
           : readinessMode === "shown" ? <ReadinessCard readiness={readiness} busyKey={readinessBusyKey} onNotApplicable={(key, notApplicable) => void setReadinessApplies(key, notApplicable)} onHide={() => void setReadinessHidden(true)} />
           : null}
         readinessFooter={readiness && !loading && readinessMode === "hidden" ? <ReadinessHiddenLine percent={readiness.percent} onShow={() => void setReadinessHidden(false)} /> : null} />
+      {viewer.mode === "owner" && !loading ? <PartnerWelcomeCard /> : null}
       {viewer.mode === "owner" && !loading ? <FreeAllowanceReminder /> : null}
       {viewer.mode === "owner" && !loading ? <SecurityNudge variant="owner" /> : null}
       {viewer.mode === "owner" && !loading ? <FamilyPackCard items={familyPackItems(viewer)} /> : null}
