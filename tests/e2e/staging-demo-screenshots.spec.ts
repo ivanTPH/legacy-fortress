@@ -1804,7 +1804,8 @@ for (const kind of ["desk", "phone"] as const) {
     const link = await visitor.newPage();
     await link.goto(`${BASE_URL}/p/meadowlight-test`, { waitUntil: "domcontentloaded" });
     const gate = link.getByLabel("Preview code");
-    if (await gate.isVisible({ timeout: 15_000 }).catch(() => false)) {
+    await gate.or(link.getByText(/Meadowlight/).first()).first().waitFor({ state: "visible", timeout: 30_000 });
+    if (await gate.isVisible()) {
       await full(link, "preview-code");
       await gate.fill("pc5454");
       await link.getByRole("button", { name: "Show the page" }).click();
