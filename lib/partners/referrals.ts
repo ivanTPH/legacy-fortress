@@ -48,10 +48,32 @@ export async function brandForCode(admin: SupabaseClient, value: unknown) {
   return code ? publishedBrand(admin, code.organisation_id) : null;
 }
 
+const NEW_SIGN_UP_DAYS = 30;
+
+/** Someone still setting up a new account: created in the last 30 days and set-up not finished. Fails closed. */
+export async function isNewSignUp(admin: SupabaseClient, userId: string) {
+  const [user, onboarding] = await Promise.all([
+    admin.auth.admin.getUserById(userId),
+    admin.from("user_onboarding_state").select("is_completed").eq("user_id", userId).maybeSingle(),
+  ]);
+  if (user.error || !user.data?.user || onboarding.error) return false;
+  return isNewSignUpFacts(user.data.user.created_at, Boolean(onboarding.data?.is_completed));
+}
+
+export function isNewSignUpFacts(createdAt: string | null | undefined, setUpFinished: boolean, now = Date.now()) {
+  const created = Date.parse(String(createdAt ?? ""));
+  if (!Number.isFinite(created) || setUpFinished) return false;
+  return now - created <= NEW_SIGN_UP_DAYS * 24 * 60 * 60 * 1000;
+}
+
 /** Records the partner for someone not yet attributed. Never changes an attributed customer. */
 export async function recordReferral(admin: SupabaseClient, userId: string, value: unknown) {
   const code = await activeCode(admin, value);
   if (!code) return { recorded: false as const, reason: "unknown_code" };
+  // A partner's link is for new sign-ups only (owner report 22 Dec 2026: opening a partner link and then signing in
+  // tied an existing account to that partner). An account that has finished set-up, or is more than 30 days old, is
+  // never joined to a partner by a link; an admin can still move a customer, with a reason.
+  if (!(await isNewSignUp(admin, userId))) return { recorded: false as const, reason: "existing_account" };
   const existing = await admin.from("partner_referrals").select("status,organisation_id,code_id").eq("user_id", userId).maybeSingle();
   if (existing.error) return { recorded: false as const, reason: "unavailable" };
   if (existing.data?.status === "attributed") return { recorded: false as const, reason: "already_attributed" };
