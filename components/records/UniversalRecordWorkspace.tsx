@@ -3,7 +3,11 @@
 import { confirmDialog } from "../ui/confirmDialog";
 import { binRecord } from "../../lib/records/recentlyDeleted";
 import BankNumbers from "./BankNumbers";
-import { startDocumentExtraction, takeBankPrefill } from "../../lib/documents/extraction/client";
+import { mergeRecordMetadata, startDocumentExtraction, takeBankPrefill } from "../../lib/documents/extraction/client";
+import WillIntentChooser from "../legal/WillIntentChooser";
+import DocumentRoleList from "../legal/DocumentRoleList";
+import { currentMetadata, replacedMetadata, splitWills, type WillIntent } from "../../lib/legal/willHistory";
+import { formatDocumentDate as formatWillDate } from "../../lib/documents/extraction/documentDates";
 import WillDateLine from "../documents/WillDateLine";
 import { expiredOnSaveMessage, IDENTITY_STATUS_LABEL, identityDocumentStatuses, type IdentityDocumentStatus } from "../../lib/records/identityDocuments";
 import Image from "next/image";
@@ -575,6 +579,7 @@ export default function UniversalRecordWorkspace({
   const isCanonicalProperty = canonicalCategorySlug === "property";
   const isIdentityDocuments = sectionKey === "legal" && categoryKey === "identity-documents";
   const isWillsWorkspace = sectionKey === "legal" && categoryKey === "wills";
+  const isPowerOfAttorneyWorkspace = sectionKey === "legal" && categoryKey === "power-of-attorney";
   const isTrustsWorkspace = sectionKey === "legal" && categoryKey === "trusts";
   const isNarrativeDocumentWorkspace =
     !usesCanonicalAssets &&
@@ -1014,6 +1019,12 @@ export default function UniversalRecordWorkspace({
     void saveTileChange({ order: moveTile(ids, id, ids.indexOf(id) + delta) });
   }
   const archivedRecords = filteredRecords.filter((row) => row.status === "archived");
+  // Wills over time (owner, 24 Dec 2026): current Wills in the list, replaced ones folded under "Earlier Wills".
+  const willGroups = isWillsWorkspace ? splitWills(activeRecords) : null;
+  const listedRecords = willGroups ? willGroups.current : activeRecords;
+  // One of each (owner, 24 Dec 2026): funeral wishes and a funeral plan are edited, not added again, once one exists.
+  const isSingleRecordWorkspace = (sectionKey === "legal" && categoryKey === "funeral-wishes") || defaultPolicyType === "funeral_plan";
+  const canAddAnother = canCreateRecords && !(isSingleRecordWorkspace && (loading || listedRecords.length > 0));
   const hasAnyRecords = records.length > 0;
   const hasDiscoveryFilters = Boolean(search.trim()) || recordStatusFilter !== "all" || (isPossessions && categoryFilter !== "all");
   const recordProgressText = `${filteredRecords.length} matching record${filteredRecords.length === 1 ? "" : "s"}`;
@@ -1088,7 +1099,9 @@ export default function UniversalRecordWorkspace({
       return;
     }
     if (handledAddQueryRef.current || !canCreateRecords || formVisible || editingId) return;
+    if (isSingleRecordWorkspace && loading) return; // wait to see whether one already exists
     handledAddQueryRef.current = true;
+    if (isSingleRecordWorkspace && listedRecords.length > 0) { router.replace(recordHref(listedRecords[0].id)); return; }
     const nextForm = { ...EMPTY_FORM, policy_type: defaultPolicyType ?? "" };
     if (legalLinkedContactDefinition) {
       nextForm.legal_contacts = [createLegalContactRow({ role: defaultLegalContactRole })];
@@ -1154,7 +1167,7 @@ export default function UniversalRecordWorkspace({
     requestAnimationFrame(() => {
       formSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
-  }, [canCreateRecords, categoryKey, defaultLegalContactRole, defaultPolicyType, editingId, formVisible, isCanonicalDigital, isPossessions, legalLinkedContactDefinition, searchParams, sectionKey]);
+  }, [canCreateRecords, categoryKey, defaultLegalContactRole, defaultPolicyType, editingId, formVisible, isCanonicalDigital, isPossessions, legalLinkedContactDefinition, searchParams, sectionKey, isSingleRecordWorkspace, loading, listedRecords, recordHref, router]);
 
   function createEmptyForm() {
     // A new Will starts with its usual title, so it can be saved straight away (UX review 2).
@@ -1165,6 +1178,30 @@ export default function UniversalRecordWorkspace({
       contact_role: defaultLegalContactRole,
       legal_contacts: [createLegalContactRow({ role: defaultLegalContactRole })],
     };
+  }
+
+  // Adding a Will when one exists asks what it is first (owner, 24 Dec 2026).
+  const [willChooserOpen, setWillChooserOpen] = useState(false);
+  const replaceWillIdRef = useRef<string | null>(null);
+  function requestCreate() {
+    if (isWillsWorkspace && (willGroups?.current.length ?? 0) > 0 && !formVisible) { setWillChooserOpen(true); return; }
+    startCreate();
+  }
+  function chooseWillIntent(intent: WillIntent, willId: string | null) {
+    setWillChooserOpen(false);
+    if (intent === "change" && willId) {
+      setStatus("Attach the codicil to this Will under Documents, and choose \u201cCodicil\u201d with its date.");
+      router.push(`${recordHref(willId)}&attach=codicil`);
+      return;
+    }
+    replaceWillIdRef.current = intent === "replace" ? willId : null;
+    startCreate();
+  }
+  async function setWillReplaced(willId: string, replacedBy: string | null) {
+    const patch = replacedBy ? replacedMetadata(replacedBy) : currentMetadata();
+    const saved = await mergeRecordMetadata(writesCanonicalAsset ? "assets" : "records", willId, patch);
+    if (saved.ok) applySavedMetadata(willId, saved.metadata);
+    return saved.ok;
   }
 
   function startCreate() {
@@ -2729,6 +2766,12 @@ export default function UniversalRecordWorkspace({
     setStatementPrefill(null);
     setSavedConfirmation(editingId ? "Changes saved" : "Saved record");
     setSavedRecordId(recordId);
+    if (isWillsWorkspace && !editingId && recordId && replaceWillIdRef.current) {
+      const replaced = replaceWillIdRef.current;
+      replaceWillIdRef.current = null;
+      const ok = await setWillReplaced(replaced, recordId);
+      setStatus(ok ? "New Will saved. Your previous Will is kept under Earlier Wills." : "New Will saved. We couldn\u2019t move your previous Will to Earlier Wills; you can do it from that Will.");
+    }
     pushBankSubmitTrace(`reload started: asset_id="${recordId ?? ""}"`);
     mergeDevBankContextTrace({
       source: "UniversalRecordWorkspace.saveRecord",
@@ -4041,7 +4084,12 @@ export default function UniversalRecordWorkspace({
               </div> : <div className="lf-v52-record-documents-heading"><h2>Documents</h2>
                 {canEditWorkspaceRow(row.id) ? <AddDocumentControl accept={DOCUMENT_UPLOAD_ACCEPT} disabled={uploadingFor === row.id} onFilesSelected={(files) => files.forEach((file) => void uploadAttachment(row.id, file, "document"))} multiple /> : null}
               </div>}
+              {isWillsWorkspace && String(row.metadata?.will_status ?? "") === "replaced" ? <p className="lf-will-earlier-note" role="note">This Will was replaced{row.metadata?.replaced_on ? ` on ${formatWillDate(String(row.metadata.replaced_on))}` : ""}. It isn\u2019t your current Will.{canEditWorkspaceRow(row.id) ? <> <button type="button" className="lf-link-button" onClick={() => void setWillReplaced(row.id, null)}>Make this my current Will</button></> : null}</p> : null}
               {isWillsWorkspace ? <WillDateLine signedOn={String(row.metadata?.will_signed_on ?? "") || null} canEdit={canEditWorkspaceRow(row.id)} recordId={row.id} table={writesCanonicalAsset ? "assets" : "records"} onSaved={(metadata) => applySavedMetadata(row.id, metadata)} /> : null}
+              {(isWillsWorkspace || isPowerOfAttorneyWorkspace) && rowAttachments.some((item) => item.document_kind !== "photo") ? <DocumentRoleList
+                kind={isWillsWorkspace ? "will" : "poa"} canEdit={canEditWorkspaceRow(row.id)}
+                suggestRole={isWillsWorkspace && selectedWorkspaceRecordId === row.id && searchParams.get("attach") === "codicil" ? "codicil" : null}
+                docs={rowAttachments.filter((item) => item.document_kind !== "photo").map((item) => ({ id: item.id, source_table: item.source_table, name: item.display_title || item.file_name, created_at: item.created_at }))} /> : null}
               {canEditWorkspaceRow(row.id) ? <DocumentFindings recordId={row.id} table={writesCanonicalAsset ? "assets" : "records"} onDateSaved={(metadata) => applySavedMetadata(row.id, metadata)} /> : null}
               {rowAttachments.length === 0 ? (
                 bankView ? null : <div style={{ color: "var(--lf-text-secondary)", fontSize: 13 }}>No files uploaded.</div>
@@ -4194,7 +4242,7 @@ export default function UniversalRecordWorkspace({
         {/* An area that opens straight on its list (Property) has no back link, like every other area page (18 Dec 2026). */}
         {categoryParentHref === "/dashboard" ? null : <Link href={categoryParentHref} className="lf-v52-record-page-back"><Icon name="chevron_left" size={20} /> {sectionKey === "finances" ? "Finances" : sectionKey === "legal" ? "Legal" : sectionKey === "personal" ? "Possessions" : "Home"}</Link>}
         <div className="lf-v52-category-title-row"><h1 ref={existingRecordsHeadingRef} tabIndex={-1}>{title.replace(/^Legal · /, "").replace(/^Finances · Bank accounts$/, "Banks").replace(/^Property · Assets$/, "Property")}</h1>
-          {canCreateRecords ? <button ref={addRecordButtonRef} type="button" className={`lf-v52-category-add${useTiles ? " lf-round-add" : ""}`} onClick={startCreate} aria-label={addLabel} aria-expanded={isCreatingRecord} aria-controls={createFormRegionId}><Icon name="add" size={20} /> <span className={useTiles ? "lf-add-label-wide" : undefined}>{isWillsWorkspace ? "Add a Will" : addLabel}</span></button> : null}
+          {canAddAnother ? <button ref={addRecordButtonRef} type="button" className={`lf-v52-category-add${useTiles ? " lf-round-add" : ""}`} onClick={requestCreate} aria-label={addLabel} aria-expanded={isCreatingRecord} aria-controls={createFormRegionId}><Icon name="add" size={20} /> <span className={useTiles ? "lf-add-label-wide" : undefined}>{isWillsWorkspace ? "Add a Will" : addLabel}</span></button> : null}
         </div>
         {useTiles ? (
           // A white summary card in line with the tiles (owner, 9 Dec 2026): the total like a balance, short help.
@@ -4460,9 +4508,17 @@ export default function UniversalRecordWorkspace({
             {!hasDiscoveryFilters && canCreateRecords ? <button type="button" className="lf-v52-record-empty-add" onClick={startCreate}>{isWillsWorkspace ? "Add a Will" : "Add first record"}</button> : null}
           </div>
         ) : null}
+        {willChooserOpen && willGroups ? <WillIntentChooser
+          current={willGroups.current.map((row) => ({ id: row.id, label: `${row.title || "Will"}${row.metadata?.will_signed_on ? ` (signed ${formatWillDate(String(row.metadata.will_signed_on))})` : ""}` }))}
+          onChoose={chooseWillIntent} onCancel={() => setWillChooserOpen(false)} /> : null}
         {/* After adding a social media or online account, offer to add a photo if they have none (27 Nov 2026). */}
         <AddPhotoPrompt show={viewer.mode !== "linked" && (isSocialMedia || isCanonicalDigital) && !loading && activeRecords.length > 0} />
-        {!loading && activeRecords.length > 0 ? <div className={`lf-v52-record-list${useTiles ? " lf-asset-tiles" : ""}`}><div className="lf-v52-record-list-head" aria-hidden="true"><span></span><span>Name and type</span><span>Updated</span><span>{isFinanceSection && categoryKey === "debts" ? "Amount owed" : "Value"}</span><span></span></div>{activeRecords.map((row) => renderRow(row))}</div> : null}
+        {!loading && activeRecords.length > 0 ? <div className={`lf-v52-record-list${useTiles ? " lf-asset-tiles" : ""}`}><div className="lf-v52-record-list-head" aria-hidden="true"><span></span><span>Name and type</span><span>Updated</span><span>{isFinanceSection && categoryKey === "debts" ? "Amount owed" : "Value"}</span><span></span></div>{listedRecords.map((row) => renderRow(row))}</div> : null}
+        {!loading && willGroups && willGroups.earlier.length > 0 && !selectedWorkspaceRecordId ? (
+          <details className="lf-v52-record-closed lf-will-earlier"><summary>Earlier Wills ({willGroups.earlier.length}) · not current</summary>
+            <div className="lf-v52-record-list">{willGroups.earlier.map((row) => <div key={row.id} className="lf-will-earlier-row"><span className="lf-will-replaced">Replaced{row.metadata?.replaced_on ? ` on ${formatWillDate(String(row.metadata.replaced_on))}` : ""}</span>{renderRow(row)}</div>)}</div>
+          </details>
+        ) : null}
         </section>
       ) : null}
 
@@ -4523,7 +4579,7 @@ export default function UniversalRecordWorkspace({
             </div>
             {!hasAnyRecords ? (
               <div>
-                {canCreateRecords ? <button type="button" style={primaryBtn} onClick={startCreate} title={`Recommended next action: ${addLabel}`}>
+                {canAddAnother ? <button type="button" style={primaryBtn} onClick={requestCreate} title={`Recommended next action: ${addLabel}`}>
                   {addLabel}
                 </button> : null}
               </div>

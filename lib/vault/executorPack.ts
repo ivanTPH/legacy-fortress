@@ -90,7 +90,7 @@ export function buildExecutorPack(input: {
     const key = isPayment ? "payments" : section === "possessions" ? "personal" : section;
     const item: PackItem = {
       id: row.id,
-      title: String(row.title ?? "").trim().slice(0, 120) || words(row.category_key) || "Record",
+      title: `${String(row.title ?? "").trim().slice(0, 120) || words(row.category_key) || "Record"}${String(meta.will_status ?? "") === "replaced" ? " (replaced, not current)" : ""}`,
       type: pick(meta, TYPE_KEYS) ?? words(row.category_key),
       provider: (String(row.provider_name ?? "").trim().slice(0, 80) || null) ?? pick(meta, PROVIDER_KEYS),
       documents: input.documentCounts.get(row.id) ?? 0,
@@ -127,7 +127,8 @@ export function buildExecutorPack(input: {
     items: (groups.get(key) ?? []).sort((a, b) => String(a.type).localeCompare(String(b.type)) || a.title.localeCompare(b.title)),
   }));
   const role = (pattern: RegExp) => input.people.filter((person) => pattern.test(String(person.role ?? "")));
-  const wills = live.filter((row) => /will/i.test(String(row.category_key ?? "")));
+  // Only current Wills count; replaced ones are listed but marked (owner, 24 Dec 2026).
+  const wills = live.filter((row) => /will/i.test(String(row.category_key ?? "")) && String(((row.metadata ?? {}) as Record<string, unknown>).will_status ?? "") !== "replaced");
   const willDocs = wills.reduce((sum, row) => sum + (input.documentCounts.get(row.id) ?? 0), 0);
   return {
     ownerName: input.ownerName.trim() || "Me",

@@ -82,3 +82,16 @@ export async function saveConfirmedDocumentDate(table: "assets" | "records", row
   }
   return { ok: false as const };
 }
+
+/** Merge a few metadata keys into a record, in whichever table holds it (Wills history, owner 24 Dec 2026). */
+export async function mergeRecordMetadata(table: "assets" | "records", rowId: string, patch: Record<string, unknown>) {
+  for (const source of table === "assets" ? (["assets", "records"] as const) : (["records", "assets"] as const)) {
+    const column = source === "assets" ? "metadata_json" : "metadata";
+    const current = await supabase.from(source).select(`id,${column}`).eq("id", rowId).maybeSingle();
+    if (current.error || !current.data) continue;
+    const metadata = { ...(((current.data as Record<string, unknown>)[column] ?? {}) as Record<string, unknown>), ...patch };
+    const updated = await supabase.from(source).update({ [column]: metadata, updated_at: new Date().toISOString() }).eq("id", rowId).select("id").maybeSingle();
+    return updated.error || !updated.data ? { ok: false as const } : { ok: true as const, metadata };
+  }
+  return { ok: false as const };
+}
