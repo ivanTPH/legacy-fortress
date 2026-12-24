@@ -8,7 +8,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 test("finance category navigation does not render a second parent chooser", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, async () => {
   const dashboard = await screenSource("app/(app)/dashboard/page.tsx");
   const finances = await read("app/(app)/finances/page.tsx");
-  const addToFortress = await read("app/(app)/components/dashboard/AddToFortressPanel.tsx");
+  const addToFortress = (await read("app/(app)/components/dashboard/AddToFortressPanel.tsx")) + (await read("lib/vault/addAreas.ts"));
 
   assert.match(dashboard, /title="Finances"[\s\S]*addHref="\/finances"/);
   assert.match(addToFortress, /FINANCE_CATEGORY_CHOICE/);

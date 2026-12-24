@@ -1,11 +1,11 @@
 "use client";
 
+import AddToVaultLink from "../../../components/vault/AddToVaultLink";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Icon from "../../../components/ui/Icon";
 import { PageHeader } from "../../../components/ui/V3Primitives";
-import { AddAssetLink } from "../../../components/ui/LFDesignSystem";
 import VaultSectionGrid from "../../../components/vault/VaultSectionGrid";
 import { formatCurrencyWhole, formatOwed } from "../../../lib/currency";
 import { useViewerAccess } from "../../../components/access/ViewerAccessContext";
@@ -162,7 +162,7 @@ export default function FinancesOverviewPage() {
     : `${formatCurrencyWhole(total, currency)} estimated value${lifeCoverText}`;
   return <section className="lf-v3-area-page lf-v52-finance-page">
     <PageHeader title="Finances" description={loading ? "Loading records…" : <>{recordCount} record{recordCount === 1 ? "" : "s"} · {totalText}</>}
-      action={viewer.mode !== "linked" ? <AddAssetLink href="/add?area=finances" label="Add to Finances" /> : undefined}>
+      action={viewer.mode !== "linked" ? <AddToVaultLink area="finances" label="Add to Finances" /> : undefined}>
       {/* No breadcrumb (design review, 18 Dec 2026): an area page opens like Legal and Possessions; the sidebar shows where you are. */}
       {viewer.mode === "owner" && !loading && recordCount ? <Link className="lf-v3-value-link" href="/estate-summary">See your estate summary</Link> : null}
     </PageHeader>

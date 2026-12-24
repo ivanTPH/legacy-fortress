@@ -1,10 +1,10 @@
 "use client";
 
+import AddToVaultLink from "../../../../components/vault/AddToVaultLink";
 import CanonicalAssetOverviewGrid, { metadataToken, type CanonicalAssetOverviewTile } from "../../components/dashboard/CanonicalAssetOverviewGrid";
 import Link from "next/link";
 import { useViewerAccess } from "../../../../components/access/ViewerAccessContext";
 import { PageHeader } from "../../../../components/ui/V3Primitives";
-import { AddAssetLink } from "../../../../components/ui/LFDesignSystem";
 import WhoToContact from "../../../../components/vault/WhoToContact";
 
 const digitalTiles: CanonicalAssetOverviewTile[] = [
@@ -84,7 +84,7 @@ export default function DigitalVaultOverviewPage() {
   return (
     <section className="lf-v3-area-page">
       <PageHeader title="Digital" description="Keep online accounts, subscriptions, platforms and recovery contacts clear for trusted people."
-        action={viewer.mode === "linked" ? undefined : <AddAssetLink href="/add?area=digital" label="Add to Digital" />} />
+        action={viewer.mode === "linked" ? undefined : <AddToVaultLink area="digital" label="Add to Digital" />} />
       <CanonicalAssetOverviewGrid tiles={digitalTiles} />
       <WhoToContact area="digital" />
     </section>

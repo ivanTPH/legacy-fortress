@@ -1,5 +1,6 @@
 "use client";
 
+import { useAddChooserAvailable } from "../vault/useAddAvailability";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Icon from "../ui/Icon";
@@ -40,6 +41,7 @@ function VaultSearchContent({
   onSearch,
 }: VaultSearchResultsProps) {
   const [draft, setDraft] = useState(query);
+  const canChoose = useAddChooserAvailable();
   useEffect(() => setDraft(query), [query]);
 
   return <section className="lf-v52-search-page" aria-label="Vault search results">
@@ -69,7 +71,7 @@ function VaultSearchContent({
       <span className="lf-v52-search-empty-icon"><Icon name="search_off" size={28} /></span>
       <h1>Nothing matches “{query}”</h1>
       <p>Check the spelling, or add it to your Vault.</p>
-      {canAddRecords ? <Link href="/add" className="lf-v52-search-add"><Icon name="add" size={20} />Add to my Vault</Link> : null}
+      {canAddRecords && canChoose ? <Link href="/add" className="lf-v52-search-add"><Icon name="add" size={20} />Add to my Vault</Link> : null}
       <button type="button" className="lf-v52-search-clear" onClick={() => onSearch("")}>Clear search</button>
     </div>}
   </section>;

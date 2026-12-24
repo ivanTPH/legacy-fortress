@@ -17,7 +17,7 @@ test("pets live under Funeral & wishes, not Possessions", () => {
   assert.doesNotMatch(read("app/(app)/vault/personal/page.tsx"), /key: "pets"/);
   assert.ok(personalPossessionCategories.some((item) => item.value === "pets"), "kept only to name older records");
   assert.match(read("components/records/UniversalRecordWorkspace.tsx"), /personalPossessionCategories\.filter\(\(item\) => item\.value !== "pets"\)\.map/);
-  const add = read("app/(app)/components/dashboard/AddToFortressPanel.tsx");
+  const add = (read("app/(app)/components/dashboard/AddToFortressPanel.tsx") + read("lib/vault/addAreas.ts"));
   assert.match(add, /key: "funeral-wishes", title: "Wishes & care"/);
   assert.doesNotMatch(add.slice(add.indexOf('key: "possessions"')), /personal\/pets/);
 });
@@ -28,7 +28,7 @@ test("Home areas fill whole rows; family pack and emergency boxes are the same h
   assert.match(grid, /data-count=\{sections\.length \+ \(withAdd \? 1 : 0\)\}/);
   assert.match(grid, /<strong>\{section\.value\}<\/strong> held/, "the figure first, on its own line");
   assert.match(grid, /\[hasMoney \? countLabel\(section\) : null, updated\]\.filter\(Boolean\)\.join\(" · "\)/, "then one quiet line");
-  assert.match(read("app/(app)/components/dashboard/V3DashboardOverview.tsx"), /addTile=\{canAddRecords \? \{ href: "\/add", label: "Add to my Vault" \} : null\}/);
+  assert.match(read("app/(app)/components/dashboard/V3DashboardOverview.tsx"), /addTile=\{canAddRecords && canChoose \? \{ href: "\/add", label: "Add to my Vault" \} : null\}/);
   const css = read("app/v3-screens.css");
   assert.match(css, /\.lf-v52-section-grid\[data-count="8"\] \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); \}/);
   assert.doesNotMatch(css, /data-count="7"\] > :last-child \{ grid-column: 1 \/ -1; \}/, "no stretched lone tile");

@@ -1,10 +1,10 @@
 "use client";
 
+import AddToVaultLink from "../../../components/vault/AddToVaultLink";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import CanonicalAssetOverviewGrid, { type CanonicalAssetOverviewTile } from "../components/dashboard/CanonicalAssetOverviewGrid";
 import { PageHeader } from "../../../components/ui/V3Primitives";
-import { AddAssetLink } from "../../../components/ui/LFDesignSystem";
 import { useViewerAccess } from "../../../components/access/ViewerAccessContext";
 import { useVaultPreferences } from "../../../components/vault/VaultPreferencesContext";
 import { isVaultSubsectionEnabled } from "../../../lib/vaultPreferences";
@@ -44,7 +44,7 @@ export default function BusinessOverviewPage() {
   return (
     <section className="lf-v3-area-page">
       <PageHeader title="Business" description="Keep business interests, workplace records and supporting documents clear for future review."
-        action={viewer.mode === "linked" || !businessTiles.length ? undefined : <AddAssetLink href="/add?area=business" label="Add to Business" />} />
+        action={viewer.mode === "linked" || !businessTiles.length ? undefined : <AddToVaultLink area="business" label="Add to Business" />} />
 
       {showBusinessInterests || showEmployment ? (
         <CanonicalAssetOverviewGrid tiles={businessTiles} extraSections={showEmployment ? [{ key: "employment", title: "Employment", icon: "work", href: "/employment", count: employmentCount, description: "Workplace records and benefits", addHref: viewer.mode === "owner" ? "/employment?add=1" : undefined }] : []} />

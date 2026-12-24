@@ -6,46 +6,9 @@ import { useSearchParams } from "next/navigation";
 import { useViewerAccess } from "../../../../components/access/ViewerAccessContext";
 import Icon from "../../../../components/ui/Icon";
 import { RestrictedState } from "../../../../components/ui/V3Primitives";
-import { FINANCE_RECORD_CHOICES } from "../../../../lib/vault/addRecordTypes";
-import { missingChoices, type VaultRow } from "../../../../lib/vault/addMissing";
-import { supabase } from "../../../../lib/supabaseClient";
-
-type AddChoice = { label: string; description: string; href: string; icon: string };
-type AddArea = { key: string; title: string; description: string; icon: string; choices: AddChoice[] };
-
-const ADD_AREAS: AddArea[] = [
-  { key: "finances", title: "Finances", description: "Bank accounts, pensions, investments, insurance, debts", icon: "account_balance_wallet", choices: FINANCE_RECORD_CHOICES },
-  { key: "legal", title: "Legal", description: "Wills, powers of attorney, trusts", icon: "gavel", choices: [
-    { label: "Will", description: "Record that it exists and add the document when ready.", href: "/legal/wills?add=1", icon: "history_edu" },
-    { label: "Capacity arrangement", description: "Record a power of attorney or related arrangement.", href: "/legal/power-of-attorney?add=1", icon: "shield_person" },
-    { label: "Important document", description: "Add a document to the appropriate workspace.", href: "/property/documents?add=1", icon: "description" },
-  ] },
-  { key: "property", title: "Property", description: "Homes, land, mortgages, rentals", icon: "home", choices: [
-    { label: "Property record", description: "Record ownership, location and value.", href: "/vault/property?add=1", icon: "home" },
-    { label: "Property document", description: "Keep a deed or supporting file.", href: "/property/documents?add=1", icon: "folder" },
-  ] },
-  { key: "business", title: "Business", description: "Companies, shareholdings, partnerships", icon: "work", choices: [
-    { label: "Business interest", description: "Add a company or business interest.", href: "/vault/business?add=1", icon: "domain" },
-    { label: "Employment", description: "Keep workplace and death-in-service details.", href: "/employment?add=1", icon: "work" },
-  ] },
-  { key: "digital", title: "Digital", description: "Email, social media, subscriptions, devices", icon: "devices", choices: [
-    { label: "Digital account", description: "Email, cloud or online services. Do not store passwords.", href: "/vault/digital/records?add=1&digitalType=__other", icon: "devices" },
-  ] },
-  // 8 areas, as on Home (owner, 18 Dec 2026): Wishes & care, and Gifts & legacies.
-  { key: "funeral-wishes", title: "Wishes & care", description: "Funeral wishes and plan, personal wishes, pets", icon: "local_florist", choices: [
-    { label: "Funeral wishes", description: "Burial or cremation, music, readings and who to invite.", href: "/legal/funeral-wishes?add=1", icon: "local_florist" },
-    { label: "Funeral plan", description: "The provider, plan number and what it covers.", href: "/funeral-wishes/funeral-plan?add=1", icon: "receipt_long" },
-    { label: "Personal wish", description: "Guidance or instructions for the people you leave behind.", href: "/personal/wishes?add=1", icon: "edit_note" },
-    { label: "Pet", description: "Who looks after them, their vet, and how they like to be cared for.", href: "/personal/pets?add=1", icon: "pets" },
-  ] },
-  { key: "gifts", title: "Gifts & legacies", description: "Gifts to people and to charity", icon: "redeem", choices: [
-    { label: "Gift to a person", description: "Money or something you'd like a particular person to have.", href: "/personal/gifts?add=1", icon: "redeem" },
-    { label: "Gift to charity", description: "A charity you'd like to remember.", href: "/personal/charity-gifts?add=1", icon: "volunteer_activism" },
-  ] },
-  { key: "possessions", title: "Possessions", description: "Vehicles, jewellery, art and other items", icon: "inventory_2", choices: [
-    { label: "Meaningful possession", description: "Jewellery, watches, collections, art or heirlooms.", href: "/vault/personal/records?add=1&possessionCategory=other", icon: "inventory_2" },
-  ] },
-];
+import { ADD_AREAS, type AddChoice } from "../../../../lib/vault/addAreas";
+import { missingChoices } from "../../../../lib/vault/addMissing";
+import { useVaultRowsForAdd } from "../../../../components/vault/useAddAvailability";
 
 const AREA_HOME: Record<string, string> = {
   finances: "/finances", legal: "/legal", property: "/property", business: "/business", digital: "/vault/digital",
@@ -70,23 +33,7 @@ export default function AddToFortressPanel() {
   const { viewer } = useViewerAccess();
   const requestedArea = useSearchParams().get("area");
   // Only what isn't in the vault yet (owner, 22 Dec 2026). Until the vault is read nothing is hidden.
-  const [rows, setRows] = useState<VaultRow[] | null>(null);
-  const [checked, setChecked] = useState(false);
-  const ownerId = viewer.mode === "linked" ? "" : viewer.sessionUserId;
-  useEffect(() => {
-    if (!ownerId) return;
-    let active = true;
-    void (async () => {
-      const [records, assets] = await Promise.all([
-        supabase.from("records").select("section_key,category_key,status,policy_type:metadata->>policy_type").eq("owner_user_id", ownerId).limit(5000),
-        supabase.from("assets").select("section_key,category_key,status,policy_type:metadata_json->>policy_type").eq("owner_user_id", ownerId).is("deleted_at", null).is("archived_at", null).limit(5000),
-      ]);
-      if (!active) return;
-      setRows(records.error || assets.error ? null : [...((records.data ?? []) as VaultRow[]), ...((assets.data ?? []) as VaultRow[])]);
-      setChecked(true);
-    })().catch(() => { if (active) setChecked(true); });
-    return () => { active = false; };
-  }, [ownerId]);
+  const { rows, checked } = useVaultRowsForAdd();
   const [selectedArea, setSelectedArea] = useState<string | null>(() => ADD_AREAS.some((item) => item.key === requestedArea) ? requestedArea : null);
 
   if (viewer.mode === "linked") return <RestrictedState reason="Adding records is available in your own vault." />;

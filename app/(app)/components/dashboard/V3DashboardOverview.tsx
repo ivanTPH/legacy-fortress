@@ -1,10 +1,11 @@
 "use client";
 
+import AddToVaultLink from "../../../../components/vault/AddToVaultLink";
+import { useAddChooserAvailable } from "../../../../components/vault/useAddAvailability";
 import Link from "next/link";
 
 import type { ReactNode } from "react";
 import { Card, PageHeader } from "../../../../components/ui/V3Primitives";
-import { AddAssetLink } from "../../../../components/ui/LFDesignSystem";
 import VaultSectionGrid from "../../../../components/vault/VaultSectionGrid";
 
 export type VaultAreaSummary = {
@@ -38,13 +39,14 @@ type Props = {
 };
 
 export default function V3DashboardOverview({ loading, areas, recordCount, peopleCount, recordedValue, lifeCover, valueBreakdown, valueHref, actionCount, canAddRecords = true, readiness, readinessFooter }: Props) {
+  const canChoose = useAddChooserAvailable();
   const count = (value: number) => loading ? "…" : value;
 
   return <div className="lf-v3-screen-overview is-dashboard">
     <div className="lf-v3-dashboard-pageheader"><PageHeader
       title="Home"
       description="Your recorded information, in one place."
-      action={canAddRecords ? <AddAssetLink href="/add" label="Add to my Vault" /> : undefined}
+      action={canAddRecords ? <AddToVaultLink label="Add to my Vault" /> : undefined}
     /></div>
     <Card className="lf-v3-stats-strip" aria-label="Vault summary">
       <div><span>{!loading && valueBreakdown ? "Estimated net value" : "Estimated value"}</span><strong>{loading ? "…" : recordedValue}</strong>{!loading && valueBreakdown ? <small className="lf-v3-value-breakdown">{valueBreakdown.assets} assets · <span className="lf-amount-owed">{valueBreakdown.owed}</span></small> : null}{!loading && lifeCover ? <small className="lf-v3-life-cover">Plus {lifeCover} life cover</small> : null}{!loading && valueHref ? <Link className="lf-v3-value-link" href={valueHref}>See the breakdown</Link> : null}</div>
@@ -62,7 +64,7 @@ export default function V3DashboardOverview({ loading, areas, recordCount, peopl
         key: area.href, title: area.title, icon: area.icon, href: area.href,
         count: loading ? null : area.count, value: area.value, owed: area.owed, updatedAt: area.updatedAt,
         description: "Loading records…", addHref: canAddRecords ? `/add?area=${area.title.toLowerCase()}` : undefined,
-      }))} addTile={canAddRecords ? { href: "/add", label: "Add to my Vault" } : null} />
+      }))} addTile={canAddRecords && canChoose ? { href: "/add", label: "Add to my Vault" } : null} />
     </section>
     {readinessFooter}
   </div>;

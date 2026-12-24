@@ -30,3 +30,30 @@ test("finished areas leave the page, with a pointer to the list's own Add button
   assert.match(panel, /Everything has been started\. To add more, open an area from the menu and use its Add button\./);
   assert.match(panel, /use the Add button on the list you want/);
 });
+
+test("a + that opens Add to my Vault shows only while something is missing; list + buttons always show (owner, 24 Dec 2026)", async () => {
+  const { addChooserHasMissing, alreadyAdded } = await import("../lib/vault/addMissing.ts");
+  const areas = [
+    { key: "finances", choices: [{ href: "/finances/bank?add=1" }, { href: "/finances/pensions?add=1" }] },
+    { key: "property", choices: [{ href: "/vault/property?add=1" }, { href: "/property/documents?add=1" }] },
+  ];
+  const done = [
+    { section_key: "finances", category_key: "bank" }, { section_key: "finances", category_key: "pensions" },
+    { section_key: "property", category_key: "home" },
+  ];
+  assert.equal(addChooserHasMissing(areas, done, "finances"), false, "Finances complete: its + hides");
+  assert.equal(addChooserHasMissing(areas, done, "property"), true, "a property document is still missing");
+  assert.equal(addChooserHasMissing(areas, done), true, "something missing somewhere: top bar + shows");
+  const withDoc = [...done, { section_key: "property", category_key: "documents" }];
+  assert.equal(alreadyAdded("/property/documents?add=1", withDoc), true, "one document is enough");
+  assert.equal(addChooserHasMissing(areas, withDoc), false, "everything started: top bar + and menu item hide");
+  assert.equal(addChooserHasMissing(areas, null), null, "unknown until read");
+  for (const page of ["finances", "legal", "business", "vault/digital", "vault/personal"]) {
+    const source = fs.readFileSync(`app/(app)/${page}/page.tsx`, "utf8");
+    assert.match(source, /<AddToVaultLink area="/, page);
+    assert.doesNotMatch(source, /href="\/add\?area=/, page);
+  }
+  const shell = fs.readFileSync("app/(app)/layout.tsx", "utf8");
+  assert.match(shell, /item\.id !== "add-to-fortress" \|\| addChooserAvailable !== false/);
+  assert.match(shell, /!showBackButton && addChooserAvailable && canViewPath\("\/add"/);
+});

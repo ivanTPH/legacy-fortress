@@ -1,10 +1,10 @@
 "use client";
 
+import AddToVaultLink from "../../../../components/vault/AddToVaultLink";
 import CanonicalAssetOverviewGrid, { metadataToken, type CanonicalAssetOverviewTile } from "../../components/dashboard/CanonicalAssetOverviewGrid";
 import Link from "next/link";
 import { useViewerAccess } from "../../../../components/access/ViewerAccessContext";
 import { PageHeader } from "../../../../components/ui/V3Primitives";
-import { AddAssetLink } from "../../../../components/ui/LFDesignSystem";
 import WhoToContact from "../../../../components/vault/WhoToContact";
 
 // Pets moved to Funeral & wishes (owner, 18 Dec 2026), so Possessions is things only.
@@ -85,7 +85,7 @@ export default function PersonalPossessionsOverviewPage() {
   return (
     <section className="lf-v3-area-page">
       <PageHeader title="Possessions" description="Capture personal possessions with values, references, locations, attachments and photos."
-        action={viewer.mode === "linked" ? undefined : <AddAssetLink href="/add?area=possessions" label="Add to Possessions" />} />
+        action={viewer.mode === "linked" ? undefined : <AddToVaultLink area="possessions" label="Add to Possessions" />} />
       <CanonicalAssetOverviewGrid tiles={possessionTiles} />
       <WhoToContact area="possessions" />
     </section>

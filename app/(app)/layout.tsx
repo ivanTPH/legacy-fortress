@@ -28,6 +28,7 @@ import { sharedRead } from "../../lib/sharedRead";
 import { checkDeviceTrust, verifyDeviceHref } from "../../lib/auth/deviceTrustClient";
 import { applyAppearancePreference, readAppearancePreference } from "../../lib/appearancePreference";
 import { ViewerAccessProvider } from "../../components/access/ViewerAccessContext";
+import { useAddChooserAvailableForOwner } from "../../components/vault/useAddAvailability";
 import { VaultPreferencesProvider } from "../../components/vault/VaultPreferencesContext";
 import { AccessibilityPreferencesProvider } from "../../components/accessibility/AccessibilityPreferencesContext";
 import WorkspaceSwitcher from "../../components/navigation/WorkspaceSwitcher";
@@ -256,9 +257,11 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     editableRecordIds: [],
     assignedSectionKeys: [],
   } satisfies ViewerAccessState;
+  // "Add to my Vault" shows only while something isn't in the vault yet (owner, 24 Dec 2026).
+  const addChooserAvailable = useAddChooserAvailableForOwner(resolvedViewerAccess.mode === "linked" ? "" : resolvedViewerAccess.sessionUserId);
   const contextualTopLevelItems = useMemo(
-    () => baseTopLevelItems.filter((item) => item.id !== "linked-fortresses" || linkedFortresses.length > 0),
-    [baseTopLevelItems, linkedFortresses.length],
+    () => baseTopLevelItems.filter((item) => (item.id !== "linked-fortresses" || linkedFortresses.length > 0) && (item.id !== "add-to-fortress" || addChooserAvailable !== false)),
+    [baseTopLevelItems, linkedFortresses.length, addChooserAvailable],
   );
   const linkedSharedRecordCount = new Set([
     ...resolvedViewerAccess.assignedAssetIds,
@@ -1232,7 +1235,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
               {searchPageOpen ? <button className="lf-topbar-back lf-topbar-search-back" type="button" onClick={() => router.push("/dashboard")} aria-label="Back to Home"><b aria-hidden="true" style={{ fontSize: 20, fontWeight: 400, lineHeight: 1 }}>←</b><span>Home</span></button> : null}
               <div className="lf-topbar-title">{topbarTitle}</div>
             </div>
-            {!showBackButton && canViewPath("/add", resolvedViewerAccess) ? <Link href="/add" className="lf-mobile-add-record" aria-label="Add to my Vault"><Icon name="add" size={22} /></Link> : null}
+            {!showBackButton && addChooserAvailable && canViewPath("/add", resolvedViewerAccess) ? <Link href="/add" className="lf-mobile-add-record" aria-label="Add to my Vault"><Icon name="add" size={22} /></Link> : null}
           </div>
 
             <div className="lf-topbar-actions">

@@ -8,7 +8,7 @@ const dashboard = screenSource("app/(app)/dashboard/page.tsx");
 const finances = read("app/(app)/finances/page.tsx");
 const card = read("app/(app)/components/dashboard/DashboardAssetSummaryCard.tsx");
 const chooser = read("lib/vault/addRecordTypes.ts");
-const addToFortress = read("app/(app)/components/dashboard/AddToFortressPanel.tsx");
+const addToFortress = read("app/(app)/components/dashboard/AddToFortressPanel.tsx") + read("lib/vault/addAreas.ts");
 const overviewGrid = read("app/(app)/components/dashboard/CanonicalAssetOverviewGrid.tsx");
 
 test("parent finance plus opens the canonical finance category without a duplicate chooser", { skip: "superseded design or behaviour; kept for history (cleanup 23 Nov 2026)" }, () => {
