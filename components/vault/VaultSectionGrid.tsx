@@ -12,6 +12,8 @@ export type VaultSectionTile = {
   /** "−£185,000 owed", shown after the value in the owed colour (27 Nov 2026). */
   owed?: string | null;
   addHref?: string;
+  /** When set, decides whether the + shows (owner, 24 Dec 2026: Home shows it while the area still has something missing). */
+  showAdd?: boolean;
   description?: string;
   updatedAt?: string | null;
 };
@@ -48,7 +50,7 @@ export default function VaultSectionGrid({ sections, addTile }: { sections: Vaul
               <span className="lf-v52-section-updated">{[hasMoney ? countLabel(section) : null, updated].filter(Boolean).join(" · ")}</span>
             ) : null}
           </span>
-          {section.count === 0 && section.addHref ? <Link href={section.addHref} className="lf-v52-section-add" aria-label={`Add first record in ${section.title}`} title="Add first record"><Icon name="add" size={20} /></Link> : null}
+          {(section.showAdd ?? section.count === 0) && section.addHref ? <Link href={section.addHref} className="lf-v52-section-add" aria-label={section.count ? `Add to ${section.title}` : `Add first record in ${section.title}`} title={section.count ? `Add to ${section.title}` : "Add first record"}><Icon name="add" size={20} /></Link> : null}
         </div>
       </article>;
     })}

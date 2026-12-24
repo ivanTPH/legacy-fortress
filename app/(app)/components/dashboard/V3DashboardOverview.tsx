@@ -1,7 +1,15 @@
 "use client";
 
 import AddToVaultLink from "../../../../components/vault/AddToVaultLink";
-import { useAddChooserAvailable } from "../../../../components/vault/useAddAvailability";
+import { useAddChooserAvailable, useVaultRowsForAdd } from "../../../../components/vault/useAddAvailability";
+import { ADD_AREAS } from "../../../../lib/vault/addAreas";
+import { addChooserHasMissing } from "../../../../lib/vault/addMissing";
+
+// Home tile -> its Add to my Vault area (owner, 24 Dec 2026: the titles "Wishes & care" and "Gifts & legacies" aren't keys).
+const AREA_KEY_BY_HREF: Record<string, string> = {
+  "/finances": "finances", "/legal": "legal", "/property": "property", "/business": "business", "/vault/digital": "digital",
+  "/vault/personal": "possessions", "/funeral-wishes": "funeral-wishes", "/gifts": "gifts",
+};
 import Link from "next/link";
 
 import type { ReactNode } from "react";
@@ -40,6 +48,7 @@ type Props = {
 
 export default function V3DashboardOverview({ loading, areas, recordCount, peopleCount, recordedValue, lifeCover, valueBreakdown, valueHref, actionCount, canAddRecords = true, readiness, readinessFooter }: Props) {
   const canChoose = useAddChooserAvailable();
+  const addRows = useVaultRowsForAdd();
   const count = (value: number) => loading ? "…" : value;
 
   return <div className="lf-v3-screen-overview is-dashboard">
@@ -63,7 +72,14 @@ export default function V3DashboardOverview({ loading, areas, recordCount, peopl
       <VaultSectionGrid sections={areas.map((area) => ({
         key: area.href, title: area.title, icon: area.icon, href: area.href,
         count: loading ? null : area.count, value: area.value, owed: area.owed, updatedAt: area.updatedAt,
-        description: "Loading records…", addHref: canAddRecords ? `/add?area=${area.title.toLowerCase()}` : undefined,
+        description: "Loading records…",
+        // The + shows while this area still has something not yet added, and goes straight to it (owner, 24 Dec 2026).
+        ...(() => {
+          const key = AREA_KEY_BY_HREF[area.href];
+          if (!canAddRecords || !key) return { addHref: undefined };
+          const missing = addRows.checked ? (addRows.rows ? addChooserHasMissing(ADD_AREAS, addRows.rows, key) : true) : null;
+          return { addHref: `/add?area=${key}`, showAdd: missing === null ? area.count === 0 : missing };
+        })(),
       }))} addTile={canAddRecords && canChoose ? { href: "/add", label: "Add to my Vault" } : null} />
     </section>
     {readinessFooter}

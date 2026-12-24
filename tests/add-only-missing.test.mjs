@@ -57,3 +57,12 @@ test("a + that opens Add to my Vault shows only while something is missing; list
   assert.match(shell, /item\.id !== "add-to-fortress" \|\| addChooserAvailable !== false/);
   assert.match(shell, /!showBackButton && addChooserAvailable && canViewPath\("\/add"/);
 });
+
+test("Home area pluses show while that area still has something missing, and open that area (owner, 24 Dec 2026)", () => {
+  const home = fs.readFileSync("app/(app)/components/dashboard/V3DashboardOverview.tsx", "utf8");
+  assert.match(home, /"\/funeral-wishes": "funeral-wishes", "\/gifts": "gifts"/, "Wishes & care and Gifts open their own area");
+  assert.doesNotMatch(home, /area\.title\.toLowerCase\(\)/);
+  assert.match(home, /showAdd: missing === null \? area\.count === 0 : missing/);
+  const grid = fs.readFileSync("components/vault/VaultSectionGrid.tsx", "utf8");
+  assert.match(grid, /\(section\.showAdd \?\? section\.count === 0\) && section\.addHref/);
+});
