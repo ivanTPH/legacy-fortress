@@ -28,7 +28,7 @@ test("dashboard uses authorised Version 3 area summaries and keeps live actions"
   assert.match(dashboardPage, /valuedRows\.size === 0 \? "Not recorded"/);
   assert.match(dashboardPage, /area\.visible && \(viewer\.mode !== "linked" \|\| area\.count > 0\)/);
   assert.doesNotMatch(dashboardPage, /<DashboardActionSummary/);
-  assert.match(v3Overview, /href="\/add"/);
+  assert.match(v3Overview, /<AddToVaultLink label="Add to my Vault" \/>/); // shown only while something is missing (owner, 24 Dec 2026)
   assert.doesNotMatch(dashboardPage, /value=\{financialSummary\.valueText\}/);
   assert.doesNotMatch(dashboardPage, /value=\{propertySummary\.valueText\}/);
   assert.doesNotMatch(dashboardPage, /value=\{businessSummary\.valueText\}/);
@@ -282,7 +282,7 @@ test("contacts keeps legacy invitation management only for add-person setup whil
 
 test("add-to-fortress keeps one contextual heading and the approved area and section cards", () => {
   const page = fs.readFileSync(path.join(root, "app/(app)/add-to-fortress/page.tsx"), "utf8");
-  const panel = fs.readFileSync(path.join(root, "app/(app)/components/dashboard/AddToFortressPanel.tsx"), "utf8");
+  const panel = (fs.readFileSync(path.join(root, "app/(app)/components/dashboard/AddToFortressPanel.tsx"), "utf8") + fs.readFileSync(path.join(root, "lib/vault/addAreas.ts"), "utf8"));
 
   assert.match(page, /<AddToFortressPanel \/>/);
   assert.doesNotMatch(page, /<PageHeader/);

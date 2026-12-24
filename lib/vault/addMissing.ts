@@ -21,6 +21,8 @@ const MATCHERS: Record<string, (row: VaultRow) => boolean> = {
   "/legal/wills": (row) => row.section_key === "legal" && row.category_key === "wills",
   "/legal/power-of-attorney": (row) => row.section_key === "legal" && row.category_key === "power-of-attorney",
   "/vault/property": (row) => row.section_key === "property" && row.category_key !== "documents",
+  // Documents are kept on property records; one is enough to count (owner, 24 Dec 2026).
+  "/property/documents": (row) => row.section_key === "property" && row.category_key === "documents",
   "/vault/business": (row) => row.section_key === "business",
   "/employment": (row) => row.section_key === "employment",
   "/vault/digital/records": (row) => row.section_key === "digital",
@@ -45,4 +47,15 @@ export function alreadyAdded(href: string, rows: VaultRow[]) {
 export function missingChoices<T extends { href: string }>(choices: T[], rows: VaultRow[] | null) {
   if (!rows) return choices; // not known yet (or couldn't load): offer everything rather than hide by mistake
   return choices.filter((choice) => !alreadyAdded(choice.href, rows));
+}
+
+/**
+ * Whether a + that opens Add to my Vault should show (owner, 24 Dec 2026): only while something in that area (or, with
+ * no area, anywhere) isn't in the vault yet. null while unknown. A + on a list of records always shows; this isn't for that.
+ */
+export function addChooserHasMissing<T extends { key: string; choices: Array<{ href: string }> }>(areas: T[], rows: VaultRow[] | null, areaKey?: string | null) {
+  if (!rows) return null;
+  const scope = areaKey ? areas.filter((area) => area.key === areaKey) : areas;
+  if (!scope.length) return true;
+  return scope.some((area) => missingChoices(area.choices, rows).length > 0);
 }
