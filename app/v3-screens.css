@@ -1547,3 +1547,29 @@ span.lf-icon.lf-icon { flex: 0 0 auto; }
 }
 .lf-setup-aside-scene { width: 100%; height: auto; border-radius: 16px; }
 .lf-pb-art { width: 100%; max-width: 320px; height: auto; border-radius: 12px; margin-top: 6px; }
+
+/* Adding a Will when one exists (owner, 24 Dec 2026). */
+.lf-will-intent { display: grid; gap: 12px; padding: 20px; margin: 0 0 16px; border: 1px solid var(--lf-border); border-radius: 16px; background: var(--lf-surface-card); }
+.lf-will-intent h2 { margin: 0; font-size: 18px; font-weight: 650; }
+.lf-will-intent > p { margin: 0; color: var(--lf-text-secondary); }
+.lf-will-intent-options { display: grid; gap: 8px; }
+.lf-will-intent-option { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--lf-border); border-radius: 12px; cursor: pointer; min-height: 44px; }
+.lf-will-intent-option.is-selected { border-color: var(--lf-accent, #8C4A32); box-shadow: 0 0 0 1px var(--lf-accent, #8C4A32); }
+.lf-will-intent-option input { margin-top: 3px; flex: none; }
+.lf-will-intent-option span { display: grid; gap: 2px; }
+.lf-will-intent-option small { color: var(--lf-text-secondary); font-size: 13px; line-height: 1.4; }
+.lf-will-intent-pick { display: grid; gap: 6px; font-weight: 600; }
+.lf-will-intent-pick select { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--lf-border-input, #d6ccc4); font: inherit; }
+.lf-will-intent-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lf-will-earlier-note { margin: 0 0 8px; font-size: 13px; color: var(--lf-status-rejected-text, #8a3b2e); }
+.lf-will-earlier-row { display: grid; gap: 2px; }
+.lf-will-earlier-row > .lf-will-replaced { font-size: 12px; color: var(--lf-text-secondary); padding: 6px 12px 0; }
+/* What each document on a Will or power of attorney is, with its date (owner, 24 Dec 2026). */
+.lf-doc-roles { display: grid; gap: 8px; margin: 8px 0 12px; }
+.lf-doc-roles-intro { margin: 0; font-size: 13px; color: var(--lf-text-secondary); }
+.lf-doc-roles ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lf-doc-roles li { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--lf-border); border-radius: 12px; }
+.lf-doc-roles-name { font-weight: 600; overflow-wrap: anywhere; }
+.lf-doc-roles-fields { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lf-doc-roles-fields select, .lf-doc-roles-fields input { min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--lf-border-input, #d6ccc4); font: inherit; font-size: 16px; }
+.lf-doc-roles-read, .lf-doc-roles-message { font-size: 13px; color: var(--lf-text-secondary); margin: 0; }
