@@ -1,15 +1,11 @@
 {
-  "approvedBy": "Ivan (owner), 22 Dec 2026 22:31: \"Approve both\" - partner imagery and preview code 9de83508…169c440b; purge synthetic offer campaigns 43f3b508…a45edf2",
+  "approvedBy": "Ivan (owner), 24 Dec 2026 08:05: \"Approve\" - document role and date 76897f08…37a5",
   "mode": "apply",
-  "attempt": 53,
+  "attempt": 54,
   "files": [
     {
-      "file": "20261222170000_partner_imagery_and_preview_code.sql",
-      "sha256": "9de83508609cd010f604b0c68fb47be7831d3619830055cc4ab0a9ee169c440b"
-    },
-    {
-      "file": "20261222230000_purge_synthetic_offer_campaigns.sql",
-      "sha256": "43f3b5088de66fb4e4dcbc3b6d3c4389f5698b6ce8fd947c7852190daa45edf2"
+      "file": "20261224090000_document_role_and_date.sql",
+      "sha256": "76897f08b1c5976e78ff8c28a7f90625530222106b7445b1c9349b36ee8437a5"
     }
   ]
 }
