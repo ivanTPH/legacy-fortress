@@ -44,9 +44,11 @@ type Props = {
   readiness?: ReactNode;
   /** Shown at the bottom of Home when the owner has hidden the readiness card (27 Nov 2026). */
   readinessFooter?: ReactNode;
+  /** Who helps you: a way into People & access (owner, 26 Dec 2026). */
+  whoHelps?: ReactNode;
 };
 
-export default function V3DashboardOverview({ loading, areas, recordCount, peopleCount, recordedValue, lifeCover, valueBreakdown, valueHref, actionCount, canAddRecords = true, readiness, readinessFooter }: Props) {
+export default function V3DashboardOverview({ loading, areas, recordCount, peopleCount, recordedValue, lifeCover, valueBreakdown, valueHref, actionCount, canAddRecords = true, readiness, readinessFooter, whoHelps }: Props) {
   const canChoose = useAddChooserAvailable();
   const addRows = useVaultRowsForAdd();
   const count = (value: number) => loading ? "…" : value;
@@ -67,6 +69,7 @@ export default function V3DashboardOverview({ loading, areas, recordCount, peopl
       <span>{!loading && valueBreakdown ? "Estimated net value" : "Estimated value"}</span><strong>{loading ? "…" : recordedValue}</strong>{!loading && valueBreakdown ? <small className="lf-v3-value-breakdown">{valueBreakdown.assets} assets · <span className="lf-amount-owed is-on-dark">{valueBreakdown.owed}</span></small> : null}{!loading && lifeCover ? <small className="lf-v3-life-cover">Plus {lifeCover} life cover</small> : null}{!loading && valueHref ? <Link className="lf-v3-value-link" href={valueHref}>See the breakdown</Link> : null}
     </Card>
     {readiness}
+    {whoHelps}
     {/* Prompts live only in the Inbox (owner, 10 Nov 2026): on Home they repeated it and confused what it is for. */}
     <section aria-label="Vault areas" className="lf-v3-vault-overview">
       <VaultSectionGrid sections={areas.map((area) => ({

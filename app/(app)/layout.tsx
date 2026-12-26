@@ -29,6 +29,7 @@ import { checkDeviceTrust, verifyDeviceHref } from "../../lib/auth/deviceTrustCl
 import { applyAppearancePreference, readAppearancePreference } from "../../lib/appearancePreference";
 import { ViewerAccessProvider } from "../../components/access/ViewerAccessContext";
 import { useAddChooserAvailableForOwner } from "../../components/vault/useAddAvailability";
+import { usePeopleSummary } from "../../components/people-access/usePeopleSummary";
 import { VaultPreferencesProvider } from "../../components/vault/VaultPreferencesContext";
 import { AccessibilityPreferencesProvider } from "../../components/accessibility/AccessibilityPreferencesContext";
 import WorkspaceSwitcher from "../../components/navigation/WorkspaceSwitcher";
@@ -272,11 +273,13 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
     () => filterNodesByVaultPreferences(filterNavigationTreeForViewer(contextualTopLevelItems, resolvedViewerAccess), vaultPreferences),
     [contextualTopLevelItems, resolvedViewerAccess, vaultPreferences],
   );
+  // People & access shows how many things wait for the owner's decision (owner, 26 Dec 2026).
+  const peopleWaiting = usePeopleSummary(resolvedViewerAccess.mode === "linked" ? "" : resolvedViewerAccess.sessionUserId)?.waiting ?? 0;
   const dashboardNavigationItems = useMemo(
     () => stripNavigationChildren(topLevelItems).filter((item) => item.id !== "support").map((item) => item.id === "action-centre"
       ? { ...item, badge: needsYouCount > 0 ? String(needsYouCount) : undefined }
-      : item),
-    [needsYouCount, topLevelItems],
+      : item.id === "people-contacts" ? { ...item, badge: peopleWaiting > 0 ? String(peopleWaiting) : undefined } : item),
+    [needsYouCount, peopleWaiting, topLevelItems],
   );
   const accountItems = useMemo(
     () => [
@@ -1324,7 +1327,7 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
                 onNavigate={() => closeNavigationState("item_select")}
                 />
                 <div className="lf-mobile-drawer-footer">
-                {canViewPath("/people-access", resolvedViewerAccess) ? <Link href="/people-access" className="lf-mobile-drawer-support" onClick={() => closeNavigationState("item_select")}><Icon name="group" size={20} />People</Link> : null}
+                {canViewPath("/people-access", resolvedViewerAccess) ? <Link href="/people-access" className="lf-mobile-drawer-support" onClick={() => closeNavigationState("item_select")}><Icon name="group" size={20} />People &amp; access</Link> : null}
                 {accountItems.some((item) => item.id === "support") ? <Link href="/support" className="lf-mobile-drawer-support" onClick={() => closeNavigationState("item_select")}><Icon name="help" size={20} />Help</Link> : null}
                 {canViewPath("/settings", resolvedViewerAccess) ? <Link href="/settings" className="lf-mobile-drawer-support" onClick={() => closeNavigationState("item_select")}><Icon name="settings" size={20} />Settings</Link> : null}
                 <WorkspaceAccountLinks current="vault" linkClassName="lf-mobile-drawer-support" iconSize={20} asMenuItems={false} onNavigate={() => closeNavigationState("item_select")} />
@@ -1402,10 +1405,11 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
           ].filter(([href]) => canViewPath(href, resolvedViewerAccess)).map(([href, label, icon]) => {
             const active = pathname === href || (href === "/people-access" && ["/contacts", "/access-requests", "/access"].includes(pathname)) || (href === "/actions" && pathname === "/action-centre") || (href === "/settings" && (pathname === "/profile" || pathname.startsWith("/account/"))) || (href !== "/dashboard" && pathname.startsWith(`${href}/`));
             return (
-              <Link key={href} href={href} onClick={() => { if (menuState.mobileNavOpen) closeNavigationState("item_select"); }} className={`lf-mobile-bottom-nav-item${active ? " is-active" : ""}`} aria-current={active ? "page" : undefined} aria-label={href === "/actions" && needsYouCount > 0 ? `Inbox, ${needsYouCount} ${needsYouCount === 1 ? "thing needs" : "things need"} you` : label}>
+              <Link key={href} href={href} onClick={() => { if (menuState.mobileNavOpen) closeNavigationState("item_select"); }} className={`lf-mobile-bottom-nav-item${active ? " is-active" : ""}`} aria-current={active ? "page" : undefined} aria-label={href === "/actions" && needsYouCount > 0 ? `Inbox, ${needsYouCount} ${needsYouCount === 1 ? "thing needs" : "things need"} you` : href === "/people-access" && peopleWaiting > 0 ? `People, ${peopleWaiting} waiting for you` : label}>
                 <Icon name={icon} size={21} filled={active} />
                 <span>{label}</span>
                 {href === "/actions" && needsYouCount > 0 ? <span className="lf-mobile-tab-badge" aria-hidden="true">{needsYouCount > 99 ? "99+" : needsYouCount}</span> : null}
+                {href === "/people-access" && peopleWaiting > 0 ? <span className="lf-mobile-tab-badge" aria-hidden="true">{peopleWaiting > 99 ? "99+" : peopleWaiting}</span> : null}
               </Link>
             );
           })}

@@ -6,6 +6,11 @@ import BankNumbers from "./BankNumbers";
 import { mergeRecordMetadata, startDocumentExtraction, takeBankPrefill } from "../../lib/documents/extraction/client";
 import WillIntentChooser from "../legal/WillIntentChooser";
 import DocumentRoleList from "../legal/DocumentRoleList";
+import SharedWithLine from "../people-access/SharedWithLine";
+
+// Invitations are sent from People & access, never as a side effect of saving a record (owner, 26 Dec 2026).
+// Naming someone on a record (a trustee, an executor) records their role only.
+const AUTO_INVITE_FROM_RECORDS = false;
 import { currentMetadata, replacedMetadata, splitWills, type WillIntent } from "../../lib/legal/willHistory";
 import { formatDocumentDate as formatWillDate } from "../../lib/documents/extraction/documentDates";
 import WillDateLine from "../documents/WillDateLine";
@@ -2500,7 +2505,7 @@ export default function UniversalRecordWorkspace({
                 role: legalContact.role || resolvedLegacyContactRole,
               },
             });
-            if (isTrustsWorkspace && legalContact.email && SIMPLE_EMAIL_PATTERN.test(legalContact.email)) {
+            if (AUTO_INVITE_FROM_RECORDS && isTrustsWorkspace && legalContact.email && SIMPLE_EMAIL_PATTERN.test(legalContact.email)) {
               try {
                 const invitationContactRole = legalContact.role || resolvedLegacyContactRole || "trustee";
                 const inviteResult = await sendTrustLinkedContactInvitation({
@@ -2656,7 +2661,7 @@ export default function UniversalRecordWorkspace({
                 contact_role: canonicalContact.relationship ?? canonicalContact.contact_role,
                 notes: form.notes.trim() || null,
               });
-              if (isTrustsWorkspace && legalContact.email && SIMPLE_EMAIL_PATTERN.test(legalContact.email)) {
+              if (AUTO_INVITE_FROM_RECORDS && isTrustsWorkspace && legalContact.email && SIMPLE_EMAIL_PATTERN.test(legalContact.email)) {
                 try {
                   const invitationContactRole = legalContact.role || resolvedLegacyContactRole || "trustee";
                   const inviteResult = await sendTrustLinkedContactInvitation({
@@ -4077,6 +4082,7 @@ export default function UniversalRecordWorkspace({
             ) : null}
 
             {bankView ? <div className="lf-bank-sections">{bankSection("documents", "description", "Documents", rowAttachments.length ? `${rowAttachments.length} saved` : "None yet")}</div> : null}
+            {viewer.mode === "owner" && viewer.sessionUserId && selectedWorkspaceRecordId === row.id ? <SharedWithLine ownerId={viewer.sessionUserId} itemId={row.id} /> : null}
             {show("documents") ? <div className="lf-v52-record-documents" id={`bank-documents-${row.id}`}>
               {bankView ? <div className="lf-section-add-row">
                 <span>{uploadingFor === row.id ? "Uploading…" : rowAttachments.length ? `${rowAttachments.length} ${rowAttachments.length === 1 ? "document" : "documents"}` : "No documents yet"}</span>

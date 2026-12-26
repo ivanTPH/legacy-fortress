@@ -78,3 +78,20 @@ export function mayReceiveLink(person: PersonRoleTerms, facts: PeopleGroupFacts)
 }
 
 export const NAMED_ONLY_EXPLANATION = "Named on your records only. They don't get a link and can't see anything; your executor tells them.";
+
+/**
+ * People & access is grouped by how someone helps (owner, 26 Dec 2026): executors and attorneys (legal roles),
+ * loved ones, and professionals. What each person can see is shown on their row, not by the group.
+ */
+export type RoleGroupKey = "legal" | "loved_ones" | "professionals";
+export const ROLE_GROUPS: ReadonlyArray<{ key: RoleGroupKey; label: string; description: string }> = [
+  { key: "legal", label: "Executors & attorneys", description: "See your Vault only when the time comes: executors after your death, attorneys if you can't manage." },
+  { key: "loved_ones", label: "Loved ones", description: "See only what you've ticked for them." },
+  { key: "professionals", label: "Professionals", description: "Solicitors, accountants and advisers, for the areas you choose." },
+];
+
+export function roleGroupOf(person: PersonRoleTerms, facts?: Pick<PeopleGroupFacts, "isAttorney" | "isNominee">): RoleGroupKey {
+  if (isExecutor(person) || isAttorneyRole(person) || /\btrustee\b/.test(terms(person)) || facts?.isAttorney) return "legal";
+  if (isAdviser(person)) return "professionals";
+  return "loved_ones";
+}
