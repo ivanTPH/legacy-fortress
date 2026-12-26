@@ -49,3 +49,10 @@ test("Home order (owner, 26 Dec 2026): value summary first on phones, Who helps 
   assert.ok(home.indexOf("{whoHelps}") > home.indexOf('className="lf-v3-vault-overview"'), "after the areas");
   assert.match(read("components/vault/VaultSectionGrid.tsx"), /section\.value\.replace\(\/\\s\+held\$\/, ""\)/, "no \"held held\"");
 });
+
+test("People never loads forever, and labels aren't looked up as records (owner report 26 Dec 2026)", () => {
+  const w = read("components/contacts/ContactsNetworkWorkspace.tsx");
+  assert.match(w, /window\.setTimeout\(\(\) => setSlowLoad\(true\), 20_000\)/);
+  assert.match(w, /This is taking longer than usual\. <button type="button" className="lf-link-button" onClick=\{\(\) => void loadContacts\(\)\}>Try again<\/button>/);
+  assert.match(w, /\.filter\(\(id\) => UUID_PATTERN\.test\(id\)\)/);
+});
