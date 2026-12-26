@@ -1,5 +1,5 @@
 {
-  "requestedBy": "Ivan (owner), 26 Dec 2026 15:06: People & access stays on Loading people - reproduce on the synthetic demo account (nothing changed)",
-  "run": 123,
+  "requestedBy": "Ivan (owner), 26 Dec 2026: People & access check again with the failing lookups named (synthetic account; nothing changed)",
+  "run": 124,
   "grep": "people access loads"
 }

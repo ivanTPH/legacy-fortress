@@ -1847,7 +1847,11 @@ test("people access loads", async ({ page }) => {
   page.on("console", (message) => { if (message.type() === "error") problems.push(`console: ${message.text().slice(0, 300)}`); });
   page.on("pageerror", (error) => problems.push(`pageerror: ${String(error.message).slice(0, 300)}`));
   page.on("requestfailed", (request) => problems.push(`failed: ${request.url().replace(/[?#].*/, "").slice(0, 160)} ${request.failure()?.errorText ?? ""}`));
-  page.on("response", (response) => { if (response.status() >= 400 && /supabase|\/rest\/|\/rpc\//.test(response.url())) problems.push(`http ${response.status()}: ${response.url().replace(/[?#].*/, "").slice(0, 160)}`); });
+  page.on("response", (response) => {
+    if (response.status() >= 400 && /supabase-test/.test(response.url())) {
+      void response.text().then((body) => problems.push(`http ${response.status()}: ${decodeURIComponent(response.url().replace(/^https:\/\/[^/]+/, "")).replace(/eq\.[0-9a-f-]{36}/g, "eq.<id>").slice(0, 400)} => ${body.slice(0, 300)}`)).catch(() => undefined);
+    }
+  });
   await signIn(page);
   for (const view of ["people", "shared", "after", "requests"]) {
     await page.goto(`${BASE_URL}/people-access?view=${view}`, { waitUntil: "domcontentloaded" });
