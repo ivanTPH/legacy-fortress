@@ -88,6 +88,9 @@
   .lf-v3-next-step footer i.is-current { background: var(--lf-accent); }
   .lf-v3-next-step footer a { color: var(--lf-link); font-size: var(--lf-type-meta); }
   .lf-v3-vault-overview { order: 3; }
+  /* Phone Home order (owner, 26 Dec 2026): value summary, readiness, areas, then Who helps you. */
+  .lf-v3-screen-overview > .lf-readiness-card { order: 2; }
+  .lf-v3-screen-overview > .lf-who-helps { order: 4; }
   .lf-v3-screen-overview.is-dashboard .lf-v3-stats-strip { display: none; }
   .lf-v52-section-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--lf-space-8); }
   .lf-v52-section-link { display: grid; grid-template-columns: 36px minmax(0, 1fr); grid-template-rows: 36px auto; gap: var(--lf-space-8); align-items: center; min-height: 80px; padding: var(--lf-space-12); }
