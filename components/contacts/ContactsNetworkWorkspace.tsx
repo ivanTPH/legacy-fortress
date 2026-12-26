@@ -110,6 +110,8 @@ const RELATIONSHIP_ROLE_GROUPS = [
   },
 ] as const;
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 type ContactAccessSummary = { count: number; recordKeys: string[]; readOnly: boolean; activationStatus: string; linkedUserId: string | null };
 type SharingResource = { key: string; sectionKey: string; label: string };
 
@@ -217,12 +219,20 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
         }
       } catch (error) {
         if (!isMounted()) return;
-        setStatus(`Could not load contacts network: ${error instanceof Error ? error.message : "Unknown error"}`);
+        setStatus(`We couldn’t load your people: ${error instanceof Error ? error.message : "unknown error"}. Please try again.`);
         setContacts([]);
         setAccessByContact(null);
       }
-      setLoading(false);
+      if (isMounted()) setLoading(false);
   }, [router, sharingView, viewer.targetOwnerUserId]);
+
+  // Never an endless "Loading people…" (owner report 26 Dec 2026): after 20 seconds, say so and offer to try again.
+  const [slowLoad, setSlowLoad] = useState(false);
+  useEffect(() => {
+    if (!loading) { setSlowLoad(false); return; }
+    const timer = window.setTimeout(() => setSlowLoad(true), 20_000);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
 
   useEffect(() => {
     let mounted = true;
@@ -288,13 +298,13 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
         contexts
           .filter((item) => item.source_kind === "asset")
           .map((item) => String(item.source_id ?? "").trim())
-          .filter(Boolean),
+          .filter((id) => UUID_PATTERN.test(id)), // a label such as "trustee-context" isn't a record (owner report 26 Dec 2026)
       ));
       const recordIds = Array.from(new Set(
         contexts
           .filter((item) => item.source_kind === "record")
           .map((item) => String(item.source_id ?? "").trim())
-          .filter(Boolean),
+          .filter((id) => UUID_PATTERN.test(id)), // a label such as "trustee-context" isn't a record (owner report 26 Dec 2026)
       ));
 
       const nextEvidence: Record<string, string> = {};
@@ -771,7 +781,7 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
       ) : null}
 
       {status ? <div style={{ color: "var(--lf-destructive)", fontSize: 13 }}>{status}</div> : null}
-      {loading && !addContactGroupKey ? <div style={{ color: "var(--lf-text-secondary)" }}>Loading people…</div> : null}
+      {loading && !addContactGroupKey ? <div style={{ color: "var(--lf-text-secondary)" }} role="status">{slowLoad ? <>This is taking longer than usual. <button type="button" className="lf-link-button" onClick={() => void loadContacts()}>Try again</button></> : "Loading people…"}</div> : null}
 
       {!loading && !addContactGroupKey && !sharingView ? (
         <div style={{ display: "grid", gap: 18 }}>
