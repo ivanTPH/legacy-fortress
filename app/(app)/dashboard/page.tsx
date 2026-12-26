@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import ActionQueuePanel, { getActionCentreToDoCount, type ActionCentreTask } from "../components/dashboard/ActionQueuePanel";
 import V3DashboardOverview, { type VaultAreaSummary } from "../components/dashboard/V3DashboardOverview";
+import WhoHelpsYouCard from "../../../components/people-access/WhoHelpsYouCard";
 import Icon from "../../../components/ui/Icon";
 import { PageHeader } from "../../../components/ui/V3Primitives";
 import AttachmentGallery from "../../../components/documents/AttachmentGallery";
@@ -1437,6 +1438,7 @@ const legalSummary = useMemo(() => {
           : !readiness ? null
           : readinessMode === "shown" ? <ReadinessCard readiness={readiness} busyKey={readinessBusyKey} onNotApplicable={(key, notApplicable) => void setReadinessApplies(key, notApplicable)} onHide={() => void setReadinessHidden(true)} />
           : null}
+        whoHelps={viewer.mode === "owner" && viewer.sessionUserId && !loading ? <WhoHelpsYouCard ownerId={viewer.sessionUserId} /> : null}
         readinessFooter={readiness && !loading && readinessMode === "hidden" ? <ReadinessHiddenLine percent={readiness.percent} onShow={() => void setReadinessHidden(false)} /> : null} />
       {viewer.mode === "owner" && !loading ? <PartnerWelcomeCard /> : null}
       {viewer.mode === "owner" && !loading ? <FreeAllowanceReminder /> : null}

@@ -13,7 +13,7 @@ import Icon from "../ui/Icon";
 import { PageHeader } from "../ui/V3Primitives";
 
 const VIEW_DESCRIPTION: Record<string, string> = {
-  people: "Everyone in your circle, grouped by what they can see.",
+  people: "Who helps you, and exactly what each person can see.",
   shared: "Who can see your records today.",
   sharing: "Who can see each record today.",
   after: "Who gets access after your death, and to what.",
@@ -83,7 +83,7 @@ export default function PeopleAccessWorkspace() {
 
   return <section className={addPersonMode ? "lf-pa-page is-add-person" : "lf-pa-page"}>
     {addPersonMode ? <div className="lf-v52-add-person-page-header"><Link href="/people-access?view=people"><Icon name="chevron_left" size={20} />People</Link><h1>Add a person</h1></div> : <PageHeader
-      title="People"
+      title="People & access"
       description={VIEW_DESCRIPTION[view]}
       action={view === "people" && !viewer.readOnly ? <Link className="lf-pa-add" href="/people-access?view=people&group=trusted_contacts&add=1"><Icon name="person_add" size={18} />Add person</Link> : undefined}
     />}

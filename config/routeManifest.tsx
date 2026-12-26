@@ -156,7 +156,7 @@ export const APP_ROUTE_MANIFEST: AppRouteNode[] = [
   },
   {
     id: "people-contacts",
-    label: "People",
+    label: "People & access",
     path: "/people-access",
     icon: <ContactsIcon />,
     enabled: on,

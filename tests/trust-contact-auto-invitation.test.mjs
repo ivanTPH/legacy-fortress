@@ -10,11 +10,12 @@ function read(relativePath) {
   return fs.readFileSync(path.join(root, relativePath), "utf8");
 }
 
-test("Trust save path automatically sends linked-contact invitations through the shared sender", () => {
+test("Trust save path no longer invites by itself: invitations are sent from People & access (owner, 26 Dec 2026)", () => {
   const workspace = screenSource("components/records/UniversalRecordWorkspace.tsx");
 
   assert.match(workspace, /import \{ sendContactInvite \} from "\.\.\/\.\.\/lib\/contacts\/sendContactInvite"/);
-  assert.match(workspace, /if \(isTrustsWorkspace && legalContact\.email && SIMPLE_EMAIL_PATTERN\.test\(legalContact\.email\)\)/);
+  assert.match(workspace, /const AUTO_INVITE_FROM_RECORDS = false;/);
+  assert.match(workspace, /if \(AUTO_INVITE_FROM_RECORDS && isTrustsWorkspace && legalContact\.email && SIMPLE_EMAIL_PATTERN\.test\(legalContact\.email\)\)/);
   assert.match(workspace, /sendTrustLinkedContactInvitation/);
   assert.match(workspace, /recordId/);
   assert.match(workspace, /contactId: canonicalContact\.id/);

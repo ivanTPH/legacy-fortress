@@ -48,7 +48,7 @@ import { firstName, grantIsOpen, loadVaultAccess, type VaultAccessSnapshot } fro
 import { ROLE_RULES, type CollaboratorRole, type SectionKey } from "../../lib/access-control/roles";
 import { cancelWaitingInvitation, resendWaitingInvitation, toAccessActivationStatus, toCollaboratorRole } from "../../lib/contacts/invitationActions";
 import PersonAvatar, { usePeoplePhotos } from "../ui/PersonAvatar";
-import { NAMED_ONLY_EXPLANATION, PEOPLE_GROUPS, mayReceiveLink, peopleGroupsOf, type PeopleGroupFacts, type PeopleGroupKey } from "../../lib/contacts/peopleGroups";
+import { NAMED_ONLY_EXPLANATION, ROLE_GROUPS, mayReceiveLink, roleGroupOf, type PeopleGroupFacts, type RoleGroupKey } from "../../lib/contacts/peopleGroups";
 
 type ContactRow = {
   id: string;
@@ -469,18 +469,17 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
     const summary = accessByContact?.[contact.id] ?? (contact.linked_user_id ? accessByContact?.[contact.linked_user_id] : undefined);
     return { sharedRecordCount: summary?.count ?? 0, isAttorney: arrangements.attorneys.has(contact.id), isNominee: arrangements.nominees.has(contact.id) };
   }, [accessByContact, arrangements]);
-  // Four groups: Access now, If I can't manage, After I die, Linked only. Someone can be in more than one.
+  // Grouped by how each person helps (owner, 26 Dec 2026): executors & attorneys, loved ones, professionals.
   const groupedContacts = useMemo(() => {
-    const map = new Map<PeopleGroupKey, ContactRow[]>();
+    const map = new Map<RoleGroupKey, ContactRow[]>();
     const query = search.trim().toLowerCase();
-    for (const group of PEOPLE_GROUPS) map.set(group.key, []);
+    for (const group of ROLE_GROUPS) map.set(group.key, []);
     for (const contact of contacts) {
       if (query && !buildContactSearchText(contact).includes(query)) continue;
       if (roleFilter === "not_invited" && (contact.invite_status !== "not_invited" || !mayReceiveLink(contact, factsFor(contact)))) continue;
-      for (const group of peopleGroupsOf(contact, factsFor(contact))) {
-        if (roleFilter !== "all" && roleFilter !== "not_invited" && roleFilter !== group) continue;
-        map.get(group)?.push(contact);
-      }
+      const group = roleGroupOf(contact, factsFor(contact));
+      if (roleFilter !== "all" && roleFilter !== "not_invited" && roleFilter !== group) continue;
+      map.get(group)?.push(contact);
     }
     return map;
   }, [contacts, factsFor, roleFilter, search]);
@@ -710,7 +709,7 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
           {embedded ? <details ref={peopleFilterRef} className="lf-v51-people-filter">
             <summary aria-label="Filter people by role"><Icon name="tune" size={20} /><span className="lf-v51-people-tool-label">Filter</span></summary>
             <div role="group" aria-label="Filter people by role">
-              {[["all", "All"], ["access_now", "Access now"], ["attorney", "If I can't manage"], ["after_death", "After I die"], ["linked_only", "Linked only"], ["not_invited", "Not invited yet"]].map(([key, label]) => <button key={key} type="button" aria-pressed={roleFilter === key} onClick={() => { setRoleFilter(key); if (peopleFilterRef.current) peopleFilterRef.current.open = false; }}>{label}</button>)}
+              {[["all", "All"], ["legal", "Executors & attorneys"], ["loved_ones", "Loved ones"], ["professionals", "Professionals"], ["not_invited", "Not invited yet"]].map(([key, label]) => <button key={key} type="button" aria-pressed={roleFilter === key} onClick={() => { setRoleFilter(key); if (peopleFilterRef.current) peopleFilterRef.current.open = false; }}>{label}</button>)}
             </div>
           </details> : null}
           {embedded && !viewer.readOnly ? <Link className="lf-v51-people-add" href={`${basePath}?view=people&group=trusted_contacts&add=1`}><Icon name="person_add" size={20} /><span className="lf-v51-people-tool-label">Add person</span></Link> : null}
@@ -729,7 +728,7 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
         </div>
       </section> : null}
       {embedded && !addContactGroupKey && !sharingView ? <div className="lf-pa-role-filters lf-v51-desktop-role-filters" role="group" aria-label="Filter people by role">
-        {[["all", "All"], ["access_now", "Access now"], ["attorney", "If I can't manage"], ["after_death", "After I die"], ["linked_only", "Linked only"], ["not_invited", "Not invited yet"]].map(([key, label]) => <button key={key} type="button" aria-pressed={roleFilter === key} onClick={() => setRoleFilter(key)}>{label}</button>)}
+        {[["all", "All"], ["legal", "Executors & attorneys"], ["loved_ones", "Loved ones"], ["professionals", "Professionals"], ["not_invited", "Not invited yet"]].map(([key, label]) => <button key={key} type="button" aria-pressed={roleFilter === key} onClick={() => setRoleFilter(key)}>{label}</button>)}
       </div> : null}
 
       {!viewer.readOnly && addContactGroupKey ? (
@@ -777,7 +776,7 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
       {!loading && !addContactGroupKey && !sharingView ? (
         <div style={{ display: "grid", gap: 18 }}>
           {Array.from(groupedContacts.entries()).filter(([, rows]) => rows.length > 0).map(([groupKey, rows]) => {
-            const group = PEOPLE_GROUPS.find((item) => item.key === groupKey) ?? PEOPLE_GROUPS[3];
+            const group = ROLE_GROUPS.find((item) => item.key === groupKey) ?? ROLE_GROUPS[1];
             return (
               <section key={groupKey} aria-labelledby={`people-group-${groupKey}`}>
                 <div className="lf-pa-group-heading" style={embedded ? undefined : simpleGroupHeadingStyle}>
@@ -818,6 +817,8 @@ export default function ContactsNetworkWorkspace({ embedded = false, sharingView
                             {(() => {
                               const sharing = access.includes("record") && !access.startsWith("No");
                               const status = sharing ? { tone: "success", icon: "visibility", label: access.replace(/^View /, "Can see ") }
+                                : factsFor(contact).isNominee ? { tone: "neutral", icon: "schedule", label: "After I die" }
+                                : factsFor(contact).isAttorney ? { tone: "neutral", icon: "gavel", label: "If I can\u2019t manage" }
                                 : contact.linked_user_id ? { tone: "success", icon: "check_circle", label: "Joined" }
                                 : contact.invite_status === "invite_sent" ? { tone: invitation.tone, icon: invitation.icon, label: "Invited, not joined yet" }
                                 : contact.invite_status === "not_invited" && !mayReceiveLink(contact, factsFor(contact)) ? { tone: "neutral", icon: "link", label: "Named on records" }
