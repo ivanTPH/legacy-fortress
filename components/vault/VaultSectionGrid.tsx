@@ -40,7 +40,7 @@ export default function VaultSectionGrid({ sections, addTile }: { sections: Vaul
           <span className="lf-v52-section-meta-primary">
             {hasMoney ? (
               <span className="lf-v52-section-money">
-                {section.value ? <span className="lf-v52-section-held"><strong>{section.value}</strong> held</span> : null}
+                {section.value ? <span className="lf-v52-section-held"><strong>{section.value.replace(/\s+held$/, "")}</strong> held</span> : null}
                 {section.owed ? <span className="lf-v52-section-owed lf-amount-owed"><strong>{section.owed.replace(/\s*owed$/i, "")}</strong> owed</span> : null}
               </span>
             ) : (

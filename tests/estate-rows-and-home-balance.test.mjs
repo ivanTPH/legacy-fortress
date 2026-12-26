@@ -26,7 +26,7 @@ test("Home areas fill whole rows; family pack and emergency boxes are the same h
   const grid = read("components/vault/VaultSectionGrid.tsx");
   assert.match(grid, /const withAdd = Boolean\(addTile\) && sections\.length % 2 === 1;/, "an Add tile completes an odd row");
   assert.match(grid, /data-count=\{sections\.length \+ \(withAdd \? 1 : 0\)\}/);
-  assert.match(grid, /<strong>\{section\.value\}<\/strong> held/, "the figure first, on its own line");
+  assert.match(grid, /<strong>\{section\.value\.replace\(\/\\s\+held\$\/, ""\)\}<\/strong> held/, "the figure first, on its own line, said once");
   assert.match(grid, /\[hasMoney \? countLabel\(section\) : null, updated\]\.filter\(Boolean\)\.join\(" · "\)/, "then one quiet line");
   assert.match(read("app/(app)/components/dashboard/V3DashboardOverview.tsx"), /addTile=\{canAddRecords && canChoose \? \{ href: "\/add", label: "Add to my Vault" \} : null\}/);
   const css = read("app/v3-screens.css");

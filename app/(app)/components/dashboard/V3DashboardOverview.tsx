@@ -69,7 +69,6 @@ export default function V3DashboardOverview({ loading, areas, recordCount, peopl
       <span>{!loading && valueBreakdown ? "Estimated net value" : "Estimated value"}</span><strong>{loading ? "…" : recordedValue}</strong>{!loading && valueBreakdown ? <small className="lf-v3-value-breakdown">{valueBreakdown.assets} assets · <span className="lf-amount-owed is-on-dark">{valueBreakdown.owed}</span></small> : null}{!loading && lifeCover ? <small className="lf-v3-life-cover">Plus {lifeCover} life cover</small> : null}{!loading && valueHref ? <Link className="lf-v3-value-link" href={valueHref}>See the breakdown</Link> : null}
     </Card>
     {readiness}
-    {whoHelps}
     {/* Prompts live only in the Inbox (owner, 10 Nov 2026): on Home they repeated it and confused what it is for. */}
     <section aria-label="Vault areas" className="lf-v3-vault-overview">
       <VaultSectionGrid sections={areas.map((area) => ({
@@ -85,6 +84,8 @@ export default function V3DashboardOverview({ loading, areas, recordCount, peopl
         })(),
       }))} addTile={canAddRecords && canChoose ? { href: "/add", label: "Add to my Vault" } : null} />
     </section>
+    {/* Below the areas (owner, 26 Dec 2026): a doorway to People & access, not something needed every visit. */}
+    {whoHelps}
     {readinessFooter}
   </div>;
 }

@@ -40,3 +40,12 @@ test("ways into People & access: menu name and badge, Home card, Shared with on 
   const shared = read("components/people-access/SharedWithLine.tsx");
   assert.match(shared, /grantIsOpen\(g\)/, "only open grants count as shared now");
 });
+
+test("Home order (owner, 26 Dec 2026): value summary first on phones, Who helps you below the areas", () => {
+  const css = read("app/v3-screens.css");
+  assert.match(css, /\.lf-v3-screen-overview > \.lf-readiness-card \{ order: 2; \}/);
+  assert.match(css, /\.lf-v3-screen-overview > \.lf-who-helps \{ order: 4; \}/);
+  const home = read("app/(app)/components/dashboard/V3DashboardOverview.tsx");
+  assert.ok(home.indexOf("{whoHelps}") > home.indexOf('className="lf-v3-vault-overview"'), "after the areas");
+  assert.match(read("components/vault/VaultSectionGrid.tsx"), /section\.value\.replace\(\/\\s\+held\$\/, ""\)/, "no \"held held\"");
+});
