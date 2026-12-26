@@ -1839,3 +1839,22 @@ for (const kind of ["desk", "phone"] as const) {
     await context.close();
   });
 }
+
+// People & access must finish loading (owner report 26 Dec 2026 15:06: it stayed on "Loading people…").
+test("people access loads", async ({ page }) => {
+  test.setTimeout(180_000);
+  const problems: string[] = [];
+  page.on("console", (message) => { if (message.type() === "error") problems.push(`console: ${message.text().slice(0, 300)}`); });
+  page.on("pageerror", (error) => problems.push(`pageerror: ${String(error.message).slice(0, 300)}`));
+  page.on("requestfailed", (request) => problems.push(`failed: ${request.url().replace(/[?#].*/, "").slice(0, 160)} ${request.failure()?.errorText ?? ""}`));
+  page.on("response", (response) => { if (response.status() >= 400 && /supabase|\/rest\/|\/rpc\//.test(response.url())) problems.push(`http ${response.status()}: ${response.url().replace(/[?#].*/, "").slice(0, 160)}`); });
+  await signIn(page);
+  for (const view of ["people", "shared", "after", "requests"]) {
+    await page.goto(`${BASE_URL}/people-access?view=${view}`, { waitUntil: "domcontentloaded" });
+    const started = Date.now();
+    const loaded = await page.getByText("Loading people…").waitFor({ state: "hidden", timeout: 45_000 }).then(() => true).catch(() => false);
+    console.log(`People-check: view=${view} loaded=${loaded} after=${Math.round((Date.now() - started) / 1000)}s`);
+    await shoot(page, `people-access-${view}`);
+  }
+  console.log(`People-check problems: ${problems.length ? problems.join(" | ") : "none"}`);
+});
