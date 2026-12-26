@@ -105,6 +105,8 @@ export default function AccessSharingWorkspace() {
       editableRecordIds: [],
       ownerNotes: permissions.owner_notes,
       assignedRole: contact.contact_role,
+      sharedAreas: permissions.shared_areas,
+      suggestInAreas: permissions.suggest_in_areas,
     });
     setSaving(grant.id);
     setStatus("");

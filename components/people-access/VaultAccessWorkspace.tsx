@@ -1,5 +1,6 @@
 "use client";
 
+import WholeAreas from "./WholeAreas";
 import HelpTip from "../ui/HelpTip";
 import PersonAvatar, { usePeoplePhotos } from "../ui/PersonAvatar";
 import { tellStaff } from "@/lib/staffAlertClient";
@@ -269,7 +270,7 @@ function PersonAccess({ row, snapshot, ownerId, onCancel, onWithdraw, onChanged 
   const authority = snapshot.authorities.find((item) => item.personId === person?.id && !["withdrawn", "ended", "rejected"].includes(item.status));
   return (
     <div className="lf-va-panel-body">
-      <NowAccess grant={nowGrant} name={name} personId={person?.id ?? ""} ownerId={ownerId} onChanged={onChanged} />
+      <NowAccess grant={nowGrant} name={name} personId={person?.id ?? ""} ownerId={ownerId} onChanged={onChanged} role={person?.role ?? null} />
       <section className="lf-va-fact">
         <header><strong>Later</strong>{later ? <Chip tone="neutral" icon="bookmark" label="Nominated" /> : <Chip tone="neutral" icon="remove" label="Not nominated" />}</header>
         {later ? (
@@ -621,7 +622,7 @@ function shortDate(value: string) {
 }
 
 
-function NowAccess({ grant, name, personId, ownerId, onChanged }: { grant: VaultGrant | undefined; name: string; personId: string; ownerId: string; onChanged: (message: string) => Promise<void> }) {
+function NowAccess({ grant, name, personId, ownerId, onChanged, role }: { grant: VaultGrant | undefined; name: string; personId: string; ownerId: string; onChanged: (message: string) => Promise<void>; role?: string | null }) {
   const [titles, setTitles] = useState<string[] | null>(null);
   const [mode, setMode] = useState<"" | "stop" | "end">("");
   const [note, setNote] = useState("");
@@ -691,6 +692,7 @@ function NowAccess({ grant, name, personId, ownerId, onChanged }: { grant: Vault
         <button type="button" className="lf-va-primary" disabled={saving || !date} onClick={() => void run(() => setVaultAccessEndDate(supabase, ownerId, grant.id, date), "End date saved.")}>{saving ? "Saving…" : "Save end date"}</button>
       </div>
     </div> : <div className="lf-va-actions">
+      <WholeAreas ownerId={ownerId} grantId={grant.id} name={name} role={role ?? null} onChanged={onChanged} />
       <Link className="lf-va-action-row" href={`/people-access?view=people&contact=${encodeURIComponent(personId)}`}>Change records<Icon name="chevron_right" size={18} /></Link>
       <button type="button" className="lf-va-action-row" onClick={() => { setDate(grant.endsAt ? grant.endsAt.slice(0, 10) : ""); setMode("end"); }}>{grant.endsAt ? "Change end date" : "Add an end date"}<Icon name="chevron_right" size={18} /></button>
       <button type="button" className="lf-va-danger-text" onClick={() => setMode("stop")}>Stop access</button>

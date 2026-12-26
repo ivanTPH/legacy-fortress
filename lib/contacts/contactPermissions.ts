@@ -13,6 +13,9 @@ export type ContactPermissionsOverride = {
   editable_record_ids: string[];
   explicit_permissions: ExplicitAccessPermission[];
   owner_notes: string;
+  /** Whole areas shared, so new records in them are added too (owner, 26 Dec 2026). */
+  shared_areas: string[];
+  suggest_in_areas: boolean;
 };
 
 export function normalizeContactPermissionsOverride(value: Record<string, unknown> | null | undefined): ContactPermissionsOverride {
@@ -26,6 +29,8 @@ export function normalizeContactPermissionsOverride(value: Record<string, unknow
     editable_record_ids: normalizeStringArray(source["editable_record_ids"]),
     explicit_permissions: normalizeExplicitPermissions(source["explicit_permissions"] ?? source["permissions"]),
     owner_notes: typeof source["owner_notes"] === "string" ? source["owner_notes"] : "",
+    shared_areas: normalizeStringArray(source["shared_areas"]),
+    suggest_in_areas: source["suggest_in_areas"] === true,
   };
 }
 
@@ -36,6 +41,8 @@ export function buildScopedPermissionPayload({
   ownerNotes,
   assignedRole,
   allowDocumentContribution = false,
+  sharedAreas = [],
+  suggestInAreas = false,
 }: {
   allowedSections: SectionKey[];
   assetIds: string[];
@@ -45,6 +52,9 @@ export function buildScopedPermissionPayload({
   ownerNotes: string;
   assignedRole?: string | null;
   allowDocumentContribution?: boolean;
+  /** Kept as they are when only single records change. */
+  sharedAreas?: string[];
+  suggestInAreas?: boolean;
 }) {
   const uniqueAssetIds = uniqueStrings(assetIds);
   const uniqueRecordIds = uniqueStrings(recordIds);
@@ -64,6 +74,7 @@ export function buildScopedPermissionPayload({
     editable_record_ids: [],
     explicit_permissions: Array.from(new Set(explicitPermissions)),
     owner_notes: ownerNotes.trim() || null,
+    ...(sharedAreas.length ? { shared_areas: uniqueStrings(sharedAreas), suggest_in_areas: suggestInAreas } : {}),
   };
 }
 

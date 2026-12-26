@@ -1591,3 +1591,13 @@ span.lf-icon.lf-icon { flex: 0 0 auto; }
 .lf-shared-with strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .lf-shared-with-later { font-weight: 400; color: var(--lf-text-secondary); }
 .lf-shared-with-manage { font-size: 14px; font-weight: 650; color: var(--lf-accent, #8C4A32); }
+/* Whole areas for one person (owner, 26 Dec 2026). */
+.lf-va-areas { display: grid; gap: 6px; margin-top: 8px; }
+.lf-va-areas p { margin: 0; font-size: 14px; color: var(--lf-text-secondary); }
+.lf-va-areas-edit { border: 1px solid var(--lf-border); border-radius: 14px; padding: 14px; margin: 8px 0 0; display: grid; gap: 10px; }
+.lf-va-areas-edit legend { font-weight: 650; padding: 0 4px; }
+.lf-va-areas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.lf-va-areas-grid label, .lf-va-areas-suggest { display: flex; gap: 10px; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid var(--lf-border); border-radius: 12px; }
+.lf-va-areas-suggest { align-items: flex-start; padding: 10px 12px; }
+.lf-va-areas-suggest span { display: grid; gap: 2px; }
+.lf-va-areas-suggest small { color: var(--lf-text-secondary); font-size: 13px; }
