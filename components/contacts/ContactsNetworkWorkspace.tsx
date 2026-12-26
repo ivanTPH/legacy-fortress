@@ -1557,6 +1557,9 @@ function PersonManagementPanel({
     const allowedSections = Array.from(new Set(nextKeys
       .map((key) => accessOptions.find((option) => `${option.sourceKind}:${option.sourceId}` === key)?.sectionKey)
       .filter((value): value is SectionKey => Boolean(value))));
+    // Keep any whole areas already shared (owner, 26 Dec 2026).
+    const currentGrant = await supabase.from("account_access_grants").select("permissions_override").eq("owner_user_id", ownerId).eq("id", accessGrantId).maybeSingle();
+    const currentPermissions = normalizeContactPermissionsOverride((currentGrant.data?.permissions_override ?? null) as Record<string, unknown> | null);
     const payload = buildScopedPermissionPayload({
       allowedSections,
       assetIds: nextKeys.filter((key) => key.startsWith("asset:")).map((key) => key.slice(6)),
@@ -1564,6 +1567,8 @@ function PersonManagementPanel({
       editableAssetIds: [],
       editableRecordIds: [],
       ownerNotes: "",
+      sharedAreas: currentPermissions.shared_areas,
+      suggestInAreas: currentPermissions.suggest_in_areas,
     });
     const grantUpdate = await supabase.from("account_access_grants").update({ permissions_override: payload, updated_at: new Date().toISOString() }).eq("owner_user_id", ownerId).eq("id", accessGrantId);
     if (!grantUpdate.error) {

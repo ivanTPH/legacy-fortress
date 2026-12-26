@@ -27,6 +27,8 @@ test("contact permissions normalize edit-scoped ids", () => {
       editable_record_ids: ["record-1"],
       explicit_permissions: ["view", "contribute_document"],
       owner_notes: "Important",
+      shared_areas: [],
+      suggest_in_areas: false,
     },
   );
 });
