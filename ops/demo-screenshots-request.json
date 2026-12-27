@@ -1,5 +1,5 @@
 {
-  "requestedBy": "Ivan (owner), 26 Dec 2026: People & access check again with the failing lookups named (synthetic account; nothing changed)",
-  "run": 124,
-  "grep": "people access loads"
+  "requestedBy": "Ivan (owner), 27 Dec 2026 20:45: refresh the website pictures from the synthetic demo account (nothing changed)",
+  "run": 125,
+  "grep": "desktop screens|phone screens"
 }
