@@ -593,6 +593,8 @@ async function seedAssets(userId, wallet, contacts) {
       visibility: "private",
       status: "active",
       metadata_json: asset.metadata_json,
+      // Bring a seeded record back if an earlier check moved it to Recently deleted, so the demo always shows the full set.
+      deleted_at: null,
       updated_at: new Date().toISOString(),
     };
 
@@ -605,6 +607,7 @@ async function seedAssets(userId, wallet, contacts) {
       if (insert.error || !insert.data?.id) throw insert.error || new Error("Could not create seeded asset.");
       assetId = String(insert.data.id);
     }
+    await supabase.from("deleted_items").delete().eq("owner_user_id", userId).eq("item_id", assetId);
 
     if (asset.contactName) {
       const contact = contactByName.get(asset.contactName);

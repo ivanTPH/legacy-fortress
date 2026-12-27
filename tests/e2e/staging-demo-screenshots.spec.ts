@@ -67,6 +67,10 @@ test.beforeAll(async () => {
     await admin.from("records").delete().eq("owner_user_id", userId).in("id", policyIds);
   }
   console.log(`Demo tidy: removed ${leftovers.data?.length ?? 0} leftover placeholder documents and ${policyIds.length} test policies`);
+  // What the demo Home adds up (synthetic account): the live records with a value, so a stray debt left by a check shows here.
+  const liveRecords = await admin.from("records").select("id,section_key,category_key,title,value_minor,created_at").eq("owner_user_id", userId).is("archived_at", null);
+  const liveAssets = await admin.from("assets").select("id,section_key,category_key,title,value_minor").eq("owner_user_id", userId).is("deleted_at", null);
+  console.log(`Demo contents: records=${JSON.stringify(liveRecords.data ?? liveRecords.error).slice(0, 2500)} assets=${JSON.stringify(liveAssets.data ?? liveAssets.error).slice(0, 2500)}`);
   fs.mkdirSync(OUT, { recursive: true });
 });
 
