@@ -9,6 +9,7 @@ import { extractBankStatementCandidate } from "@/lib/documents/bankStatementExtr
 import { matchBankStatementToAuthorisedAccounts } from "@/lib/documents/bankStatementMatching";
 import { buildBankAccountFinding } from "@/lib/documents/extraction/bankFinding";
 import { findExpiryDate, findWillDate } from "@/lib/documents/extraction/documentDates";
+import { findIdentityDetails } from "@/lib/documents/extraction/identityFinding";
 import { checkWishesAgainstText, normaliseWillText } from "@/lib/wishes/willCheck";
 
 export const runtime = "nodejs";
@@ -139,10 +140,14 @@ export async function POST(request: Request, context: { params: Promise<{ docume
       ? findExpiryDate(read.pages)
       : null;
 
+  // An ID document's number, country and dates: returned to the owner to confirm, never stored here (owner, 28 Dec 2026).
+  const identity = section === "legal" && category === "identity-documents" ? findIdentityDetails(read.pages) : null;
+
   return NextResponse.json({
     ok: true,
     readable: true,
     dateFinding,
+    identity,
     pagesRead: read.pages.length,
     usedOcr,
     truncated: read.truncated,

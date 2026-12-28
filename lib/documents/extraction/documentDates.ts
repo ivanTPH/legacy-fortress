@@ -55,7 +55,7 @@ export function findDates(text: string): Array<{ date: string; index: number }> 
 const BIRTH = /\b(date of birth|d\.?o\.?b|born)\b/i;
 
 /** The first date that follows one of the cues, within a short distance, skipping dates of birth. */
-function dateAfterCue(text: string, cues: RegExp, reach: number) {
+export function dateAfterCue(text: string, cues: RegExp, reach: number) {
   const dates = findDates(text);
   const cueRe = new RegExp(cues.source, cues.flags.includes("g") ? cues.flags : `${cues.flags}g`);
   const hits: Array<{ date: string; index: number }> = [];
