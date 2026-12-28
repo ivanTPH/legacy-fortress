@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Icon from "@/components/ui/Icon";
-import { DOCUMENT_EXTRACTION_EVENT, saveConfirmedDocumentDate, stageBankPrefill, type DocumentExtractionEventDetail } from "@/lib/documents/extraction/client";
+import { DOCUMENT_EXTRACTION_EVENT, clearDocumentExtraction, latestDocumentExtraction, mergeRecordMetadata, saveConfirmedDocumentDate, stageBankPrefill, type DocumentExtractionEventDetail } from "@/lib/documents/extraction/client";
+import type { IdentityFinding } from "@/lib/documents/extraction/identityFinding";
 import { formatDocumentDate, type DocumentDateFinding } from "@/lib/documents/extraction/documentDates";
 
 /**
@@ -18,8 +19,11 @@ export default function DocumentFindings({ recordId, table, onDateSaved }: {
   onDateSaved?: (metadata: Record<string, unknown>) => void;
 }) {
   const router = useRouter();
-  const [state, setState] = useState<DocumentExtractionEventDetail | null>(null);
-  const [dismissed, setDismissed] = useState(false);
+  // A result that finished before this record was opened (a file added with a new record) is shown too.
+  const [state, setState] = useState<DocumentExtractionEventDetail | null>(() => latestDocumentExtraction(recordId));
+  const [dismissedRaw, setDismissedRaw] = useState(false);
+  const dismissed = dismissedRaw;
+  const setDismissed = (value: boolean) => { if (value) clearDocumentExtraction(recordId); setDismissedRaw(value); };
 
   useEffect(() => {
     const onExtraction = (event: Event) => {
@@ -45,6 +49,9 @@ export default function DocumentFindings({ recordId, table, onDateSaved }: {
   }
   const account = result.account;
   const people = result.peopleSuggested ?? 0;
+  if (result.identity && table) {
+    return <IdentityFindingCard finding={result.identity} recordId={recordId} table={table} onSaved={onDateSaved} onClose={() => setDismissed(true)} />;
+  }
   if (result.dateFinding && table) {
     return <DateFinding finding={result.dateFinding} recordId={recordId} table={table} onSaved={onDateSaved} onClose={() => setDismissed(true)} people={people} />;
   }
@@ -152,6 +159,68 @@ function DateFinding({ finding, recordId, table, onSaved, onClose, people }: {
       )}
       {message ? <div className="lf-v52-finding-actions"><button type="button" onClick={onClose}>Done</button></div> : null}
       {people ? <p className="lf-v52-finding-note">We also found {people === 1 ? "1 person" : `${people} people`} to review under People linked to this record.</p> : null}
+      <p className="lf-v52-finding-note">Read inside Legacy Fortress and never shared. It can make mistakes, so check before you save.</p>
+    </section>
+  );
+}
+
+const ID_TYPE_LABEL: Record<string, string> = { passport: "passport", driving_licence: "driving licence" };
+const COUNTRY_LABEL: Record<string, string> = { UK: "United Kingdom", US: "United States", IE: "Ireland", DE: "Germany", FR: "France", ES: "Spain", IT: "Italy", NL: "Netherlands", CA: "Canada", AU: "Australia" };
+
+/**
+ * "We read this passport" (owner report 28 Dec 2026): the number, issuing country and dates, to confirm.
+ * The number shows as "ending 4476"; nothing is saved until the owner chooses.
+ */
+function IdentityFindingCard({ finding, recordId, table, onSaved, onClose }: {
+  finding: IdentityFinding;
+  recordId: string;
+  table: "assets" | "records";
+  onSaved?: (metadata: Record<string, unknown>) => void;
+  onClose: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const kind = finding.documentType ? ID_TYPE_LABEL[finding.documentType] : "document";
+  const expired = Boolean(finding.expiryDate && finding.expiryDate < new Date().toISOString().slice(0, 10));
+  const rows: Array<[string, string]> = [];
+  if (finding.documentNumber) rows.push(["Number", `ending ${finding.documentNumber.slice(-4)}`]);
+  if (finding.country) rows.push(["Issuing country", COUNTRY_LABEL[finding.country] ?? finding.country]);
+  if (finding.issueDate) rows.push(["Issue date", formatDocumentDate(finding.issueDate)]);
+  if (finding.expiryDate) rows.push([expired ? "Expired" : "Expires", formatDocumentDate(finding.expiryDate)]);
+  async function save() {
+    setSaving(true);
+    const patch: Record<string, unknown> = {};
+    if (finding.documentType) patch.identity_document_type = finding.documentType;
+    if (finding.documentNumber) patch.identity_document_number = finding.documentNumber;
+    if (finding.country) patch.identity_document_country = finding.country;
+    if (finding.issueDate) patch.identity_issue_date = finding.issueDate;
+    if (finding.expiryDate) patch.renewal_date = finding.expiryDate;
+    const saved = await mergeRecordMetadata(table, recordId, patch);
+    setSaving(false);
+    if (!saved.ok) { setMessage("We couldn’t save the details. You can add them when you edit this record."); return; }
+    onSaved?.(saved.metadata);
+    setMessage(finding.expiryDate && !expired ? "Saved. We’ll remind you about 3 months before it expires." : "Saved.");
+  }
+  return (
+    <section className="lf-v52-findings" aria-labelledby={`id-finding-${recordId}`}>
+      <h3 id={`id-finding-${recordId}`}>{expired ? `This ${kind} has expired` : `We read this ${kind}`}</h3>
+      <div className="lf-v52-finding-row">
+        <span className="lf-v52-finding-icon" aria-hidden="true"><Icon name="badge" size={20} /></span>
+        <div className="lf-v52-finding-copy">
+          {rows.map(([label, value]) => <small key={label}><strong>{label}:</strong> {value}</small>)}
+          <small>Found on page {finding.page}.{finding.checked ? " The number and expiry matched the check digits on the passport." : ""}</small>
+        </div>
+      </div>
+      {message ? <p className="lf-v52-finding-question" role="status">{message}</p> : (
+        <>
+          <p className="lf-v52-finding-question">Are these right? Saving fills in these details on this record.</p>
+          <div className="lf-v52-finding-actions">
+            <button type="button" className="lf-v52-finding-primary" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Yes, save these details"}</button>
+            <button type="button" onClick={onClose}>No, that’s not right</button>
+          </div>
+        </>
+      )}
+      {message ? <div className="lf-v52-finding-actions"><button type="button" onClick={onClose}>Done</button></div> : null}
       <p className="lf-v52-finding-note">Read inside Legacy Fortress and never shared. It can make mistakes, so check before you save.</p>
     </section>
   );

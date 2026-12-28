@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabaseClient";
 import type { BankAccountFinding } from "./bankFinding";
 import type { DocumentDateFinding } from "./documentDates";
+import type { IdentityFinding } from "./identityFinding";
 
 export const DOCUMENT_EXTRACTION_EVENT = "lf-document-extraction";
 export const BANK_PREFILL_STORAGE_KEY = "lf-bank-prefill-from-document";
@@ -13,6 +14,7 @@ export type DocumentExtractionResult = {
   peopleSuggested?: number;
   account?: BankAccountFinding | null;
   dateFinding?: DocumentDateFinding | null;
+  identity?: IdentityFinding | null;
   error?: string;
 };
 
@@ -27,10 +29,19 @@ export function isDocumentExtractionEnabled() {
   return process.env.NEXT_PUBLIC_DOCUMENT_EXTRACTION === "true";
 }
 
+// The latest result for each record in this tab, so a record opened after the upload finished still shows it
+// (owner report 28 Dec 2026: a passport added with a new record showed nothing to confirm). Kept in memory only.
+const latestByRecord = new Map<string, DocumentExtractionEventDetail>();
+export function latestDocumentExtraction(recordId: string) { return latestByRecord.get(recordId) ?? null; }
+export function clearDocumentExtraction(recordId: string) { latestByRecord.delete(recordId); }
+
 /** Fire-and-forget after an upload. Findings arrive as an event on the record page. */
 export async function startDocumentExtraction(documentId: string | null | undefined, recordId: string, source: "document" | "attachment" = "document") {
   if (!documentId || !recordId || !isDocumentExtractionEnabled() || typeof window === "undefined") return;
-  const emit = (detail: DocumentExtractionEventDetail) => window.dispatchEvent(new CustomEvent(DOCUMENT_EXTRACTION_EVENT, { detail }));
+  const emit = (detail: DocumentExtractionEventDetail) => {
+    latestByRecord.set(detail.recordId, detail);
+    window.dispatchEvent(new CustomEvent(DOCUMENT_EXTRACTION_EVENT, { detail }));
+  };
   emit({ recordId, documentId, status: "reading" });
   try {
     const { data } = await supabase.auth.getSession();
