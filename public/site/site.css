@@ -217,3 +217,37 @@ img{max-width:100%}
 .j-stone .pg-text{margin:0 0 14px}
 .j-example{background:#FFFFFF;border:1px solid #EBE4DE;border-radius:22px;padding:28px}
 .j-example h2{margin:0 0 16px;font-family:'Newsreader',Georgia,serif;font-weight:500;font-size:30px;color:#2B1714}
+/* Family photos (cut out on soft white), nature symbols and the quote band, home page (owner, 29 Dec 2026) */
+.lf-cut{display:block;width:100%;height:auto;position:relative;-webkit-mask-image:linear-gradient(to bottom,#000 82%,transparent 100%);mask-image:linear-gradient(to bottom,#000 82%,transparent 100%)}
+.lf-glow{position:absolute;inset:8% 2% 6%;border-radius:50%;background:radial-gradient(closest-side,#F6EDE6,rgba(246,237,230,0))}
+.lf-hero-people{margin:0 0 0 auto;position:relative;max-width:620px;padding-bottom:36px}
+.lf-hero-app{position:absolute;left:-6%;bottom:22px;width:46%;border-radius:12px;overflow:hidden;border:5px solid #fff;background:#fff;box-shadow:0 14px 34px rgba(43,23,20,.14)}
+.lf-hero-app img{display:block;width:100%;height:auto}
+.lf-hero-people figcaption{position:absolute;right:0;bottom:0;font-size:14px;color:#6B5F5A}
+.lf-motif{width:56px;height:56px;flex:none}
+.lf-photo-row{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:56px;align-items:center}
+.lf-photo-row-flip{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)}
+.lf-photo{position:relative;margin:0;height:380px;display:flex;justify-content:center;align-items:flex-end}
+.lf-photo .lf-cut{width:auto;max-width:100%;height:360px;object-fit:contain}
+.lf-photo-green .lf-glow{background:radial-gradient(closest-side,#EEF2E6,rgba(238,242,230,0))}
+.lf-chip{position:absolute;background:#fff;border-radius:14px;box-shadow:0 10px 28px rgba(43,23,20,.12);padding:12px 16px;display:flex;gap:10px;align-items:center;font-size:14px;line-height:1.35;z-index:1}
+.lf-chip strong{display:block}.lf-chip small{display:block;font-size:13px;color:#5E504A}
+.lf-chip .ms{font-size:22px;color:#7A3D27}
+.lf-chip-top{right:-8px;top:30px}.lf-chip-bottom{left:-8px;bottom:40px}
+.lf-chip-list{left:-28px;bottom:36px;flex-direction:column;align-items:stretch;gap:6px;min-width:220px}
+.lf-chip-list>span{display:flex;justify-content:space-between;gap:12px}
+.lf-points{list-style:none;margin:28px 0 0;padding:0;display:flex;flex-direction:column;gap:16px;font-size:16px;line-height:1.55;color:#1F1715}
+.lf-points li{display:flex;gap:14px;align-items:flex-start}
+.lf-points .ms{font-size:24px;color:#7A3D27;flex:none}
+.lf-quote{padding:72px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px}
+.lf-quote p{margin:0;font-family:'Newsreader',Georgia,serif;font-style:italic;font-size:38px;line-height:1.25;color:#2B1714;max-width:22em}
+.lf-quote span{font-size:15px;color:#5E504A}
+@media (max-width:760px){
+  .lf-photo-row,.lf-photo-row-flip{grid-template-columns:minmax(0,1fr);gap:32px}
+  .lf-photo{height:300px}.lf-photo .lf-cut{height:285px}
+  .lf-chip-bottom,.lf-chip-list{display:none}
+  .lf-chip-top{right:0}
+  .lf-hero-app{display:none}
+  .lf-hero-people figcaption{display:none}
+  .lf-quote p{font-size:28px}
+}
