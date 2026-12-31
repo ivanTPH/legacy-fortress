@@ -1,6 +1,6 @@
 {
-  "approvedBy": "Ivan (owner), 31 Dec 2026: plan the live rebuild (read-only)",
-  "mode": "plan",
-  "manifestSha256": "",
-  "run": 1
+  "approvedBy": "Ivan (owner), 31 Dec 2026 13:44, in chat: 'Approve' to the rebuild of live from all 125 migrations, manifest fe1da9f8…",
+  "mode": "rebuild",
+  "manifestSha256": "fe1da9f874b5198786b018773343d76cf50a2fc802226f345513ab0165a55bab",
+  "run": 2
 }
