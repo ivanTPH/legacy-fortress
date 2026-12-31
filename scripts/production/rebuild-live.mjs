@@ -40,10 +40,13 @@ async function sql(text) {
   return JSON.parse(body);
 }
 async function storage(method, path, payload) {
-  const response = await fetch(`${LIVE_URL}/storage/v1${path}`, { method, headers, body: payload ? JSON.stringify(payload) : undefined });
-  const body = await response.text();
-  if (!response.ok) throw new Error(`storage_${response.status} ${path}: ${body.slice(0, 200)}`);
-  return body ? JSON.parse(body) : null;
+  // Storage refuses a JSON content type with an empty body, so send "{}" on POST and no content type otherwise.
+  const { "content-type": _json, ...bare } = headers;
+  const body = method === "POST" ? JSON.stringify(payload ?? {}) : undefined;
+  const response = await fetch(`${LIVE_URL}/storage/v1${path}`, { method, headers: body ? headers : bare, body });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`storage_${response.status} ${path}: ${text.slice(0, 200)}`);
+  return text ? JSON.parse(text) : null;
 }
 
 // Manifest: every migration file and its checksum, in order. The owner approves its single checksum.
