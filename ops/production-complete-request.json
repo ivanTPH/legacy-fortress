@@ -1,5 +1,7 @@
 {
-  "approvedBy": "Owner (Ivan) in chat, 31 Dec 2026 18:55: Complete and test. Run 2: read-only comparison incl. Supabase auth settings",
+  "approvedBy": "Owner (Ivan) in chat, 31 Dec 2026 18:55: Complete and test. Run 3: set the ID check provider used on TEST (allowed only in demo mode), redeploy, live checks",
   "coolifyUrl": "http://165.232.96.51:8000",
-  "mode": "plan"
+  "mode": "apply",
+  "app": { "set": { "IDENTITY_VERIFICATION_PROVIDER": "lf_internal_experimental_v1" } },
+  "deployApp": true
 }
