@@ -65,7 +65,17 @@ export default function PublicAuthEntry({
         const { readReturningVisitor } = await import("../../lib/auth/deviceTrustClient");
         if (mounted) setReturning(readReturningVisitor());
         const { data: sessionData } = await supabase.auth.getSession();
-        const sessionUser = sessionData.session?.user ?? (await waitForActiveUser(supabase, { attempts: 3, delayMs: 120 }));
+        let sessionUser = sessionData.session?.user ?? (await waitForActiveUser(supabase, { attempts: 3, delayMs: 120 }));
+        // A session saved on this device may belong to an account the server no longer knows (for example after
+        // the live database was rebuilt, 31 Dec 2026). Check it with the server; if it is not valid, clear it on
+        // this device only and show the sign-in form instead of waiting forever.
+        if (sessionUser) {
+          const checked = await supabase.auth.getUser().catch(() => ({ data: { user: null }, error: new Error("check_failed") }));
+          if (checked.error || !checked.data.user) {
+            await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+            sessionUser = null;
+          }
+        }
         if (!mounted) return;
         if (!sessionUser) { setOpening(false); return; }
         // An existing personal session should not make /sign-in silently jump
@@ -100,8 +110,11 @@ export default function PublicAuthEntry({
       }
     }
     void guard();
+    // Never leave "Opening your Vault…" on screen indefinitely: after 10 seconds, show the sign-in choices.
+    const stuck = window.setTimeout(() => { if (mounted) setOpening(false); }, 10000);
     return () => {
       mounted = false;
+      window.clearTimeout(stuck);
     };
   }, [nextPath, router]);
 
