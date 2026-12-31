@@ -1,0 +1,61 @@
+name: Copy kept accounts from TEST to live
+
+# Copies the owner's account, the demo accounts and account-free data (partners, provider lists) from TEST into the
+# freshly rebuilt LIVE database (owner request, 31 Dec 2026). The import waits for the owner's approval in
+# legacy-fortress-production. The hand-over file lives for one day and is deleted as soon as the import finishes.
+on:
+  push:
+    branches: [hosted-uat-preparation-20260715]
+    paths: [ops/production-copy-request.json]
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: legacy-fortress-production
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    environment: legacy-fortress-staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read the kept accounts from TEST
+        env:
+          SUPABASE_URL: https://supabase-test.mylegacyfortress.com
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/production/copy-test-to-live.mjs export
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-to-live-copy
+          path: copy/
+          retention-days: 1
+  import:
+    needs: export
+    runs-on: ubuntu-latest
+    environment: legacy-fortress-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-to-live-copy
+          path: copy/
+      - name: Write them into live
+        env:
+          SUPABASE_URL: https://api.mylegacyfortress.com
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.PRODUCTION_SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/production/copy-test-to-live.mjs import
+      - name: Delete the hand-over file
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq '.artifacts[].id'); do
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/$id" && echo "deleted hand-over file"
+          done
