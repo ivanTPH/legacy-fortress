@@ -1,0 +1,14 @@
+{
+  "approvedBy": "Owner (Ivan) in chat, 31 Dec 2026 12:12: approved the plan to back up, rebuild, copy, then switch the live app to the tested build; 15:03 gave the Coolify address; demo mode",
+  "coolifyUrl": "http://165.232.96.51:8000",
+  "commit": "2c1845196a2316df5e35304b94820ff9e8cc7c22",
+  "branch": "hosted-uat-preparation-20260715",
+  "settings": {
+    "APP_ENV": "staging",
+    "LEGACY_FORTRESS_ENV": "staging",
+    "NEXT_PUBLIC_APP_ENV": "staging",
+    "NEXT_PUBLIC_SITE_URL": "https://mylegacyfortress.com",
+    "NEXT_PUBLIC_APP_URL": "https://mylegacyfortress.com"
+  },
+  "generate": ["DEVICE_TRUST_SECRET", "IDENTITY_PRESENCE_CODE_SECRET", "IDENTITY_VERIFICATION_CALLBACK_SECRET"]
+}
