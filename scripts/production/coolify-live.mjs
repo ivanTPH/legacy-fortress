@@ -52,7 +52,7 @@ const patch = await api("PATCH", `/applications/${app.uuid}`, { git_branch: requ
 if (!patch.ok) fail(`branch not set (${patch.status}): ${JSON.stringify(patch.data).slice(0, 200)}`);
 say(`Live app now builds ${request.branch ?? "hosted-uat-preparation-20260715"} at ${request.commit.slice(0, 12)}`);
 
-const deploy = await api("GET", `/deploy?uuid=${app.uuid}&force=false`);
+const deploy = await api("POST", `/deploy?uuid=${app.uuid}&force=false`, { uuid: app.uuid, force: false });
 if (!deploy.ok) fail(`deploy not started (${deploy.status}): ${JSON.stringify(deploy.data).slice(0, 200)}`);
 say("Deploy started");
 for (let i = 0; i < 90; i += 1) {
