@@ -31,6 +31,8 @@ jobs:
         run: |
           set -u
           DB=postgres://supabase_auth_admin:dryrun-only@localhost:54329/postgres
+          # A real Supabase sets these role passwords at start-up; the bare image does not.
+          PGPASSWORD=dryrun-only psql -h localhost -p 54329 -U supabase_admin -d postgres -qc "alter role supabase_auth_admin password 'dryrun-only'; alter role supabase_storage_admin password 'dryrun-only'; alter role authenticator password 'dryrun-only';"
           docker run -d --name auth --network host \
             -e GOTRUE_API_HOST=0.0.0.0 -e GOTRUE_API_PORT=9999 -e API_EXTERNAL_URL=http://localhost:9999 \
             -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_DATABASE_URL=$DB -e GOTRUE_SITE_URL=http://localhost \
