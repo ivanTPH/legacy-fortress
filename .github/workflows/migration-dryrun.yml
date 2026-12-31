@@ -1,0 +1,48 @@
+name: Migrations dry run on an empty database
+
+# Builds a brand-new Supabase Postgres from every migration in order, to prove the files
+# create a clean database before the live database is rebuilt (owner request, 31 Dec 2026).
+# Touches no hosted system and uses no secrets.
+on:
+  push:
+    branches: [hosted-uat-preparation-20260715]
+    paths: [ops/migration-dryrun-request.json]
+
+permissions:
+  contents: read
+
+jobs:
+  dryrun:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: supabase/postgres:15.8.1.048
+        env:
+          POSTGRES_PASSWORD: dryrun-only
+        ports: ["54329:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -h localhost"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Apply every migration in order
+        env:
+          PGPASSWORD: dryrun-only
+        run: |
+          set -u
+          export PGHOST=localhost PGPORT=54329 PGDATABASE=postgres PGUSER=supabase_admin
+          psql -Atc "select version()" | cut -c1-60
+          psql -Atc "select string_agg(nspname, ',' order by nspname) from pg_namespace where nspname not like 'pg_%'"
+          n=0
+          for f in $(ls supabase/migrations/*.sql | sort); do
+            n=$((n+1))
+            if ! out=$(psql -X -q -v ON_ERROR_STOP=1 -1 -f "$f" 2>&1); then
+              echo "::error title=Dry run::failed at $n $(basename "$f"): $(echo "$out" | grep -m3 -iE 'error|detail|hint' | tr '\n' ' ' | cut -c1-700)"
+              exit 1
+            fi
+          done
+          echo "::notice title=Dry run::all $n migrations applied cleanly"
+          psql -Atc "select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'" | sed 's/^/::notice title=Dry run::public tables /'
+          psql -Atc "select string_agg(id, ',') from storage.buckets" | sed 's/^/::notice title=Dry run::storage buckets /'

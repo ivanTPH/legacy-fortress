@@ -1,0 +1,1 @@
+{ "requestedBy": "Ivan (owner), 31 Dec 2026: prove all migrations build an empty database before the live rebuild", "run": 1 }
