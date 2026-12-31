@@ -1,0 +1,33 @@
+name: Live smoke tests
+
+# Read-only browser checks against the LIVE site (owner request "Complete and test", 31 Dec 2026).
+# Public pages, protected routes redirect to sign-in, and the synthetic demo account opens. No secrets used.
+on:
+  push:
+    branches: [hosted-uat-preparation-20260715]
+    paths: [ops/production-smoke-request.json]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: https://mylegacyfortress.com
+      SMOKE_MAX_ROUTE_LOAD_MS: "20000"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Public pages and protected routes
+        run: node scripts/smoke-production-core.mjs
+      - name: Demo account
+        if: always()
+        run: node scripts/smoke-demo-access.mjs
