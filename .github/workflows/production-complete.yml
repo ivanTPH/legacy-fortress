@@ -1,0 +1,29 @@
+name: Live setup compare and complete
+
+# Compares LIVE with TEST and finishes the live settings (owner request "Complete and test", 31 Dec 2026).
+# Starts only when the owner-approved request file changes. Values of secrets are never printed.
+on:
+  push:
+    branches: [hosted-uat-preparation-20260715]
+    paths: [ops/production-complete-request.json]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: legacy-fortress-production
+  cancel-in-progress: false
+
+jobs:
+  complete:
+    runs-on: ubuntu-latest
+    environment: legacy-fortress-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compare and complete live settings
+        env:
+          COOLIFY_API_TOKEN: ${{ secrets.PRODUCTION_COOLIFY_API_TOKEN }}
+          SUPABASE_ANON_KEY: ${{ secrets.PRODUCTION_SUPABASE_ANON_KEY }}
+        run: node scripts/production/complete-live.mjs
