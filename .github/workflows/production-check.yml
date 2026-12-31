@@ -1,0 +1,33 @@
+name: Live read-only check
+
+# Read-only look at the LIVE database before any live change (owner request, 31 Dec 2026).
+# Starts only when the owner-approved request file changes, and waits for the owner's approval
+# in the legacy-fortress-production environment.
+on:
+  push:
+    branches: [hosted-uat-preparation-20260715]
+    paths: [ops/production-check-request.json]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: legacy-fortress-production
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    environment: legacy-fortress-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read-only check of the live database
+        env:
+          SUPABASE_URL: https://api.mylegacyfortress.com
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.PRODUCTION_SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/production/check-live.mjs
