@@ -61,13 +61,14 @@ if (mode === "export") {
   // Drop rows that point (through any foreign key) at a row that isn't being copied, until nothing changes,
   // so live never holds a row whose parent was left behind on TEST.
   const fks = await sql(`select cn.nspname || '.' || cr.relname as child, pn.nspname || '.' || pr.relname as parent,
-      (select array_agg(a.attname order by k.o) from unnest(c.conkey) with ordinality k(n, o) join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.n) as cols,
-      (select array_agg(a.attname order by k.o) from unnest(c.confkey) with ordinality k(n, o) join pg_attribute a on a.attrelid = c.confrelid and a.attnum = k.n) as pcols
+      (select string_agg(a.attname, ',' order by k.o) from unnest(c.conkey) with ordinality k(n, o) join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.n) as cols,
+      (select string_agg(a.attname, ',' order by k.o) from unnest(c.confkey) with ordinality k(n, o) join pg_attribute a on a.attrelid = c.confrelid and a.attnum = k.n) as pcols
     from pg_constraint c join pg_class cr on cr.oid = c.conrelid join pg_namespace cn on cn.oid = cr.relnamespace
     join pg_class pr on pr.oid = c.confrelid join pg_namespace pn on pn.oid = pr.relnamespace
     where c.contype = 'f' and cn.nspname = any(array[${APP_SCHEMAS.map((x) => `'${x}'`).join(",")}])`);
   const tableRows = (name) => (name === "auth.users" ? kept : data[name] ?? []);
   const keyOf = (row, cols) => cols.map((c) => row[c]).join("|");
+  for (const fk of fks) { fk.cols = String(fk.cols).split(","); fk.pcols = String(fk.pcols).split(","); }
   for (let pass = 0, changed = true; changed && pass < 20; pass += 1) {
     changed = false;
     for (const fk of fks) {
