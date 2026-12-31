@@ -75,6 +75,19 @@ function compare(label, l, t) {
   }
 }
 compare("App settings", E.liveApp, E.testApp);
+// Values of non-secret settings, read one by one (the list call may leave values out).
+for (const [label, kind, uuid] of [["TEST app", "applications", test.app], ["live app", "applications", live.app]]) {
+  const r = await api("GET", `/${kind}/${uuid}/envs`);
+  const sample = (Array.isArray(r.data) ? r.data : []).find((e) => e.key === "NEXT_PUBLIC_SUPABASE_URL");
+  say(`${label} env fields: ${sample ? Object.keys(sample).join(",") : "none"}; NEXT_PUBLIC_SUPABASE_URL ${sample ? JSON.stringify(sample.value ?? sample.real_value ?? null).slice(0, 80) : "-"}`);
+}
+// Supabase compose: which GOTRUE settings each auth container receives (placeholders only, no values).
+for (const [label, uuid] of [["TEST", test.supa], ["live", live.supa]]) {
+  const d = await must("GET", `/services/${uuid}`);
+  const raw = String(d.docker_compose_raw ?? "");
+  const lines = raw.split("\n").filter((l) => /GOTRUE_(HOOK|MFA|PASSWORD|EXTERNAL|SITE_URL|URI_ALLOW|MAILER_AUTOCONFIRM|SMTP)/.test(l)).map((l) => l.trim().replace(/(SECRET[^=:]*[=:]\s*)(?!\$\{)\S+/i, "$1(hidden)"));
+  say(`\n== ${label} Supabase compose auth lines (${raw.length} chars) ==\n${lines.join("\n")}`);
+}
 compare("Supabase settings", E.liveSupa, E.testSupa);
 
 async function liveChecks() {
