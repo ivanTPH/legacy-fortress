@@ -27,6 +27,33 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Let the auth and storage services build their own tables, as on a real Supabase
+        run: |
+          set -u
+          DB=postgres://supabase_auth_admin:dryrun-only@localhost:54329/postgres
+          docker run -d --name auth --network host \
+            -e GOTRUE_API_HOST=0.0.0.0 -e GOTRUE_API_PORT=9999 -e API_EXTERNAL_URL=http://localhost:9999 \
+            -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_DATABASE_URL=$DB -e GOTRUE_SITE_URL=http://localhost \
+            -e GOTRUE_JWT_SECRET=dryrun-only-jwt-secret-at-least-32-chars -e GOTRUE_JWT_EXP=3600 \
+            supabase/gotrue:v2.186.0
+          for tag in v1.25.7 v1.22.17 v1.19.3 v1.14.6 v1.11.13; do
+            if docker pull -q supabase/storage-api:$tag >/dev/null 2>&1; then STORAGE=supabase/storage-api:$tag; break; fi
+          done
+          echo "storage image ${STORAGE:-none}"
+          docker run -d --name storage --network host \
+            -e SERVER_PORT=5000 -e ANON_KEY=x -e SERVICE_KEY=x -e AUTH_JWT_SECRET=dryrun-only-jwt-secret-at-least-32-chars \
+            -e PGRST_JWT_SECRET=dryrun-only-jwt-secret-at-least-32-chars \
+            -e DATABASE_URL=postgres://supabase_storage_admin:dryrun-only@localhost:54329/postgres \
+            -e STORAGE_BACKEND=file -e FILE_STORAGE_BACKEND_PATH=/tmp/storage -e TENANT_ID=stub -e REGION=stub \
+            -e GLOBAL_S3_BUCKET=stub -e FILE_SIZE_LIMIT=52428800 -e DB_INSTALL_ROLES=false -e ENABLE_IMAGE_TRANSFORMATION=false \
+            "$STORAGE"
+          for i in $(seq 1 60); do
+            ok=$(PGPASSWORD=dryrun-only psql -h localhost -p 54329 -U supabase_admin -d postgres -Atc "select (select count(*) from information_schema.columns where table_schema='storage' and table_name='buckets' and column_name='public') + (select count(*) from information_schema.tables where table_schema='auth' and table_name='identities')" 2>/dev/null || echo 0)
+            [ "$ok" = "2" ] && break; sleep 5
+          done
+          sleep 15
+          docker logs auth 2>&1 | tail -3; docker logs storage 2>&1 | tail -3
+          echo "ready=$ok"; [ "$ok" = "2" ]
       - name: Apply every migration in order
         env:
           PGPASSWORD: dryrun-only
