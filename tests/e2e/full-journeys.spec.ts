@@ -329,6 +329,8 @@ for (const vp of VIEWPORTS) {
       });
 
       // 5. Identity document with the specimen passport: the app should read it
+      const extractCalls: string[] = [];
+      page.on("response", (r) => { if (/\/api\/documents\/[^/]+\/extract/.test(r.url())) extractCalls.push(`${r.status()}${/source=attachment/.test(r.url()) ? " (attachment)" : ""}`); });
       await step("Documents", "Add a passport and upload the specimen", async () => {
         await page.goto(`${BASE}/identity-documents?add=1`, { waitUntil: "domcontentloaded" }); await settle(page);
         await fillByLabel(page, /^Document title/i, "Specimen passport");
@@ -348,7 +350,8 @@ for (const vp of VIEWPORTS) {
         const files = [...(att.data ?? []), ...(docs.data ?? [])].map((r) => (r as { file_name?: string }).file_name).filter(Boolean);
         const blocked = (await visibleText(page)).match(/Save blocked[^.]{0,160}/)?.[0];
         if (!files.some((f) => /passport/i.test(String(f)))) throw new Error(`passport file not stored (files: ${files.join(", ") || "none"})${blocked ? ` · ${blocked}` : ""}`);
-        return `stored: ${files.join(", ")}`;
+        await page.waitForTimeout(8000);
+        return `stored: ${files.join(", ")} · browser asked the server to read it: ${extractCalls.length ? extractCalls.join(", ") : "no"}`;
       });
       await step("Documents", "Server reads the passport (direct check)", async () => {
         const att = await admin.from("attachments").select("id").eq("owner_user_id", owner.id).ilike("file_name", "%passport%").limit(1).maybeSingle();
@@ -368,7 +371,7 @@ for (const vp of VIEWPORTS) {
           await page.waitForTimeout(2500);
         }
         const card = page.locator(".lf-v52-findings").filter({ hasText: /passport/i }).first();
-        if (!(await card.count())) throw new Error(`no "We read this passport" card. Page: ${(await visibleText(page)).slice(0, 180)}`);
+        if (!(await card.count())) throw new Error(`no "We read this passport" card (browser read requests: ${extractCalls.join(", ") || "none"}); record shows: ${((await visibleText(page)).match(/Document number: [^I]+/)?.[0] ?? "").trim()}`);
         const text = (await card.innerText()).replace(/\s+/g, " ");
         await card.getByRole("button", { name: "Yes, save these details" }).click();
         await page.getByText(/Saved/).first().waitFor({ timeout: 15000 });
@@ -431,14 +434,16 @@ for (const vp of VIEWPORTS) {
       return `at ${new URL(ex.url()).pathname}: ${(await visibleText(ex)).slice(0, 160)}`;
     });
     await exr.step("Executor", "Accept the invitation", async () => {
-      const open = ex.getByRole("link", { name: /Open|Review|View|Accept/ }).filter({ visible: true }).first();
-      if (await open.count()) { await open.click(); await settle(ex); }
-      const accept = ex.getByRole("button", { name: /Accept invitation|Accept|Continue/ }).filter({ visible: true }).first();
+      const open = ex.getByRole("button", { name: /View invitation/ }).or(ex.getByRole("link", { name: /View invitation|Open|Review/ })).filter({ visible: true }).first();
+      if (await open.count()) { await open.click(); await ex.waitForURL(/invite\/accept/, { timeout: 20000 }).catch(() => undefined); await settle(ex); }
+      for (const box of await ex.locator("main input[type='checkbox']:visible").all()) await box.check().catch(() => undefined);
+      const accept = ex.getByRole("button", { name: /Accept invitation|^Accept|Continue/ }).filter({ visible: true }).first();
       if (!(await accept.count())) throw new Error(`no accept button. Buttons: ${await buttons(ex)}`);
       await accept.click(); await settle(ex);
       const more = ex.getByRole("button", { name: /^Accept/ }).filter({ visible: true }).first(); if (await more.count()) { await more.click(); await settle(ex); }
       const grants = await admin.from("account_access_grants").select("id,activation_status,linked_user_id").eq("linked_user_id", executor.id);
-      return `at ${new URL(ex.url()).pathname}; access grants: ${(grants.data ?? []).map((g) => (g as { activation_status?: string }).activation_status).join(",") || "none"}`;
+      await ex.waitForTimeout(2500);
+      return `at ${new URL(ex.url()).pathname}: ${(await visibleText(ex)).replace(/UAT[^.]*\.[^.]*\./, "").slice(0, 120)}; access grants: ${(grants.data ?? []).map((g) => (g as { activation_status?: string }).activation_status).join(",") || "none"}`;
     });
     await exr.step("Executor", "Before the owner shares anything, no records are visible", async () => {
       await ex.goto(`${BASE}/linked-fortresses`, { waitUntil: "domcontentloaded" }); await settle(ex);
@@ -490,7 +495,7 @@ for (const vp of VIEWPORTS) {
         await visit(ad, "/admin/users");
         await ad.getByLabel(/Show test accounts/).check().catch(() => undefined); await ad.waitForTimeout(1500);
         const search = ad.getByRole("searchbox").or(ad.getByPlaceholder(/Search/i)).filter({ visible: true }).first();
-        if (await search.count()) { await search.fill(owner.email); await ad.waitForTimeout(2500); }
+        if (await search.count()) { await search.fill(owner.email); await ad.getByRole("button", { name: /^Search$/ }).filter({ visible: true }).first().click().catch(() => undefined); await ad.waitForTimeout(3000); }
         const row = ad.getByText(owner.email).filter({ visible: true }).first();
         if (!(await row.count())) throw new Error("owner not found in Users");
         await row.click(); await settle(ad);
@@ -527,6 +532,7 @@ for (const vp of VIEWPORTS) {
         await pa.waitForTimeout(800);
         const form = pa.locator("details[open]").last();
         for (const sel of await form.locator("select").all()) await sel.selectOption({ index: 1 }).catch(() => undefined);
+        const domain = form.getByLabel(/domain/i); if (await domain.count()) await domain.first().fill("testpack.example.test");
         for (const box of await form.locator("input[type='text'], input:not([type])").all()) if (!(await box.inputValue())) await box.fill("Specimen clients");
         const create = form.getByRole("button", { name: /Create/ }).first();
         if (!(await create.count()) || await create.isDisabled()) throw new Error(`create button not ready. Fields: ${(await form.innerText()).replace(/\s+/g, " ").slice(0, 200)}`);
@@ -545,10 +551,10 @@ for (const vp of VIEWPORTS) {
         for (const sel of await pa.locator("main select:visible").all()) { const v = await sel.inputValue(); if (!v) await sel.selectOption({ index: 1 }).catch(() => undefined); }
         const send = pa.getByRole("button", { name: /Send invitation|Invite|Send/ }).filter({ visible: true }).last();
         await send.click(); await pa.waitForTimeout(4000);
-        const inv = await admin.from("enterprise_invitations").select("id,invitation_status,email_normalized").eq("organisation_id", org.data?.id ?? "");
+        const inv = await admin.from("enterprise_invitations").select("id,status,email_normalized,sent_at").eq("organisation_id", org.data?.id ?? "");
         const mine = (inv.data ?? []).filter((r) => String((r as { email_normalized?: string }).email_normalized ?? "").includes(`${tag}-staff`));
         if (!mine.length) throw new Error(`no invitation saved (${inv.error?.message ?? `${(inv.data ?? []).length} for this partner`}) · page: ${(await visibleText(pa)).slice(0, 160)}`);
-        return `invitation ${(mine[0] as { invitation_status?: string }).invitation_status}`;
+        return `invitation ${(mine[0] as { status?: string }).status}; sent ${(mine[0] as { sent_at?: string }).sent_at ? "yes" : "not yet"}`;
       });
       if (false) await par.step("Partner", "Invite a client (a real invitation email is sent)", async () => {
         const client = `${created.marker}-${tag}-client@testpack.example.test`;
@@ -575,6 +581,7 @@ for (const vp of VIEWPORTS) {
       await page.goto(`${BASE}/dashboard`, { waitUntil: "domcontentloaded" }); await settle(page);
       const exact = () => page.getByRole("button", { name: /^\s*(logout\s*)?Sign out\s*$/ }).or(page.getByRole("menuitem", { name: /^\s*(logout\s*)?Sign out\s*$/ })).or(page.getByRole("link", { name: /^\s*(logout\s*)?Sign out\s*$/ })).filter({ visible: true }).first();
       if (!(await exact().count())) await page.getByText("Margaret Specimen").filter({ visible: true }).first().click().catch(() => undefined);
+      if (!(await exact().count())) { await page.getByRole("button", { name: "Toggle navigation menu" }).filter({ visible: true }).first().click().catch(() => undefined); await page.waitForTimeout(800); }
       if (!(await exact().count())) { await page.goto(`${BASE}/settings`, { waitUntil: "domcontentloaded" }); await settle(page); const any = page.getByRole("button", { name: /^\s*(logout\s*)?Sign out\s*$/ }).or(page.getByRole("link", { name: /^\s*(logout\s*)?Sign out\s*$/ })).first(); if (await any.count()) await any.scrollIntoViewIfNeeded().catch(() => undefined); }
       if (!(await exact().count())) throw new Error(`no Sign out control. Buttons: ${await buttons(page)}`);
       await exact().click();
