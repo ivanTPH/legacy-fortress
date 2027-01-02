@@ -125,6 +125,23 @@ for (const [kind, uuid, have, src, spec] of [
   }
   for (const [key, value] of Object.entries(spec.set ?? {})) await upsert(kind, uuid, have, key, value);
 }
+// Live app: switch Auto Deploy off so live changes only through an approved release (owner, 2 Jan 2027).
+if (req.liveApp && typeof req.liveApp.autoDeploy === "boolean") {
+  const r = await api("PATCH", `/applications/${live.app}`, { is_auto_deploy_enabled: req.liveApp.autoDeploy });
+  if (!r.ok) fail(`auto deploy not changed (${r.status}): ${JSON.stringify(r.data).slice(0, 200)}`);
+  const after = await must("GET", `/applications/${live.app}`);
+  say(`Live app Auto Deploy is now ${after.is_auto_deploy_enabled ? "on" : "off"}`);
+}
+// TEST sign-in service: settings such as its public address, then a restart (TEST only).
+if (req.testSupabase) {
+  for (const [key, value] of Object.entries(req.testSupabase.set ?? {})) await upsert("services", test.supa, E.testSupa, key, value);
+  if (req.testSupabase.restart) {
+    const r = await api("POST", `/services/${test.supa}/restart`); if (!r.ok) { const g = await api("GET", `/services/${test.supa}/restart`); if (!g.ok) fail(`TEST supabase restart ${r.status}/${g.status}`); }
+    say("TEST Supabase restarting"); await new Promise((r) => setTimeout(r, 120000));
+    const h = await fetch("https://supabase-test.mylegacyfortress.com/auth/v1/health", { headers: { apikey: process.env.TEST_SUPABASE_ANON_KEY ?? "" } }).then((r) => `${r.status}`).catch((e) => String(e));
+    say(`TEST auth health after restart: ${h}`);
+  }
+}
 if (req.supabase?.restart) {
   const r = await api("POST", `/services/${live.supa}/restart`); if (!r.ok) { const g = await api("GET", `/services/${live.supa}/restart`); if (!g.ok) fail(`supabase restart ${r.status}/${g.status}`); }
   say("Live Supabase restarting"); await new Promise((r) => setTimeout(r, 90000));

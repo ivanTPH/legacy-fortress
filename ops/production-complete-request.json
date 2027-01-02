@@ -1,7 +1,8 @@
 {
-  "approvedBy": "Owner (Ivan) in chat, 31 Dec 2026 18:55: Complete and test. Run 3: set the ID check provider used on TEST (allowed only in demo mode), redeploy, live checks",
+  "approvedBy": "Owner (Ivan) in chat, 2 Jan 2027 13:24: fix everything in the recommendations. Run 4: live app Auto Deploy off; TEST sign-in service public address set to its public URL and restarted",
   "coolifyUrl": "http://165.232.96.51:8000",
   "mode": "apply",
-  "app": { "set": { "IDENTITY_VERIFICATION_PROVIDER": "lf_internal_experimental_v1" } },
-  "deployApp": true
+  "liveApp": { "autoDeploy": false },
+  "testSupabase": { "set": { "API_EXTERNAL_URL": "https://supabase-test.mylegacyfortress.com" }, "restart": true },
+  "deployApp": false
 }
