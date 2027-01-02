@@ -294,7 +294,12 @@ for (const vp of VIEWPORTS) {
     // 3. Owner signs in with the form
     const signedIn = await step("Vault", "Sign in with email and password (new-device code from email)", () => vaultSignIn(page, owner.email));
     if (signedIn) {
-      await step("Vault", "Home screen", async () => { const t = await visibleText(page); return `shows: ${t.slice(0, 120)}`; });
+      await step("Vault", "Home screen is ready", async () => {
+        const t0 = Date.now();
+        await page.waitForFunction(() => !document.querySelector(".lf-skeleton, [aria-busy='true']") && !/Checking session/.test(document.body.innerText) && Boolean(document.querySelector("main h1, main h2")), null, { timeout: 30000 });
+        const ms = Date.now() - t0;
+        return `ready ${(ms / 1000).toFixed(1)} s after sign-in finished`;
+      });
       for (const p of ["/finances", "/legal", "/property", "/vault/digital", "/personal", "/people-access", "/account/security", "/account/billing", "/notifications"]) {
         await step("Vault", `Open ${p}`, () => visit(page, p));
       }
@@ -367,7 +372,7 @@ for (const vp of VIEWPORTS) {
       await step("Documents", "App reads the passport (number, dates, check digits)", async () => {
         for (let i = 0; i < 16; i += 1) {
           if (await page.getByText(/We read this passport/).count()) break;
-          if (i === 6) { const link = page.getByRole("link", { name: /Identity documents/ }).filter({ visible: true }).first(); if (await link.count()) { await link.click(); await page.waitForTimeout(1500); } const open = page.getByText(/Specimen passport/).filter({ visible: true }).first(); await open.click().catch(() => undefined); }
+          if (i === 3) { const open = page.getByText(/Specimen passport/).filter({ visible: true }).first(); await open.click().catch(() => undefined); await page.waitForTimeout(1500); }
           await page.waitForTimeout(2500);
         }
         const card = page.locator(".lf-v52-findings").filter({ hasText: /passport/i }).first();
@@ -426,6 +431,7 @@ for (const vp of VIEWPORTS) {
     // 8. The executor follows the emailed link and accepts
     const exCtx = await vp.make(browser); const ex = await exCtx.newPage(); ex.setDefaultTimeout(20000);
     const exr = recorder(`${vp.name}-executor`, ex);
+    let idvStatus = "";
     await exr.step("Executor", "Open the emailed sign-in link and see the invitation", async () => {
       await ex.goto(await emailLink(executor.email, "magiclink", `${BASE}/auth/callback?next=/pending-invitations`), { waitUntil: "domcontentloaded" });
       await ex.waitForURL(/pending-invitations|invite|dashboard|verify-device|onboarding/, { timeout: 40000 }); await settle(ex);
@@ -445,43 +451,27 @@ for (const vp of VIEWPORTS) {
       await ex.waitForTimeout(2500);
       return `at ${new URL(ex.url()).pathname}: ${(await visibleText(ex)).replace(/UAT[^.]*\.[^.]*\./, "").slice(0, 120)}; access grants: ${(grants.data ?? []).map((g) => (g as { activation_status?: string }).activation_status).join(",") || "none"}`;
     });
+    await exr.step("Executor", "Complete the ID check (document and selfie)", async () => {
+      if (!/identity\/verify/.test(ex.url())) throw new Error(`not on the ID check: at ${new URL(ex.url()).pathname}`);
+      await ex.getByText(/I agree to Legacy Fortress checking my ID/).click();
+      await ex.getByRole("button", { name: /^Start$/ }).click();
+      await ex.getByRole("heading", { name: "Your document" }).waitFor({ timeout: 30000 });
+      await ex.locator("input[type='file'][capture='environment']").setInputFiles(path.join(FIX, "specimen-passport.pdf"));
+      await ex.getByRole("button", { name: /Use this photo/ }).click();
+      await ex.getByRole("heading", { name: "Your selfie" }).waitFor({ timeout: 40000 });
+      await ex.locator("input[type='file'][capture='user']").setInputFiles(path.join(FIX, "specimen-selfie.jpg"));
+      await ex.getByRole("heading", { name: /Your ID is verified|We.re checking your ID|Thank you/ }).waitFor({ timeout: 60000 });
+      const h = (await ex.getByRole("heading").first().innerText()).trim();
+      const v = await admin.from("identity_verification_requests").select("status").eq("user_id", executor.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      idvStatus = String(v.data?.status ?? "");
+      return `${h} (status ${idvStatus || v.error?.message || "?"})`;
+    });
     await exr.step("Executor", "Before the owner shares anything, no records are visible", async () => {
       await ex.goto(`${BASE}/linked-fortresses`, { waitUntil: "domcontentloaded" }); await settle(ex);
       const t = await visibleText(ex); if (/Specimen Savings|12345678/.test(t)) throw new Error("a record is visible before it was shared");
       return t.slice(0, 160);
     });
 
-    // 9. Owner shares one record with the executor (delegation)
-    if (signedIn) {
-      await step("People & access", "Share the bank account with the executor", async () => {
-        const person = await admin.from("contacts").select("id").eq("owner_user_id", owner.id).ilike("full_name", "%Edward%").maybeSingle();
-        if (!person.data) throw new Error("the executor isn't in People");
-        await visit(page, `/people-access?view=people&contact=${person.data.id}`);
-        const give = page.getByRole("button", { name: /Share records now/ }).or(page.getByRole("link", { name: /Share records now|Give access|Change records/ })).filter({ visible: true }).last();
-        if (!(await give.count())) throw new Error(`no "Share records now". Buttons: ${await buttons(page)}`);
-        await give.click(); await settle(page);
-        const labels = (await page.locator("label:visible").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 14);
-        note("People & access", "Share screen choices", labels.join(" | "));
-        const tick = page.getByLabel(/Specimen Savings|Specimen Bank/).first();
-        if (await tick.count()) await tick.check().catch(async () => { await tick.click(); });
-        else await page.getByText(/Specimen Savings|Specimen Bank/).filter({ visible: true }).first().click();
-        const go = page.getByRole("button", { name: /Give access|^Share|Save|Confirm|Continue|Done/ }).filter({ visible: true }).last();
-        if (!(await go.count())) throw new Error(`no confirm control. Buttons: ${await buttons(page)}`);
-        await go.click(); await page.waitForTimeout(4000);
-        const grants = await admin.from("account_access_grants").select("id,activation_status").eq("owner_user_id", owner.id);
-        return `grants: ${(grants.data ?? []).map((g) => (g as { activation_status?: string }).activation_status).join(",") || "none"} · page: ${(await visibleText(page)).match(/Can see \d+ records?|No access|can.t see any/)?.[0] ?? "?"}`;
-      });
-    }
-    await exr.step("Executor", "After sharing, only the shared record is visible", async () => {
-      await ex.goto(`${BASE}/linked-fortresses`, { waitUntil: "domcontentloaded" }); await settle(ex);
-      const open = ex.getByText(/Margaret Specimen/).filter({ visible: true }).first(); if (await open.count()) { await open.click(); await settle(ex); }
-      const t = await visibleText(ex);
-      const sees = /Specimen Savings|Specimen Bank/.test(t); const seesPassport = /120834476/.test(t);
-      if (seesPassport) throw new Error("the passport was visible although it wasn't shared");
-      if (!sees) throw new Error(`shared record not visible: ${t.slice(0, 160)}`);
-      return "sees the bank account only";
-    });
-    await exCtx.close();
 
     // 10. Admin
     const adCtx = await vp.make(browser); const ad = await adCtx.newPage(); ad.setDefaultTimeout(20000);
@@ -496,13 +486,28 @@ for (const vp of VIEWPORTS) {
         await ad.getByLabel(/Show test accounts/).check().catch(() => undefined); await ad.waitForTimeout(1500);
         const search = ad.getByRole("searchbox").or(ad.getByPlaceholder(/Search/i)).filter({ visible: true }).first();
         if (await search.count()) { await search.fill(owner.email); await ad.getByRole("button", { name: /^Search$/ }).filter({ visible: true }).first().click().catch(() => undefined); await ad.waitForTimeout(3000); }
-        const row = ad.getByText(owner.email).filter({ visible: true }).first();
+        const row = ad.locator("a, button, tr, [role='link'], [role='button']").filter({ hasText: owner.email }).filter({ visible: true }).last();
         if (!(await row.count())) throw new Error("owner not found in Users");
+        await row.scrollIntoViewIfNeeded();
         await row.click(); await settle(ad);
         const t = await visibleText(ad);
         const leaks = ["Specimen Savings", "12345678", "120834476", "specimen-passport.pdf", "1,234"].filter((s) => t.includes(s));
         if (leaks.length) throw new Error(`Admin shows Vault content: ${leaks.join(", ")}`);
         return `account page at ${new URL(ad.url()).pathname}; no record content shown. Actions: ${(await buttons(ad)).slice(0, 200)}`;
+      });
+      if (idvStatus && idvStatus !== "verified") await adr.step("Admin", "Approve the executor's ID check", async () => {
+        await visit(ad, "/admin/verification");
+        await ad.getByLabel(/Show test accounts/).check().catch(() => undefined); await ad.waitForTimeout(1500);
+        const row = ad.locator("a, button, tr, [role='link']").filter({ hasText: /Edward Specimen|executor@testpack/ }).filter({ visible: true }).first();
+        if (!(await row.count())) throw new Error(`the executor's check isn't in Checks: ${(await visibleText(ad)).slice(0, 160)}`);
+        await row.click(); await settle(ad);
+        await ad.getByRole("button", { name: /^Approve/ }).filter({ visible: true }).first().click();
+        const confirm = ad.getByRole("dialog").getByRole("button", { name: /Approve|Confirm/ }); if (await confirm.count()) { const reason = ad.getByRole("dialog").locator("textarea, input[type='text']").first(); if (await reason.count()) await reason.fill("Synthetic test check: specimen documents."); await confirm.last().click(); }
+        await ad.waitForTimeout(3000);
+        const v = await admin.from("identity_verification_requests").select("status").eq("user_id", executor.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+        idvStatus = String(v.data?.status ?? "");
+        if (idvStatus !== "verified") throw new Error(`still ${idvStatus}`);
+        return "approved";
       });
       await adr.step("Admin", "Partner organisation is listed", async () => {
         await visit(ad, "/admin/organisations");
@@ -538,8 +543,10 @@ for (const vp of VIEWPORTS) {
         if (!(await create.count()) || await create.isDisabled()) throw new Error(`create button not ready. Fields: ${(await form.innerText()).replace(/\s+/g, " ").slice(0, 200)}`);
         await create.click(); await pa.waitForTimeout(3500);
         const t = await visibleText(pa);
-        if (!/Specimen clients/.test(t)) throw new Error(`link not listed: ${t.slice(0, 200)}`);
-        return "link created and listed";
+        const saved = await admin.from("enterprise_enrolment_links").select("id").eq("organisation_id", org.data?.id ?? "");
+        const n = (saved.data ?? []).length;
+        if (!/Specimen clients/.test(t)) throw new Error(`link ${n ? "saved but not shown in the list" : "not saved"}: ${t.slice(0, 160)}`);
+        return `link created (${n} saved) and listed`;
       });
       await par.step("Partner", "Invite a team member (a real invitation email is sent)", async () => {
         await visit(pa, "/enterprise?tab=users");
@@ -575,6 +582,38 @@ for (const vp of VIEWPORTS) {
       });
     }
     await paCtx.close();
+
+    // 9. Owner shares one record with the executor (delegation)
+    if (signedIn) {
+      await step("People & access", "Share the bank account with the executor", async () => {
+        const person = await admin.from("contacts").select("id").eq("owner_user_id", owner.id).ilike("full_name", "%Edward%").maybeSingle();
+        if (!person.data) throw new Error("the executor isn't in People");
+        await visit(page, `/people-access?view=people&contact=${person.data.id}`);
+        const give = page.getByRole("button", { name: /Share records now/ }).or(page.getByRole("link", { name: /Share records now|Give access|Change records/ })).filter({ visible: true }).last();
+        if (!(await give.count())) throw new Error(`no "Share records now". Buttons: ${await buttons(page)}`);
+        await give.click(); await settle(page);
+        const labels = (await page.locator("label:visible").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 14);
+        if (!labels.length) note("People & access", "Share screen choices", "none shown");
+        const tick = page.locator("label.lf-person-access-record").filter({ hasText: /Specimen|Savings account/ }).first().locator("input[type='checkbox']");
+        if (!(await tick.count())) throw new Error(`the bank account isn't offered to share. Choices: ${labels.join(" | ").slice(0, 200)}`);
+        await tick.check();
+        const go = page.getByRole("button", { name: /^Save access$/ }).filter({ visible: true }).last();
+        if (!(await go.count())) throw new Error(`no confirm control. Buttons: ${await buttons(page)}`);
+        await go.click(); await page.waitForTimeout(4000);
+        const grants = await admin.from("account_access_grants").select("id,activation_status").eq("owner_user_id", owner.id);
+        return `grants: ${(grants.data ?? []).map((g) => (g as { activation_status?: string }).activation_status).join(",") || "none"} · page: ${(await visibleText(page)).match(/Can see \d+ records?|No access|can.t see any/)?.[0] ?? "?"}`;
+      });
+    }
+    await exr.step("Executor", "After sharing, only the shared record is visible", async () => {
+      await ex.goto(`${BASE}/linked-fortresses`, { waitUntil: "domcontentloaded" }); await settle(ex);
+      const open = ex.getByText(/Margaret Specimen/).filter({ visible: true }).first(); if (await open.count()) { await open.click(); await settle(ex); }
+      const t = await visibleText(ex);
+      const sees = /Specimen Savings|Specimen Bank/.test(t); const seesPassport = /120834476/.test(t);
+      if (seesPassport) throw new Error("the passport was visible although it wasn't shared");
+      if (!sees) throw new Error(`shared record not visible: ${t.slice(0, 160)}`);
+      return "sees the bank account only";
+    });
+    await exCtx.close();
 
     // 12. Owner signs out
     if (signedIn) await step("Vault", "Sign out", async () => {

@@ -580,6 +580,9 @@ export default function UniversalRecordWorkspace({
   const isCanonicalTask = canonicalCategorySlug === "tasks";
   const isCanonicalBusiness = canonicalCategorySlug === "business-interests";
   const isCanonicalDigital = canonicalCategorySlug === "digital-assets";
+  // The "Review before saving" box words itself for the record in hand; only bank accounts get the bank wording
+  // (browser journeys test, 2 Jan 2027: a passport was asked to confirm "these bank details").
+  const reviewsAsBankAccount = /bank/.test(String(canonicalCategorySlug ?? ""));
   const isSocialMedia = sectionKey === "personal" && categoryKey === "social-media";
   const isCanonicalProperty = canonicalCategorySlug === "property";
   const isIdentityDocuments = sectionKey === "legal" && categoryKey === "identity-documents";
@@ -4081,6 +4084,9 @@ export default function UniversalRecordWorkspace({
               </div>
             ) : null}
 
+            {/* What was read from a new document is shown above the folded sections, not inside "Documents", so the owner
+                sees it without opening anything (browser journeys test, 2 Jan 2027: the passport card was hidden). */}
+            {bankView && canEditWorkspaceRow(row.id) ? <DocumentFindings recordId={row.id} table={writesCanonicalAsset ? "assets" : "records"} onDateSaved={(metadata) => applySavedMetadata(row.id, metadata)} /> : null}
             {bankView ? <div className="lf-bank-sections">{bankSection("documents", "description", "Documents", rowAttachments.length ? `${rowAttachments.length} saved` : "None yet")}</div> : null}
             {viewer.mode === "owner" && viewer.sessionUserId && selectedWorkspaceRecordId === row.id ? <SharedWithLine ownerId={viewer.sessionUserId} itemId={row.id} /> : null}
             {show("documents") ? <div className="lf-v52-record-documents" id={`bank-documents-${row.id}`}>
@@ -4096,7 +4102,7 @@ export default function UniversalRecordWorkspace({
                 kind={isWillsWorkspace ? "will" : "poa"} canEdit={canEditWorkspaceRow(row.id)}
                 suggestRole={isWillsWorkspace && selectedWorkspaceRecordId === row.id && searchParams.get("attach") === "codicil" ? "codicil" : null}
                 docs={rowAttachments.filter((item) => item.document_kind !== "photo").map((item) => ({ id: item.id, source_table: item.source_table, name: item.display_title || item.file_name, created_at: item.created_at }))} /> : null}
-              {canEditWorkspaceRow(row.id) ? <DocumentFindings recordId={row.id} table={writesCanonicalAsset ? "assets" : "records"} onDateSaved={(metadata) => applySavedMetadata(row.id, metadata)} /> : null}
+              {!bankView && canEditWorkspaceRow(row.id) ? <DocumentFindings recordId={row.id} table={writesCanonicalAsset ? "assets" : "records"} onDateSaved={(metadata) => applySavedMetadata(row.id, metadata)} /> : null}
               {rowAttachments.length === 0 ? (
                 bankView ? null : <div style={{ color: "var(--lf-text-secondary)", fontSize: 13 }}>No files uploaded.</div>
               ) : (
@@ -4933,6 +4939,8 @@ export default function UniversalRecordWorkspace({
                       ? "Confirm the business interest details and any staged document uploads before saving this record."
                       : isCanonicalDigital
                         ? "Confirm the digital record details and any staged document uploads before saving this record."
+                    : !reviewsAsBankAccount
+                      ? "Confirm the details and any staged document uploads before saving this record."
                     : "Confirm the account details and any staged document uploads before saving this record."}
                 </span>
                 <span style={{ color: "var(--lf-text)", fontSize: 13 }}>
@@ -4972,6 +4980,8 @@ export default function UniversalRecordWorkspace({
                             form.digital_asset_type === "__other" ? form.digital_asset_type_other.trim() || "Asset type not set" : form.digital_asset_type || "Asset type not set",
                             form.digital_status === "__other" ? form.digital_status_other.trim() || "Status not set" : form.digital_status || "Status not set",
                           ].join(" · ")
+                    : !reviewsAsBankAccount
+                      ? (form.title.trim() || (isIdentityDocuments ? "Identity document" : "This record"))
                     : `${form.bank_name.trim() || form.title.trim() || "Bank account"} · ${form.account_number ? maskAllButLast(form.account_number) : "No account number yet"} · ${form.sort_code ? maskAllButLast(form.sort_code) : "No sort code yet"}`}
                 </span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13 }}>
@@ -4993,6 +5003,8 @@ export default function UniversalRecordWorkspace({
                       ? "I confirm these business details and staged files are correct before save."
                       : isCanonicalDigital
                         ? "I confirm these digital asset details and staged files are correct before save."
+                    : !reviewsAsBankAccount
+                      ? "I confirm these details and staged files are correct before save."
                     : "I confirm these bank details and staged files are correct before save."}
                 </span>
               </label>
