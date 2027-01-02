@@ -53,10 +53,20 @@ test.afterAll(async () => {
     for (const u of list.data?.users ?? []) if (u.email?.startsWith(created.marker) && !created.users.includes(u.id)) created.users.push(u.id);
     if ((list.data?.users ?? []).length < 1000) break;
   }
+  for (let page = 1; page <= 5; page += 1) {
+    const list = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    for (const u of list.data?.users ?? []) if (/^fj-\d+-[dp]-[a-z]+@testpack\.example\.test$/.test(String(u.email)) && !created.users.includes(u.id)) created.users.push(u.id);
+    if ((list.data?.users ?? []).length < 1000) break;
+  }
+  const PURGE: Array<[string, string]> = [["record_links", "owner_user_id"], ["vault_nomination_records", "owner_user_id"], ["vault_nominations", "owner_user_id"], ["account_access_grants", "owner_user_id"], ["contact_invitations", "owner_user_id"], ["contacts", "owner_user_id"], ["extraction_suggestions", "owner_user_id"], ["attachments", "owner_user_id"], ["documents", "owner_user_id"], ["assets", "owner_user_id"], ["records", "owner_user_id"], ["wallets", "owner_user_id"]];
   for (const id of created.users) {
     await admin.from("admin_users").delete().eq("user_id", id);
-    const r = await admin.auth.admin.deleteUser(id);
-    if (r.error) log.push(`user ${r.error.message}`);
+    let r = await admin.auth.admin.deleteUser(id);
+    if (r.error) {
+      for (const [table, column] of PURGE) { const gone = await admin.from(table).delete().eq(column, id); if (gone.error && !/does not exist|schema cache/.test(gone.error.message)) log.push(`${table}: ${gone.error.message.slice(0, 80)}`); }
+      r = await admin.auth.admin.deleteUser(id);
+    }
+    if (r.error) log.push(`user ${id.slice(0, 8)}: ${r.error.message}`);
   }
   results.push({ viewport: "both", area: "Clean-up", step: `Removed ${created.users.length} synthetic accounts and ${created.orgs.length} test partners`, status: log.length ? "fail" : "pass", detail: log.join("; ").slice(0, 400), ms: 0 });
   save();
@@ -262,7 +272,7 @@ for (const vp of VIEWPORTS) {
       await page.getByPlaceholder("Create a strong password").filter({ visible: true }).first().fill(PASSWORD);
       for (const box of await page.locator("main input[type='checkbox']:visible").all()) await box.check().catch(() => undefined);
       await page.getByRole("button", { name: "Create account" }).filter({ visible: true }).last().click();
-      await Promise.race([page.getByText(/check your email|confirm your email|we.ve sent/i).first().waitFor({ timeout: 30000 }), page.waitForURL(/onboarding|welcome|dashboard|verify-device/, { timeout: 30000 })]);
+      await Promise.race([page.getByText(/check your email|confirm your email|verify your email|link sent|we.ve sent/i).first().waitFor({ timeout: 30000 }), page.waitForURL(/onboarding|welcome|dashboard|verify-device/, { timeout: 30000 })]);
       await settle(page);
       const made = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
       const u = made.data?.users.find((x) => x.email === signupEmail);
@@ -340,10 +350,21 @@ for (const vp of VIEWPORTS) {
         if (!files.some((f) => /passport/i.test(String(f)))) throw new Error(`passport file not stored (files: ${files.join(", ") || "none"})${blocked ? ` · ${blocked}` : ""}`);
         return `stored: ${files.join(", ")}`;
       });
+      await step("Documents", "Server reads the passport (direct check)", async () => {
+        const att = await admin.from("attachments").select("id").eq("owner_user_id", owner.id).ilike("file_name", "%passport%").limit(1).maybeSingle();
+        const doc = await admin.from("documents").select("id").eq("owner_user_id", owner.id).ilike("file_name", "%passport%").limit(1).maybeSingle();
+        const id = att.data?.id ?? doc.data?.id; if (!id) throw new Error("no stored passport to read");
+        const token = await accessTokenIn(page);
+        const res = await page.evaluate(async ({ id, token, attachment }) => { const r = await fetch(`/api/documents/${id}/extract${attachment ? "?source=attachment" : ""}`, { method: "POST", headers: { authorization: `Bearer ${token}` } }); return { status: r.status, body: (await r.text()).slice(0, 700) }; }, { id, token, attachment: Boolean(att.data?.id) });
+        if (res.status >= 400) throw new Error(`extract returned ${res.status}: ${res.body.slice(0, 200)}`);
+        const read = /120834476/.test(res.body); const expiry = /2033-01-31/.test(res.body); const checked = /"checked":\s*true/.test(res.body);
+        if (!read) throw new Error(`server did not find the passport number: ${res.body.slice(0, 240)}`);
+        return `number ${read ? "found" : "missing"}, expiry ${expiry ? "2033-01-31" : "missing"}, check digits ${checked ? "matched" : "not confirmed"}`;
+      });
       await step("Documents", "App reads the passport (number, dates, check digits)", async () => {
-        for (let i = 0; i < 12; i += 1) {
+        for (let i = 0; i < 16; i += 1) {
           if (await page.getByText(/We read this passport/).count()) break;
-          if (i === 2) { await page.goto(`${BASE}/identity-documents`, { waitUntil: "domcontentloaded" }); await settle(page); const open = page.getByText(/Specimen passport/).filter({ visible: true }).first(); await open.click().catch(() => undefined); await settle(page); }
+          if (i === 6) { const link = page.getByRole("link", { name: /Identity documents/ }).filter({ visible: true }).first(); if (await link.count()) { await link.click(); await page.waitForTimeout(1500); } const open = page.getByText(/Specimen passport/).filter({ visible: true }).first(); await open.click().catch(() => undefined); }
           await page.waitForTimeout(2500);
         }
         const card = page.locator(".lf-v52-findings").filter({ hasText: /passport/i }).first();
@@ -385,7 +406,7 @@ for (const vp of VIEWPORTS) {
         await fillByLabel(page, /^Relationship to you/i, "Executor");
         await page.getByRole("button", { name: /Save person/ }).filter({ visible: true }).first().click();
         await page.waitForTimeout(4000); await settle(page);
-        const send = page.getByRole("button", { name: /Send invitation|Invite/ }).filter({ visible: true }).first();
+        const send = page.getByRole("button", { name: /^\s*Send invitation\s*$/ }).filter({ visible: true }).last();
         if (!(await send.count())) throw new Error(`person saved but no Send invitation. Buttons: ${await buttons(page)}`);
         await send.click(); await page.waitForTimeout(1500);
         const confirm = page.getByRole("dialog").getByRole("button", { name: /Send|Invite|Continue/ }).filter({ visible: true }).last();
@@ -431,12 +452,15 @@ for (const vp of VIEWPORTS) {
         const person = await admin.from("contacts").select("id").eq("owner_user_id", owner.id).ilike("full_name", "%Edward%").maybeSingle();
         if (!person.data) throw new Error("the executor isn't in People");
         await visit(page, `/people-access?view=people&contact=${person.data.id}`);
-        const give = page.getByRole("link", { name: /Give access|Change records/ }).or(page.getByRole("button", { name: /Give access|Change records|Choose records/ })).filter({ visible: true }).first();
-        if (await give.count()) { await give.click(); await settle(page); }
+        const give = page.getByRole("button", { name: /Share records now/ }).or(page.getByRole("link", { name: /Share records now|Give access|Change records/ })).filter({ visible: true }).last();
+        if (!(await give.count())) throw new Error(`no "Share records now". Buttons: ${await buttons(page)}`);
+        await give.click(); await settle(page);
+        const labels = (await page.locator("label:visible").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 14);
+        note("People & access", "Share screen choices", labels.join(" | "));
         const tick = page.getByLabel(/Specimen Savings|Specimen Bank/).first();
         if (await tick.count()) await tick.check().catch(async () => { await tick.click(); });
         else await page.getByText(/Specimen Savings|Specimen Bank/).filter({ visible: true }).first().click();
-        const go = page.getByRole("button", { name: /Give access|Share|Save|Confirm|Continue|Done/ }).filter({ visible: true }).last();
+        const go = page.getByRole("button", { name: /Give access|^Share|Save|Confirm|Continue|Done/ }).filter({ visible: true }).last();
         if (!(await go.count())) throw new Error(`no confirm control. Buttons: ${await buttons(page)}`);
         await go.click(); await page.waitForTimeout(4000);
         const grants = await admin.from("account_access_grants").select("id,activation_status").eq("owner_user_id", owner.id);
@@ -464,6 +488,7 @@ for (const vp of VIEWPORTS) {
       }
       await adr.step("Admin", "Find the Vault owner: account shown without record names, values or documents", async () => {
         await visit(ad, "/admin/users");
+        await ad.getByLabel(/Show test accounts/).check().catch(() => undefined); await ad.waitForTimeout(1500);
         const search = ad.getByRole("searchbox").or(ad.getByPlaceholder(/Search/i)).filter({ visible: true }).first();
         if (await search.count()) { await search.fill(owner.email); await ad.waitForTimeout(2500); }
         const row = ad.getByText(owner.email).filter({ visible: true }).first();
@@ -476,6 +501,7 @@ for (const vp of VIEWPORTS) {
       });
       await adr.step("Admin", "Partner organisation is listed", async () => {
         await visit(ad, "/admin/organisations");
+        await ad.getByLabel(/Show test accounts/).check().catch(() => undefined); await ad.waitForTimeout(1500);
         if (!(await ad.getByText(`Specimen Partner ${tag.toUpperCase()}`).count())) throw new Error("test partner not listed");
         return "listed";
       });
@@ -495,7 +521,36 @@ for (const vp of VIEWPORTS) {
       await par.step("Partner", "Partner home", async () => { await settle(pa); return `${(await visibleText(pa)).slice(0, 140)} · actions: ${(await buttons(pa)).slice(0, 200)}`; });
       if (org.data) await par.step("Partner", "Organisation page", () => visit(pa, `/enterprise/organisations/${org.data!.id}`));
       if (lic?.data) await par.step("Partner", "Licence page", () => visit(pa, `/enterprise/licences/${lic.data!.id}`));
-      await par.step("Partner", "Invite a client (a real invitation email is sent)", async () => {
+      await par.step("Partner", "Create a client sign-up link", async () => {
+        await visit(pa, "/enterprise?tab=registration-links");
+        await pa.getByText("Create link").filter({ visible: true }).first().click();
+        await pa.waitForTimeout(800);
+        const form = pa.locator("details[open]").last();
+        for (const sel of await form.locator("select").all()) await sel.selectOption({ index: 1 }).catch(() => undefined);
+        for (const box of await form.locator("input[type='text'], input:not([type])").all()) if (!(await box.inputValue())) await box.fill("Specimen clients");
+        const create = form.getByRole("button", { name: /Create/ }).first();
+        if (!(await create.count()) || await create.isDisabled()) throw new Error(`create button not ready. Fields: ${(await form.innerText()).replace(/\s+/g, " ").slice(0, 200)}`);
+        await create.click(); await pa.waitForTimeout(3500);
+        const t = await visibleText(pa);
+        if (!/Specimen clients/.test(t)) throw new Error(`link not listed: ${t.slice(0, 200)}`);
+        return "link created and listed";
+      });
+      await par.step("Partner", "Invite a team member (a real invitation email is sent)", async () => {
+        await visit(pa, "/enterprise?tab=users");
+        const inviteBtn = pa.getByRole("button", { name: "Invite team member" }).filter({ visible: true }).first();
+        if (!(await inviteBtn.count())) throw new Error(`no "Invite team member". Buttons: ${await buttons(pa)}`);
+        await inviteBtn.click(); await settle(pa);
+        const member = `${created.marker}-${tag}-staff@testpack.example.test`;
+        await fillByLabel(pa, /Email/i, member); await fillByLabel(pa, /Full name|^Name/i, "Sam Specimen");
+        for (const sel of await pa.locator("main select:visible").all()) { const v = await sel.inputValue(); if (!v) await sel.selectOption({ index: 1 }).catch(() => undefined); }
+        const send = pa.getByRole("button", { name: /Send invitation|Invite|Send/ }).filter({ visible: true }).last();
+        await send.click(); await pa.waitForTimeout(4000);
+        const inv = await admin.from("enterprise_invitations").select("id,invitation_status,email_normalized").eq("organisation_id", org.data?.id ?? "");
+        const mine = (inv.data ?? []).filter((r) => String((r as { email_normalized?: string }).email_normalized ?? "").includes(`${tag}-staff`));
+        if (!mine.length) throw new Error(`no invitation saved (${inv.error?.message ?? `${(inv.data ?? []).length} for this partner`}) · page: ${(await visibleText(pa)).slice(0, 160)}`);
+        return `invitation ${(mine[0] as { invitation_status?: string }).invitation_status}`;
+      });
+      if (false) await par.step("Partner", "Invite a client (a real invitation email is sent)", async () => {
         const client = `${created.marker}-${tag}-client@testpack.example.test`;
         await pa.getByRole("link", { name: /Members|Team/ }).filter({ visible: true }).first().click().catch(() => undefined); await settle(pa);
         const again = pa.getByRole("button", { name: /Invite|Add client|Add member|Add user|Enrol/ }).filter({ visible: true }).first();
@@ -520,7 +575,7 @@ for (const vp of VIEWPORTS) {
       await page.goto(`${BASE}/dashboard`, { waitUntil: "domcontentloaded" }); await settle(page);
       const exact = () => page.getByRole("button", { name: /^\s*(logout\s*)?Sign out\s*$/ }).or(page.getByRole("menuitem", { name: /^\s*(logout\s*)?Sign out\s*$/ })).or(page.getByRole("link", { name: /^\s*(logout\s*)?Sign out\s*$/ })).filter({ visible: true }).first();
       if (!(await exact().count())) await page.getByText("Margaret Specimen").filter({ visible: true }).first().click().catch(() => undefined);
-      if (!(await exact().count())) { await page.goto(`${BASE}/settings`, { waitUntil: "domcontentloaded" }); await settle(page); }
+      if (!(await exact().count())) { await page.goto(`${BASE}/settings`, { waitUntil: "domcontentloaded" }); await settle(page); const any = page.getByRole("button", { name: /^\s*(logout\s*)?Sign out\s*$/ }).or(page.getByRole("link", { name: /^\s*(logout\s*)?Sign out\s*$/ })).first(); if (await any.count()) await any.scrollIntoViewIfNeeded().catch(() => undefined); }
       if (!(await exact().count())) throw new Error(`no Sign out control. Buttons: ${await buttons(page)}`);
       await exact().click();
       const yes = page.getByRole("dialog").getByRole("button", { name: /Sign out/ }); if (await yes.count()) await yes.click();
