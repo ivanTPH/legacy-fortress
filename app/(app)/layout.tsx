@@ -570,7 +570,10 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
           setAuthState("none");
           return;
         }
-        void (async () => {
+        // Work that calls Supabase again runs after this callback returns: calling it inside the callback waits on the
+        // sign-in lock this callback holds, until the library breaks the lock ("Lock broken by another request",
+        // browser journeys test, 2 Jan 2027).
+        setTimeout(() => void (async () => {
           const confirmedUser = await waitForActiveUser(supabase, { attempts: 2, delayMs: 100 });
           if (!mounted) return;
           if (confirmedUser) {
@@ -581,12 +584,13 @@ function AppLayoutContent({ children }: { children: React.ReactNode }) {
           setViewerAccess(null);
           setIsDemoExperience(false);
           setAuthState("none");
-        })();
+        })(), 0);
         return;
       }
 
       if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-        void hydrateOnce(session.user);
+        const user = session.user;
+        setTimeout(() => { if (mounted) void hydrateOnce(user); }, 0);
       }
     });
 
