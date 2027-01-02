@@ -1,0 +1,60 @@
+name: TEST full journeys (browser)
+
+# Full browser journeys on TEST for the owner's review (2 Jan 2027): Vault, Admin and Partner, desktop and phone.
+# Synthetic accounts only; removed at the end. Runs when ops/full-journeys-request.json changes.
+on:
+  push:
+    branches: [hosted-uat-preparation-20260715]
+    paths: [ops/full-journeys-request.json]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: legacy-fortress-full-journeys
+  cancel-in-progress: false
+
+jobs:
+  journeys:
+    runs-on: ubuntu-24.04 # Playwright browsers are not yet supported on 26.04
+    environment: legacy-fortress-staging
+    timeout-minutes: 110
+    steps:
+      - name: Confirm staging branch
+        run: test "${GITHUB_REF_NAME}" = "hosted-uat-preparation-20260715"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Wait until TEST is serving this version
+        run: |
+          for i in $(seq 1 60); do
+            live=$(curl -fsS -m 10 https://test.mylegacyfortress.com/api/version | sed -n 's/.*"commitSha":"\([0-9a-f]*\)".*/\1/p' || true)
+            if [ "$live" = "${GITHUB_SHA}" ]; then echo "TEST is on ${GITHUB_SHA}"; sleep 20; exit 0; fi
+            echo "Waiting for TEST (serving ${live:-unknown}, want ${GITHUB_SHA})"; sleep 20
+          done
+          echo "TEST did not reach ${GITHUB_SHA}; running against what it serves"
+      - name: Run the journeys
+        env:
+          PLAYWRIGHT_BASE_URL: https://test.mylegacyfortress.com
+          NEXT_PUBLIC_SUPABASE_URL: https://supabase-test.mylegacyfortress.com
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          timeout 480 npx playwright install --with-deps chromium || npx playwright install chromium
+          npx playwright test tests/e2e/full-journeys.spec.ts --project=desktop-chromium --retries=0 --workers=1 || true
+      - name: Print results
+        if: always()
+        run: |
+          echo "RESULTS-BEGIN"; cat test-results/full-journeys/results.json 2>/dev/null; echo; echo "RESULTS-END"
+          for f in test-results/full-journeys/shots/*.jpg; do [ -f "$f" ] && echo "SHOT $(basename "$f") $(base64 -w0 "$f")"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-journeys
+          path: test-results/full-journeys
+          retention-days: 14
