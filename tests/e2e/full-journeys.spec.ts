@@ -141,6 +141,16 @@ async function buttons(page: Page) {
 async function accessTokenIn(page: Page) {
   return page.evaluate((k) => { try { return (JSON.parse(localStorage.getItem(k) ?? "{}") as { access_token?: string }).access_token ?? ""; } catch { return ""; } }, STORAGE_KEY);
 }
+/** The link the real email carries: the app builds it from the public sign-in address (lib/auth/sendEmailHook.ts). */
+async function emailLink(email: string, type: "magiclink" | "signup", redirectTo: string) {
+  const link = await admin.auth.admin.generateLink({ type: "magiclink", email, options: { redirectTo } });
+  const hash = link.data?.properties?.hashed_token;
+  if (link.error || !hash) throw new Error(`link not issued: ${link.error?.message ?? "none"}`);
+  internalHost = String(link.data.properties?.action_link ?? "").match(/^https?:\/\/[^/]+/)?.[0] ?? internalHost;
+  const url = new URL("/auth/v1/verify", SUPA); url.searchParams.set("token", hash); url.searchParams.set("type", type === "signup" ? "magiclink" : type); url.searchParams.set("redirect_to", redirectTo);
+  return url.toString();
+}
+let internalHost = "";
 async function emailCode(email: string) {
   const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
   const code = link.data?.properties?.email_otp;
@@ -173,10 +183,16 @@ async function vaultSignIn(page: Page, email: string) {
 /** Physical staff sign-in (Admin or Partner): email, password, then the authenticator code. */
 async function staffSignIn(page: Page, signInPath: string, email: string) {
   await page.goto(`${BASE}${signInPath}`, { waitUntil: "domcontentloaded" });
-  await page.locator("input[type='email']").filter({ visible: true }).first().fill(email);
-  await page.locator("input[type='password']").filter({ visible: true }).first().fill(PASSWORD);
+  await settle(page);
+  const emailBox = page.locator("input[type='email'], input[autocomplete='email'], input[name='email']").filter({ visible: true }).first();
+  const passBox = page.locator("input[type='password']").filter({ visible: true }).first();
+  for (let i = 0; i < 3; i += 1) {
+    await emailBox.fill(email); await passBox.fill(PASSWORD); await page.waitForTimeout(400);
+    if ((await emailBox.inputValue()) === email && (await passBox.inputValue()) === PASSWORD) break;
+    await page.waitForTimeout(1500);
+  }
   await page.getByRole("button", { name: /^Continue$/ }).filter({ visible: true }).first().click();
-  await page.getByText("6-digit code").first().waitFor({ timeout: 30000 });
+  await page.getByText("6-digit code").first().waitFor({ timeout: 30000 }).catch(async () => { throw new Error(`no code step: ${(await visibleText(page)).slice(0, 200)}`); });
   await page.locator("input[autocomplete='one-time-code']").filter({ visible: true }).first().fill(await freshCode(email));
   await page.getByRole("button", { name: /^(Sign in|Continue)$/ }).filter({ visible: true }).first().click();
   await page.waitForURL((u) => !/sign-in/.test(u.pathname), { timeout: 40000 });
@@ -190,6 +206,10 @@ async function fillByLabel(page: Page, label: RegExp, value: string) {
   if (tag === "select") await el.selectOption({ label: value }).catch(async () => { await el.selectOption({ index: 1 }); });
   else await el.fill(value);
   return true;
+}
+/** Tick the "I confirm … before save" box that some record forms ask for. */
+async function tickReview(page: Page) {
+  for (const box of await page.locator("label:has-text('I confirm') input[type='checkbox']").filter({ visible: true }).all()) await box.check().catch(() => undefined);
 }
 async function visit(page: Page, p: string, expect: RegExp | null = null) {
   const r = await page.goto(`${BASE}${p}`, { waitUntil: "domcontentloaded" });
@@ -242,14 +262,17 @@ for (const vp of VIEWPORTS) {
       await page.getByPlaceholder("Create a strong password").filter({ visible: true }).first().fill(PASSWORD);
       for (const box of await page.locator("main input[type='checkbox']:visible").all()) await box.check().catch(() => undefined);
       await page.getByRole("button", { name: "Create account" }).filter({ visible: true }).last().click();
-      await page.getByText(/check your email|confirm|sent/i).first().waitFor({ timeout: 30000 });
-      return (await visibleText(page)).match(/[^.]*(check your email|confirm|sent)[^.]*\./i)?.[0]?.slice(0, 160) ?? "";
+      await Promise.race([page.getByText(/check your email|confirm your email|we.ve sent/i).first().waitFor({ timeout: 30000 }), page.waitForURL(/onboarding|welcome|dashboard|verify-device/, { timeout: 30000 })]);
+      await settle(page);
+      const made = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      const u = made.data?.users.find((x) => x.email === signupEmail);
+      if (!u) throw new Error("no account was created");
+      return `account created; email confirmed at sign-up: ${u.email_confirmed_at ? "yes (TEST confirms straight away)" : "no, waiting for the email link"}; now at ${new URL(page.url()).pathname}`;
     });
     await step("Sign-up", "Confirm the email and reach setup", async () => {
-      const link = await admin.auth.admin.generateLink({ type: "magiclink", email: signupEmail, options: { redirectTo: `${BASE}/onboarding` } });
-      if (link.error || !link.data.properties?.action_link) throw new Error(`no confirmation link: ${link.error?.message}`);
+      const link = await emailLink(signupEmail, "signup", `${BASE}/auth/callback?next=/onboarding`);
       const c2 = await vp.make(browser); const p2 = await c2.newPage();
-      await p2.goto(link.data.properties.action_link, { waitUntil: "domcontentloaded" });
+      await p2.goto(link, { waitUntil: "domcontentloaded" });
       await p2.waitForURL(/onboarding|welcome|dashboard|verify-device/, { timeout: 40000 });
       await settle(p2);
       const where = new URL(p2.url()).pathname; const text = (await visibleText(p2)).slice(0, 140);
@@ -270,45 +293,57 @@ for (const vp of VIEWPORTS) {
       await step("Vault records", "Add a bank account with a statement attached", async () => {
         await page.goto(`${BASE}/finances/bank?add=1`, { waitUntil: "domcontentloaded" }); await settle(page);
         const labels = (await page.locator("main label:visible, [role='dialog'] label:visible").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean);
-        const filled = [await fillByLabel(page, /Bank name|Provider|Bank or building society/i, "Specimen Bank"), await fillByLabel(page, /Account name|Nickname/i, "Specimen Savings"), await fillByLabel(page, /Sort code/i, "12-34-56"), await fillByLabel(page, /Account number/i, "12345678"), await fillByLabel(page, /Balance|Value/i, "1234")].filter(Boolean).length;
+        const filled = [await fillByLabel(page, /Bank \/ provider name/i, "Specimen Bank"), await fillByLabel(page, /^Account type/i, "Savings account"), await fillByLabel(page, /^Account holder/i, "Margaret Specimen"), await fillByLabel(page, /^Sort code/i, "12-34-56"), await fillByLabel(page, /^Account number/i, "12345678"), await fillByLabel(page, /^Country/i, "United Kingdom"), await fillByLabel(page, /^Current balance/i, "1234")].filter(Boolean).length;
+        await page.getByText("Optional details").filter({ visible: true }).first().click().catch(() => undefined);
+        await fillByLabel(page, /Account nickname/i, "Specimen Savings");
         const input = page.locator("input[type='file']").first();
         if (await input.count()) await input.setInputFiles(path.join(FIX, "specimen-bank-statement.pdf"));
+        await page.waitForTimeout(3000);
+        const read = (await visibleText(page)).match(/(We read|We found|from your statement|statement)[^.]{0,120}/i)?.[0] ?? "";
+        await tickReview(page);
         await page.getByRole("button", { name: /^Save/ }).filter({ visible: true }).last().click();
         await page.waitForTimeout(5000);
+        const blocked = (await visibleText(page)).match(/Save blocked[^.]{0,160}/)?.[0];
+        if (blocked) throw new Error(blocked);
         const sheet = page.getByRole("button", { name: "Not now" }); if (await sheet.isVisible().catch(() => false)) await sheet.click();
         const rows = await admin.from("assets").select("id,title,provider_name").eq("owner_user_id", owner.id).is("deleted_at", null);
         const recs = await admin.from("records").select("id,title").eq("owner_user_id", owner.id);
         const n = (rows.data?.length ?? 0) + (recs.data?.length ?? 0);
         if (!n) throw new Error(`not saved. Fields: ${labels.join(" | ").slice(0, 200)} · buttons: ${await buttons(page)}`);
-        return `${filled} fields filled; saved (${n} record${n === 1 ? "" : "s"}) · fields seen: ${labels.slice(0, 8).join(", ")}`;
+        return `${filled} fields filled; saved (${n} record${n === 1 ? "" : "s"})${read ? ` · statement: ${read}` : ""}`;
       });
       await step("Vault records", "Bank account shows in the list", async () => {
         await visit(page, "/finances/bank");
-        const t = await visibleText(page); if (!/Specimen/.test(t)) throw new Error(`not in list: ${t.slice(0, 160)}`);
+        const t = await visibleText(page); if (!/Specimen (Bank|Savings)/.test(t)) throw new Error(`not in list: ${t.slice(0, 160)}`);
         return /1,234/.test(t) ? "shown with balance" : "shown";
       });
 
       // 5. Identity document with the specimen passport: the app should read it
       await step("Documents", "Add a passport and upload the specimen", async () => {
         await page.goto(`${BASE}/identity-documents?add=1`, { waitUntil: "domcontentloaded" }); await settle(page);
-        await fillByLabel(page, /Document type|Type of document/i, "Passport");
-        await fillByLabel(page, /Name on|Full name|Holder/i, "Specimen Test");
+        await fillByLabel(page, /^Document title/i, "Specimen passport");
+        await fillByLabel(page, /^Document type/i, "Passport");
         const input = page.locator("input[type='file']").first();
         if (!(await input.count())) throw new Error(`no upload box. Buttons: ${await buttons(page)}`);
         await input.setInputFiles(path.join(FIX, "specimen-passport.pdf"));
+        await page.waitForTimeout(1500);
+        const wrongReview = /Review before saving[\s\S]{0,120}Bank account/.test(await visibleText(page));
+        if (wrongReview) note("Documents", "Passport form shows a bank-account review box", "The Identity document form asks to confirm 'these bank details' (Bank account · No account number yet) before saving.");
+        await tickReview(page);
         await page.getByRole("button", { name: /^Save/ }).filter({ visible: true }).last().click();
         await page.waitForTimeout(6000);
         const sheet = page.getByRole("button", { name: "Not now" }); if (await sheet.isVisible().catch(() => false)) await sheet.click();
         const att = await admin.from("attachments").select("id,file_name").eq("owner_user_id", owner.id);
         const docs = await admin.from("documents").select("id,file_name").eq("owner_user_id", owner.id).is("deleted_at", null);
         const files = [...(att.data ?? []), ...(docs.data ?? [])].map((r) => (r as { file_name?: string }).file_name).filter(Boolean);
-        if (!files.some((f) => /passport/i.test(String(f)))) throw new Error(`passport file not stored (files: ${files.join(", ") || "none"})`);
+        const blocked = (await visibleText(page)).match(/Save blocked[^.]{0,160}/)?.[0];
+        if (!files.some((f) => /passport/i.test(String(f)))) throw new Error(`passport file not stored (files: ${files.join(", ") || "none"})${blocked ? ` · ${blocked}` : ""}`);
         return `stored: ${files.join(", ")}`;
       });
       await step("Documents", "App reads the passport (number, dates, check digits)", async () => {
         for (let i = 0; i < 12; i += 1) {
           if (await page.getByText(/We read this passport/).count()) break;
-          if (i === 2) { await page.goto(`${BASE}/identity-documents`, { waitUntil: "domcontentloaded" }); await settle(page); const open = page.getByText(/Passport|Specimen/).filter({ visible: true }).first(); await open.click().catch(() => undefined); }
+          if (i === 2) { await page.goto(`${BASE}/identity-documents`, { waitUntil: "domcontentloaded" }); await settle(page); const open = page.getByText(/Specimen passport/).filter({ visible: true }).first(); await open.click().catch(() => undefined); await settle(page); }
           await page.waitForTimeout(2500);
         }
         const card = page.locator(".lf-v52-findings").filter({ hasText: /passport/i }).first();
@@ -322,13 +357,15 @@ for (const vp of VIEWPORTS) {
       // 6. Edit a record
       await step("Vault records", "Edit the bank account", async () => {
         await visit(page, "/finances/bank");
-        await page.getByText(/Specimen/).filter({ visible: true }).first().click();
+        await page.getByText(/Specimen (Bank|Savings)/).filter({ visible: true }).first().click();
         await settle(page);
-        const edit = page.getByRole("button", { name: /^Edit/ }).filter({ visible: true }).first();
+        const edit = page.getByRole("button", { name: /Edit/ }).or(page.getByRole("link", { name: /Edit/ })).filter({ visible: true }).first();
         if (await edit.count()) await edit.click(); else throw new Error(`no Edit button. Buttons: ${await buttons(page)}`);
         await page.waitForTimeout(1000);
-        const changed = await fillByLabel(page, /Account name|Nickname/i, "Specimen Savings (edited)");
+        await page.getByText("Optional details").filter({ visible: true }).first().click().catch(() => undefined);
+        const changed = await fillByLabel(page, /Account nickname/i, "Specimen Savings (edited)") || await fillByLabel(page, /^Account holder/i, "Margaret Specimen (edited)");
         if (!changed) throw new Error(`no name field when editing. Buttons: ${await buttons(page)}`);
+        await tickReview(page);
         await page.getByRole("button", { name: /^Save/ }).filter({ visible: true }).last().click();
         await page.waitForTimeout(4000);
         const t = await visibleText(page); if (!/edited/.test(t)) { await visit(page, "/finances/bank"); if (!/edited/.test(await visibleText(page))) throw new Error("change not shown"); }
@@ -342,11 +379,17 @@ for (const vp of VIEWPORTS) {
         const add = page.getByRole("button", { name: /Add (a )?person|Add someone|Add executor|^Add$/ }).filter({ visible: true }).first();
         if (await add.count()) await add.click(); else await page.getByRole("link", { name: /Add (a )?person|Add someone/ }).first().click();
         await page.waitForTimeout(1200);
-        await fillByLabel(page, /Full name|^Name/i, "Edward Specimen");
-        await fillByLabel(page, /Email/i, executor.email);
-        await fillByLabel(page, /Relationship|Role|How do you know/i, "Executor");
-        const invite = page.getByRole("button", { name: /Add and invite|Send invitation|Invite/ }).filter({ visible: true }).last();
-        if (await invite.count()) await invite.click(); else await page.getByRole("button", { name: /^(Save|Add)/ }).filter({ visible: true }).last().click();
+        await fillByLabel(page, /^First name/i, "Edward");
+        await fillByLabel(page, /^Last name/i, "Specimen");
+        await fillByLabel(page, /^Email/i, executor.email);
+        await fillByLabel(page, /^Relationship to you/i, "Executor");
+        await page.getByRole("button", { name: /Save person/ }).filter({ visible: true }).first().click();
+        await page.waitForTimeout(4000); await settle(page);
+        const send = page.getByRole("button", { name: /Send invitation|Invite/ }).filter({ visible: true }).first();
+        if (!(await send.count())) throw new Error(`person saved but no Send invitation. Buttons: ${await buttons(page)}`);
+        await send.click(); await page.waitForTimeout(1500);
+        const confirm = page.getByRole("dialog").getByRole("button", { name: /Send|Invite|Continue/ }).filter({ visible: true }).last();
+        if (await confirm.count()) await confirm.click();
         await page.waitForTimeout(5000);
         const inv = await admin.from("contact_invitations").select("id,invitation_status,contact_email,sent_at").eq("owner_user_id", owner.id);
         const contact = await admin.from("contacts").select("id,full_name,invite_status").eq("owner_user_id", owner.id);
@@ -360,16 +403,16 @@ for (const vp of VIEWPORTS) {
     const exCtx = await vp.make(browser); const ex = await exCtx.newPage(); ex.setDefaultTimeout(20000);
     const exr = recorder(`${vp.name}-executor`, ex);
     await exr.step("Executor", "Open the emailed sign-in link and see the invitation", async () => {
-      const link = await admin.auth.admin.generateLink({ type: "magiclink", email: executor.email, options: { redirectTo: `${BASE}/pending-invitations` } });
-      if (link.error || !link.data.properties?.action_link) throw new Error("no link");
-      await ex.goto(link.data.properties.action_link, { waitUntil: "domcontentloaded" });
+      await ex.goto(await emailLink(executor.email, "magiclink", `${BASE}/auth/callback?next=/pending-invitations`), { waitUntil: "domcontentloaded" });
       await ex.waitForURL(/pending-invitations|invite|dashboard|verify-device|onboarding/, { timeout: 40000 }); await settle(ex);
       if (/verify-device/.test(ex.url())) { await ex.locator("input.lf-verify-code").fill(await emailCode(executor.email)); await ex.getByRole("button", { name: "Continue" }).click(); await settle(ex); }
       if (!/pending-invitations/.test(ex.url())) { await ex.goto(`${BASE}/pending-invitations`, { waitUntil: "domcontentloaded" }); await settle(ex); }
       return `at ${new URL(ex.url()).pathname}: ${(await visibleText(ex)).slice(0, 160)}`;
     });
     await exr.step("Executor", "Accept the invitation", async () => {
-      const accept = ex.getByRole("button", { name: /Accept|Continue|Open invitation|Review/ }).filter({ visible: true }).first();
+      const open = ex.getByRole("link", { name: /Open|Review|View|Accept/ }).filter({ visible: true }).first();
+      if (await open.count()) { await open.click(); await settle(ex); }
+      const accept = ex.getByRole("button", { name: /Accept invitation|Accept|Continue/ }).filter({ visible: true }).first();
       if (!(await accept.count())) throw new Error(`no accept button. Buttons: ${await buttons(ex)}`);
       await accept.click(); await settle(ex);
       const more = ex.getByRole("button", { name: /^Accept/ }).filter({ visible: true }).first(); if (await more.count()) { await more.click(); await settle(ex); }
@@ -385,17 +428,19 @@ for (const vp of VIEWPORTS) {
     // 9. Owner shares one record with the executor (delegation)
     if (signedIn) {
       await step("People & access", "Share the bank account with the executor", async () => {
-        await visit(page, "/people-access");
-        await page.getByText("Edward Specimen").filter({ visible: true }).first().click(); await settle(page);
-        const share = page.getByRole("button", { name: /Choose records|Share|What they can see|Access|Records/ }).filter({ visible: true }).first();
-        if (!(await share.count())) throw new Error(`no share control. Buttons: ${await buttons(page)}`);
-        await share.click(); await page.waitForTimeout(1200);
+        const person = await admin.from("contacts").select("id").eq("owner_user_id", owner.id).ilike("full_name", "%Edward%").maybeSingle();
+        if (!person.data) throw new Error("the executor isn't in People");
+        await visit(page, `/people-access?view=people&contact=${person.data.id}`);
+        const give = page.getByRole("link", { name: /Give access|Change records/ }).or(page.getByRole("button", { name: /Give access|Change records|Choose records/ })).filter({ visible: true }).first();
+        if (await give.count()) { await give.click(); await settle(page); }
         const tick = page.getByLabel(/Specimen Savings|Specimen Bank/).first();
         if (await tick.count()) await tick.check().catch(async () => { await tick.click(); });
         else await page.getByText(/Specimen Savings|Specimen Bank/).filter({ visible: true }).first().click();
-        await page.getByRole("button", { name: /^(Save|Share|Confirm|Done)/ }).filter({ visible: true }).last().click();
-        await page.waitForTimeout(4000);
-        return `buttons now: ${(await buttons(page)).slice(0, 200)}`;
+        const go = page.getByRole("button", { name: /Give access|Share|Save|Confirm|Continue|Done/ }).filter({ visible: true }).last();
+        if (!(await go.count())) throw new Error(`no confirm control. Buttons: ${await buttons(page)}`);
+        await go.click(); await page.waitForTimeout(4000);
+        const grants = await admin.from("account_access_grants").select("id,activation_status").eq("owner_user_id", owner.id);
+        return `grants: ${(grants.data ?? []).map((g) => (g as { activation_status?: string }).activation_status).join(",") || "none"} · page: ${(await visibleText(page)).match(/Can see \d+ records?|No access|can.t see any/)?.[0] ?? "?"}`;
       });
     }
     await exr.step("Executor", "After sharing, only the shared record is visible", async () => {
@@ -452,8 +497,7 @@ for (const vp of VIEWPORTS) {
       if (lic?.data) await par.step("Partner", "Licence page", () => visit(pa, `/enterprise/licences/${lic.data!.id}`));
       await par.step("Partner", "Invite a client (a real invitation email is sent)", async () => {
         const client = `${created.marker}-${tag}-client@testpack.example.test`;
-        const invite = pa.getByRole("button", { name: /Invite|Add client|Add member|Add user|Enrol/ }).filter({ visible: true }).first();
-        if (!(await invite.count())) { if (org.data) await visit(pa, `/enterprise/organisations/${org.data.id}`); }
+        await pa.getByRole("link", { name: /Members|Team/ }).filter({ visible: true }).first().click().catch(() => undefined); await settle(pa);
         const again = pa.getByRole("button", { name: /Invite|Add client|Add member|Add user|Enrol/ }).filter({ visible: true }).first();
         if (!(await again.count())) throw new Error(`no invite control. Buttons: ${await buttons(pa)}`);
         await again.click(); await pa.waitForTimeout(1200);
@@ -473,13 +517,17 @@ for (const vp of VIEWPORTS) {
 
     // 12. Owner signs out
     if (signedIn) await step("Vault", "Sign out", async () => {
-      await page.goto(`${BASE}/account/security`, { waitUntil: "domcontentloaded" }); await settle(page);
-      const out = page.getByRole("button", { name: /^Sign out$/ }).or(page.getByRole("link", { name: /^Sign out$/ })).filter({ visible: true }).first();
-      if (!(await out.count())) { const menu = page.getByRole("button", { name: /account|menu|profile/i }).filter({ visible: true }).first(); await menu.click().catch(() => undefined); }
-      await page.getByRole("button", { name: /Sign out/ }).or(page.getByRole("link", { name: /Sign out/ })).filter({ visible: true }).first().click();
+      await page.goto(`${BASE}/dashboard`, { waitUntil: "domcontentloaded" }); await settle(page);
+      const exact = () => page.getByRole("button", { name: /^\s*(logout\s*)?Sign out\s*$/ }).or(page.getByRole("menuitem", { name: /^\s*(logout\s*)?Sign out\s*$/ })).or(page.getByRole("link", { name: /^\s*(logout\s*)?Sign out\s*$/ })).filter({ visible: true }).first();
+      if (!(await exact().count())) await page.getByText("Margaret Specimen").filter({ visible: true }).first().click().catch(() => undefined);
+      if (!(await exact().count())) { await page.goto(`${BASE}/settings`, { waitUntil: "domcontentloaded" }); await settle(page); }
+      if (!(await exact().count())) throw new Error(`no Sign out control. Buttons: ${await buttons(page)}`);
+      await exact().click();
+      const yes = page.getByRole("dialog").getByRole("button", { name: /Sign out/ }); if (await yes.count()) await yes.click();
       await page.waitForURL(/sign-in|\/$/, { timeout: 20000 });
       return `at ${new URL(page.url()).pathname}`;
     });
+    if (internalHost && !internalHost.includes("supabase-test.mylegacyfortress.com")) note("Setup", "Sign-in service gives out an internal address", `Links the sign-in service makes itself start ${internalHost} (its public address setting). The app's own emails are fine because they build links from the public address, but Google/Apple sign-in and any built-in email template would break.`);
     note("Emails", "Real emails sent this run", `Sign-up confirmation, new-device code, executor invitation and partner client invitation were sent to …@testpack.example.test addresses starting ${created.marker}-${tag}; TEST sends these to the owner's redirect inbox.`);
     await ctx.close();
   });
